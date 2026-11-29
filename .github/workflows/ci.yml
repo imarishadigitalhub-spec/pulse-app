@@ -32,6 +32,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate launch seeder syntax
+        run: node --check scripts/seed-pulse-community.mjs
+
       - name: Build production bundle
         run: npm run build
 
