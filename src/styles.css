@@ -5924,3 +5924,21 @@ img, video { max-width: 100%; }
     gap: 2px;
   }
 }
+
+
+/* PULSE social post engagement */
+.pulse-post-actions{border-top:1px solid rgba(148,163,184,.14);margin-top:14px;padding-top:10px}
+.pulse-post-action-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.pulse-post-action-row button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;background:transparent;color:var(--text-secondary,#aab5c7);padding:9px 10px;border-radius:10px;font:inherit;font-size:13px;cursor:pointer;transition:background .18s ease,color .18s ease}
+.pulse-post-action-row button:hover{background:rgba(59,130,246,.12);color:#dbeafe}
+.pulse-post-action-row button.is-active{color:#60a5fa}
+.pulse-post-action-row button:disabled{opacity:.55;cursor:wait}
+.pulse-post-comments{display:grid;gap:10px;padding:12px 2px 2px}
+.pulse-post-comment{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--text-secondary,#cbd5e1)}
+.pulse-post-comment strong{color:#e2e8f0;white-space:nowrap}
+.pulse-post-comments form{display:flex;gap:8px;align-items:center}
+.pulse-post-comments input{min-width:0;flex:1;border:1px solid rgba(148,163,184,.25);border-radius:999px;background:rgba(15,23,42,.65);color:inherit;padding:11px 14px;font:inherit;font-size:13px}
+.pulse-post-comments form button{border:0;border-radius:999px;background:#2563eb;color:white;padding:10px 16px;font-weight:650;cursor:pointer}
+.pulse-post-comments form button:disabled{opacity:.45;cursor:not-allowed}
+.pulse-post-action-notice{font-size:12px;color:#93c5fd;margin:8px 2px}
+@media(max-width:480px){.pulse-post-action-row button{gap:5px;padding:8px 6px;font-size:12px}.pulse-post-action-row button svg{width:16px;height:16px}}
