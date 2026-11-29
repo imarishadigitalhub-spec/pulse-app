@@ -6278,3 +6278,53 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
     border-radius: 7px;
   }
 }
+
+
+.pulse-create-file-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid #e6eaf1;
+  border-radius: 15px;
+  background: #f7f9fc;
+}
+
+.pulse-create-file-preview > img,
+.pulse-create-file-preview > video {
+  width: 76px;
+  height: 76px;
+  flex: 0 0 76px;
+  object-fit: cover;
+  border-radius: 11px;
+  background: #111827;
+}
+
+.pulse-create-file-preview > span {
+  display: grid;
+  flex: 1 1 150px;
+  min-width: 0;
+  gap: 4px;
+  color: #172033;
+  overflow-wrap: anywhere;
+}
+
+.pulse-create-file-preview > span strong {
+  font-size: 12px;
+}
+
+.pulse-create-file-preview > span small {
+  color: #69758a;
+  font-size: 11px;
+}
+
+.pulse-create-file-preview > button {
+  border: 1px solid #e0e5ed;
+  border-radius: 999px;
+  background: #fff;
+  color: #5b6474;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
