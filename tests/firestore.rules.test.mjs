@@ -363,7 +363,7 @@ test('poll owners can accept member votes and reject out-of-range options', asyn
     authorPhotoURL: '', caption: 'Which feature next?', postType: 'poll',
     pollOptions: ['Stories', 'Polls'], createdAt: new Date(), expiresAt: null,
   }));
-  await assertSucceeds(aliceDb.doc('posts/poll-one/votes/bob').set({
+  await assertSucceeds(bobDb.doc('posts/poll-one/votes/bob').set({
     uid: 'bob', optionIndex: 1, createdAt: new Date(),
   }));
   await assertFails(aliceDb.doc('posts/poll-one/votes/outsider').set({
