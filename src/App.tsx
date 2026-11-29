@@ -91,6 +91,7 @@ import {
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
+import ShortVideoFeed from './features/social/ShortVideoFeed';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -3419,6 +3420,24 @@ function App() {
               </div>
             </div>
 
+            {exploreType === 'Videos' ? (
+              <ShortVideoFeed
+                posts={explorePosts}
+                currentUid={user.uid}
+                currentName={displayName}
+                currentUsername={profile?.username || 'member'}
+                followingUids={followingUids}
+                people={people}
+                ownProfile={profile}
+                onFollow={uid => {
+                  void followMember(user.uid, uid).catch(err =>
+                    setError(err instanceof Error ? err.message : 'Could not follow this creator.')
+                  );
+                }}
+                onOpenProfile={openMemberProfile}
+              />
+            ) : (
+              <>
             {activePosts.some(post => Boolean(post.expiresAt)) && (
               <section className="pulse-stories-section" aria-label="PULSE Stories">
                 <div className="pulse-discover-feature-heading">
@@ -3490,6 +3509,8 @@ function App() {
                 </div>
               )}
             </div>
+              </>
+            )}
             {viewingStory && (
               <div className="pulse-story-viewer" role="dialog" aria-modal="true" aria-label="PULSE Story">
                 <div className="pulse-story-viewer-top">
