@@ -564,6 +564,7 @@ function App() {
     void cleanUnsavedWallpaper(unsavedWallpaperPath);
   };
   const [posts, setPosts] = useState<PulsePost[]>([]);
+  const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [createCaption, setCreateCaption] = useState('');
@@ -3353,6 +3354,22 @@ function App() {
             <h1>Explore</h1>
             <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
 
+            {activePosts.some(post => Boolean(post.expiresAt)) && (
+              <section className="pulse-stories-section" aria-label="PULSE Stories">
+                <div className="pulse-discover-feature-heading">
+                  <div><span className="pulse-discover-kicker">24-HOUR MOMENTS</span><h3>Stories</h3></div>
+                </div>
+                <div className="pulse-stories-rail">
+                  {activePosts.filter(post => Boolean(post.expiresAt)).map(post => (
+                    <button type="button" className="pulse-story-tile" key={post.id} onClick={() => setViewingStory(post)}>
+                      <span className="pulse-story-ring"><Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small /></span>
+                      <strong>{post.authorName || 'PULSE member'}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <div className="pulse-post-feed">
               {activePosts.map(post => (
                 <article className="pulse-post-card" id={'pulse-post-' + post.id} key={post.id}>
@@ -3408,6 +3425,20 @@ function App() {
                 </div>
               )}
             </div>
+            {viewingStory && (
+              <div className="pulse-story-viewer" role="dialog" aria-modal="true" aria-label="PULSE Story">
+                <div className="pulse-story-viewer-top">
+                  <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong></span>
+                  <button type="button" onClick={() => setViewingStory(null)} aria-label="Close story"><X size={20} /></button>
+                </div>
+                <div className="pulse-story-viewer-media">
+                  {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
+                  {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline />}
+                  {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
+                </div>
+                {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
+              </div>
+            )}
           </section>
         )}
 
