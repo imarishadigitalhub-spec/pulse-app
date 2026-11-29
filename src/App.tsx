@@ -343,6 +343,8 @@ function App() {
   const [booting, setBooting] = useState(true);
 
   const [activeTab, setActiveTab] = useState<Tab>('Chats');
+  const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
+  const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
   const [discoverSearch, setDiscoverSearch] = useState('');
   const [discoverShowAll, setDiscoverShowAll] = useState(false);
@@ -1378,6 +1380,18 @@ function App() {
     }),
     [profileTimelinePosts, viewedProfile?.uid, user?.uid],
   );
+
+  const explorePosts = useMemo(() => {
+    const mutualUids = new Set(followingUids.filter(uid => followerUids.includes(uid)));
+    return activePosts.filter(post => {
+      if (exploreFeed === 'Following' && !followingUids.includes(post.ownerUid)) return false;
+      if (exploreFeed === 'Friends' && !mutualUids.has(post.ownerUid)) return false;
+      if (exploreType === 'Photos' && post.postType !== 'image') return false;
+      if (exploreType === 'Videos' && post.postType !== 'video') return false;
+      if (exploreType === 'Posts' && post.postType !== 'text') return false;
+      return true;
+    });
+  }, [activePosts, exploreFeed, exploreType, followingUids, followerUids]);
 
   const visibleProfilePosts = useMemo(
     () => profileContentTab === 'Videos'
@@ -3354,6 +3368,23 @@ function App() {
             <h1>Explore</h1>
             <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
 
+            <div className="pulse-explore-controls" aria-label="Explore feeds">
+              <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
+                {(['For You', 'Following', 'Friends'] as const).map(feed => (
+                  <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
+                    className={exploreFeed === feed ? 'is-active' : ''}
+                    onClick={() => setExploreFeed(feed)}>{feed}</button>
+                ))}
+              </div>
+              <div className="pulse-explore-type-tabs" aria-label="Filter content">
+                {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
+                  <button key={type} type="button" aria-pressed={exploreType === type}
+                    className={exploreType === type ? 'is-active' : ''}
+                    onClick={() => setExploreType(type)}>{type}</button>
+                ))}
+              </div>
+            </div>
+
             {activePosts.some(post => Boolean(post.expiresAt)) && (
               <section className="pulse-stories-section" aria-label="PULSE Stories">
                 <div className="pulse-discover-feature-heading">
@@ -3371,7 +3402,7 @@ function App() {
             )}
 
             <div className="pulse-post-feed">
-              {activePosts.map(post => (
+              {explorePosts.map(post => (
                 <article className="pulse-post-card" id={'pulse-post-' + post.id} key={post.id}>
                   <button
                     type="button"
@@ -3418,10 +3449,10 @@ function App() {
                 </article>
               ))}
 
-              {activePosts.length === 0 && (
+              {explorePosts.length === 0 && (
                 <div className="pulse-post-empty">
-                  <strong>No posts yet</strong>
-                  <span>Real posts shared by PULSE members will appear here.</span>
+                  <strong>Nothing here yet</strong>
+                  <span>Try another feed or filter. Posts from the people you follow and your mutual connections will appear here.</span>
                 </div>
               )}
             </div>
