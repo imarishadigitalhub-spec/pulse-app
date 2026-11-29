@@ -160,7 +160,10 @@ for (let index = 0; index < posts.length; index += 1) {
       launchPreview: true,
     }, { merge: true });
   }
-  const commenters = communityUids.slice((index + 2) % communityUids.length, (index + 4) % communityUids.length || communityUids.length);
+  const commenters = Array.from(
+    { length: 2 },
+    (_, offset) => communityUids[(index + 2 + offset) % communityUids.length],
+  );
   const commentTexts = [
     'Love seeing this on PULSE.',
     'This is worth sharing with the community.',
