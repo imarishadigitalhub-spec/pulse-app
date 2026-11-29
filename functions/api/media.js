@@ -62,15 +62,18 @@ export async function onRequestPost({ request, env }) {
   if (!(file instanceof File)) return json({ error: 'Choose a file to upload.' }, 400);
 
   const limits = {
-    postMedia: { max: MAX_POST_MEDIA, types: ['image/', 'video/'] },
+    postMedia: { max: MAX_POST_MEDIA, types: ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime'] },
     profilePhotos: { max: MAX_PROFILE_PHOTO, types: ['image/jpeg', 'image/png', 'image/webp'] },
     profileCovers: { max: MAX_PROFILE_COVER, types: ['image/jpeg', 'image/png', 'image/webp'] },
   };
   const policy = limits[category];
   if (!policy) return json({ error: 'This media destination is not allowed.' }, 400);
   if (file.size < 1 || file.size > policy.max) return json({ error: 'This file exceeds the allowed upload size.' }, 413);
-  const validType = policy.types.some(type => type.endsWith('/') ? file.type.startsWith(type) : file.type === type);
-  if (!validType) return json({ error: 'This file type is not supported.' }, 415);
+  const validType = policy.types.includes(file.type);
+  if (!validType) return json({ error: 'Use a JPEG, PNG, WebP, GIF, MP4, WebM or MOV file.' }, 415);
+  if (category === 'postMedia' && file.type.startsWith('image/') && file.size > 20 * 1024 * 1024) {
+    return json({ error: 'Images must be 20 MB or smaller.' }, 413);
+  }
 
   const path = category + '/' + uid + '/' + crypto.randomUUID() + '-' + safeSegment(file.name);
   await env.PULSE_MEDIA.put(path, file.stream(), {
