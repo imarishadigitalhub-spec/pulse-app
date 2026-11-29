@@ -67,8 +67,16 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const firestore = context.firestore();
 
+    await firestore.doc('publicProfiles/alice').set({
+      uid: 'alice',
+      displayName: 'Alice',
+      username: 'alice',
+      discoverable: true,
+    });
     await firestore.doc('publicProfiles/bob').set({
       uid: 'bob',
+      displayName: 'Bob',
+      username: 'bob',
       discoverable: true,
     });
 
@@ -314,4 +322,66 @@ test('reply to a nonexistent original message is rejected', async () => {
       type: 'text',
     },
   })));
+});
+
+
+
+test('a member can like and remove their own post like', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-one').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Hello',
+    });
+  });
+  const like = aliceDb.doc('posts/post-one/likes/alice');
+  await assertSucceeds(like.set({ uid: 'alice', createdAt: new Date() }));
+  await assertSucceeds(like.delete());
+  await assertFails(aliceDb.doc('posts/post-one/likes/bob').set({
+    uid: 'bob', createdAt: new Date(),
+  }));
+});
+
+test('a member can publish a comment using their own public profile identity', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-one').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Hello',
+    });
+  });
+  const comment = aliceDb.doc('posts/post-one/comments/comment-one');
+  await assertSucceeds(comment.set({
+    authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    text: 'Great update', createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('posts/post-one/comments/comment-fake').set({
+    authorUid: 'alice', authorName: 'Not Alice', authorUsername: 'alice',
+    text: 'Fake identity', createdAt: new Date(),
+  }));
+});
+
+test('poll owners can accept member votes and reject out-of-range options', async () => {
+  await assertSucceeds(aliceDb.doc('posts/poll-one').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Which feature next?', postType: 'poll',
+    pollOptions: ['Stories', 'Polls'], createdAt: new Date(), expiresAt: null,
+  }));
+  await assertSucceeds(bobDb.doc('posts/poll-one/votes/bob').set({
+    uid: 'bob', optionIndex: 1, createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('posts/poll-one/votes/outsider').set({
+    uid: 'outsider', optionIndex: 4, createdAt: new Date(),
+  }));
+});
+
+test('members can RSVP to events with a valid response', async () => {
+  await assertSucceeds(aliceDb.doc('posts/event-one').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Community meetup', postType: 'event',
+    eventDate: new Date(Date.now() + 86400000), eventLocation: 'Mombasa',
+    createdAt: new Date(), expiresAt: null,
+  }));
+  await assertSucceeds(bobDb.doc('posts/event-one/rsvps/bob').set({
+    uid: 'bob', status: 'going', updatedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('posts/event-one/rsvps/bob').set({
+    uid: 'bob', status: 'maybe', updatedAt: new Date(),
+  }));
 });

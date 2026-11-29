@@ -1,0 +1,140 @@
+import { randomBytes } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import { applicationDefault, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, Timestamp, getFirestore } from 'firebase-admin/firestore';
+
+const projectId = process.env.PULSE_FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT;
+if (!projectId) {
+  throw new Error('Set PULSE_FIREBASE_PROJECT_ID to the Firebase project ID before running this script.');
+}
+if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+  throw new Error('Set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON file. Never commit that file.');
+}
+
+initializeApp({ credential: applicationDefault(), projectId });
+const auth = getAuth();
+const db = getFirestore();
+
+const profiles = [
+  { name: 'PULSE App', username: 'pulseapp', email: 'pulseapp@gmail.com', location: 'Mombasa, Kenya', bio: 'Your people. Your moments. Your world. Follow the PULSE launch preview for product updates, community stories and new features.', avatar: 'photo-1521737604893-d14cc237f11d', cover: 'photo-1497366754035-f200968a6e72', category: 'platform' },
+  { name: 'Imarisha Jamii CBO', username: 'imarishajamii', email: 'imarishajamiicbo@gmail.com', location: 'Mombasa, Kenya', bio: 'A community-focused preview profile sharing youth empowerment, digital inclusion and local development stories.', avatar: 'photo-1529156069898-49953e39b3ac', cover: 'photo-1511632765486-a01980e01a18', category: 'community' },
+  { name: 'PULSE Connect', username: 'pulseconnect', email: 'pulseconnect@gmail.com', location: 'Mombasa, Kenya', bio: 'Bringing people, groups and opportunities closer. Community connection and collaboration on PULSE.', avatar: 'photo-1528605248644-14dd04022da1', cover: 'photo-1529156069898-49953e39b3ac', category: 'community' },
+  { name: 'PULSE Creator', username: 'pulsecreator', email: 'pulsecreator@gmail.com', location: 'Mombasa, Kenya', bio: 'A creator preview space for original videos, ideas, behind-the-scenes moments and local talent.', avatar: 'photo-1534528741775-53994a69daeb', cover: 'photo-1492684223066-81342ee5ff30', category: 'creator' },
+  { name: 'Jamii Tech Solutions', username: 'jamiitechsolutions', email: 'jamiitechsolutions@gmail.com', location: 'Mombasa, Kenya', bio: 'Building digital products, websites and community technology. Product updates from the team behind PULSE.', avatar: 'photo-1519389950473-47ba0277781c', cover: 'photo-1497366216548-37526070297c', category: 'business' },
+  { name: 'Powerhouse Church', username: 'powerhousechurch', email: 'powehousechurch@gmail.com', location: 'Mombasa, Kenya', bio: 'A sample faith-community profile for the PULSE launch preview, sharing encouragement, service and community moments.', avatar: 'photo-1507692049790-de58290a4334', cover: 'photo-1511632765486-a01980e01a18', category: 'community' },
+  { name: 'Bamburi Youth Network', username: 'bamburiyouth', email: 'bamburiyouth@gmail.com', location: 'Bamburi, Mombasa', bio: 'A youth-network preview profile highlighting skills, volunteering, sports and opportunities around Bamburi.', avatar: 'photo-1529156069898-49953e39b3ac', cover: 'photo-1528605248644-14dd04022da1', category: 'community' },
+  { name: 'Mikoko Community Hub', username: 'mikokohub', email: 'mikokohub@gmail.com', location: 'Coastal Kenya', bio: 'Sharing coastal conservation stories, mangrove restoration, seagrass awareness and community action.', avatar: 'photo-1511497584788-876760111969', cover: 'photo-1470252649378-9c29740c9fa8', category: 'community' },
+  { name: 'Coast Creatives', username: 'coastcreatives', email: 'coastcreatives@gmail.com', location: 'Mombasa, Kenya', bio: 'A creative community preview celebrating photography, design, music, storytelling and coastal culture.', avatar: 'photo-1531058020387-3be344556be6', cover: 'photo-1492684223066-81342ee5ff30', category: 'creator' },
+  { name: 'Mombasa Business Circle', username: 'mombasabusiness', email: 'mombasabusiness@gmail.com', location: 'Mombasa, Kenya', bio: 'A business-network preview profile for local enterprise stories, collaboration and opportunities.', avatar: 'photo-1524758631624-e2822e304c36', cover: 'photo-1497366754035-f200968a6e72', category: 'business' },
+];
+
+const image = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=82`;
+const video = 'https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
+const posts = [
+  ['pulseapp', 'Welcome to PULSE. A new space for your people, your moments and your world. We are building a more connected community experience.'],
+  ['pulseapp', 'A first look at the PULSE experience: share a moment, discover a new community and keep the conversation going.'],
+  ['imarishajamii', 'Strong communities grow when young people have access to skills, information and opportunities. This is the kind of local story we want to make visible.'],
+  ['imarishajamii', 'Community action starts with people coming together. Share the work happening in your neighbourhood and celebrate the people making a difference.'],
+  ['pulseconnect', 'Meet, connect and collaborate. PULSE Connect is a place to discover people and communities with shared interests.'],
+  ['pulseconnect', 'A community is more than a list of names. It is the ideas, support and opportunities people create together.'],
+  ['pulsecreator', 'Creators: your ideas deserve a place to be seen. This preview celebrates original stories and creative work from the coast.'],
+  ['pulsecreator', 'Behind every finished post is a process. Share the experiments, learning and little moments that make your creative journey yours.'],
+  ['jamiitechsolutions', 'Building PULSE means bringing product design, reliable technology and community needs together. Follow this profile for development updates.'],
+  ['jamiitechsolutions', 'A good digital product should feel simple to use and dependable behind the scenes. We are shaping the next stages of PULSE.'],
+  ['powerhousechurch', 'Community is built through care, encouragement and showing up for one another. This is a sample launch-preview post.'],
+  ['powerhousechurch', 'A moment to pause, connect and encourage someone in your community. Share a message that brings people together.'],
+  ['bamburiyouth', 'Young people have ideas, skills and energy that can shape the future of their communities. Let us make those stories visible.'],
+  ['bamburiyouth', 'From sports and volunteering to digital skills and creative projects, local youth initiatives deserve a platform.'],
+  ['mikokohub', 'Mangroves protect coastlines, support biodiversity and sustain livelihoods. Small community actions can help protect these important ecosystems.'],
+  ['mikokohub', 'Coastal conservation is a shared responsibility. Learn, share and take part in protecting the places we call home.'],
+  ['coastcreatives', 'The coast is full of stories worth capturing. This preview celebrates local creativity, visual storytelling and fresh perspectives.'],
+  ['coastcreatives', 'Create with intention, share your process and support another creator. A stronger creative community starts with collaboration.'],
+  ['mombasabusiness', 'Local businesses grow through relationships, visibility and collaboration. Use this space to discover and support enterprise around Mombasa.'],
+  ['mombasabusiness', 'Every business has a story behind the service. Meet local founders, share useful ideas and build new connections.'],
+];
+
+const accountRows = [];
+const uidByUsername = new Map();
+for (const profile of profiles) {
+  let user;
+  try {
+    user = await auth.getUserByEmail(profile.email);
+  } catch (error) {
+    if (error.code !== 'auth/user-not-found') throw error;
+    const password = randomBytes(24).toString('base64url') + 'aA1!';
+    user = await auth.createUser({
+      email: profile.email,
+      password,
+      displayName: profile.name,
+      emailVerified: false,
+      disabled: false,
+    });
+    accountRows.push(`${profile.name},${profile.email},${user.uid},${password},created-unverified`);
+  }
+  uidByUsername.set(profile.username, user.uid);
+  const avatarURL = image(profile.avatar);
+  const coverPhotoURL = image(profile.cover);
+  await db.collection('publicProfiles').doc(user.uid).set({
+    uid: user.uid,
+    displayName: profile.name,
+    username: profile.username,
+    photoURL: avatarURL,
+    coverPhotoURL,
+    bio: profile.bio,
+    discoverable: true,
+    location: profile.location,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+  await db.collection('users').doc(user.uid).set({
+    displayName: profile.name,
+    username: profile.username,
+    email: profile.email,
+    launchPreviewAccount: true,
+    updatedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
+  console.log(`Profile ready: @${profile.username} (${user.uid})`);
+}
+
+for (let index = 0; index < posts.length; index += 1) {
+  const [username, caption] = posts[index];
+  const ownerUid = uidByUsername.get(username);
+  const profile = profiles.find(item => item.username === username);
+  const postId = `launch-${username}-${String(index + 1).padStart(2, '0')}`;
+  const ref = db.collection('posts').doc(postId);
+  const existing = await ref.get();
+  if (existing.exists) continue;
+
+  const isMediaPost = index % 3 !== 1;
+  const isVideo = index % 6 === 2;
+  const mediaURL = isVideo ? video : image(profile.avatar);
+  const createdAt = Timestamp.fromDate(new Date(Date.now() - (posts.length - index) * 18 * 60 * 1000));
+  await ref.set({
+    ownerUid,
+    authorName: profile.name,
+    authorUsername: profile.username,
+    authorPhotoURL: image(profile.avatar),
+    caption: caption + ' (PULSE launch preview)',
+    postType: isMediaPost ? (isVideo ? 'video' : 'image') : 'text',
+    ...(isMediaPost ? {
+      mediaURL,
+      mediaType: isVideo ? 'video/mp4' : 'image/jpeg',
+    } : {}),
+    createdAt,
+    expiresAt: index % 5 === 0
+      ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
+      : null,
+    launchPreview: true,
+  });
+  console.log(`Post ready: @${username} / ${postId}`);
+}
+
+if (accountRows.length) {
+  const csv = ['displayName,email,uid,temporaryPassword,status', ...accountRows].join('\n') + '\n';
+  await writeFile('pulse-demo-accounts.csv', csv, { mode: 0o600 });
+  console.log('New account credentials saved to pulse-demo-accounts.csv. Keep it private and delete it after securely sharing the credentials.');
+} else {
+  console.log('All ten Auth accounts already existed; no new passwords were generated.');
+}
+console.log('PULSE launch profiles and posts are ready. Accounts are unverified until their owners verify their mailboxes.');

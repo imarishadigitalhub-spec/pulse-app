@@ -31,6 +31,11 @@ import {
   UsersRound,
   AtSign,
   CheckCheck,
+  CalendarDays,
+  ChartNoAxesColumn,
+  Radio,
+  Film,
+  FileText,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -54,6 +59,7 @@ import {
   sendTextMessage,
   uploadConversationAttachment,
   publishPost,
+  publishInteractivePost,
   watchExplorePosts,
   startDirectConversation,
   watchConversations,
@@ -83,6 +89,8 @@ import {
   type PulseNotification,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
+import PostActions from './features/social/PostActions';
+import PostInteractiveContent from './features/social/PostInteractiveContent';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -556,13 +564,60 @@ function App() {
     void cleanUnsavedWallpaper(unsavedWallpaperPath);
   };
   const [posts, setPosts] = useState<PulsePost[]>([]);
+  const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [createCaption, setCreateCaption] = useState('');
   const [createFile, setCreateFile] = useState<File | null>(null);
   const [createTemporary, setCreateTemporary] = useState(false);
+  const [createMode, setCreateMode] = useState<'post' | 'story' | 'video' | 'poll' | 'event' | 'live'>('post');
+  const [pollOptions, setPollOptions] = useState(['', '', '', '']);
+  const [eventDate, setEventDate] = useState('');
+  const [eventLocation, setEventLocation] = useState('');
+  const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
+  useEffect(() => {
+    const sharedPostId = new URLSearchParams(window.location.search).get('post');
+    if (!sharedPostId) return;
+    setActiveTab('Explore');
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('pulse-post-' + sharedPostId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [posts.length]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    setCreateDraftOwnerUid(null);
+    try {
+      const saved = window.localStorage.getItem('pulse-create-draft-' + user.uid);
+      if (!saved) { setCreateDraftOwnerUid(user.uid); return; }
+      const draft = JSON.parse(saved) as {
+        caption?: string; mode?: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
+        temporary?: boolean; pollOptions?: string[]; eventDate?: string; eventLocation?: string;
+      };
+      if (typeof draft.caption === 'string') setCreateCaption(draft.caption);
+      if (draft.mode) setCreateMode(draft.mode);
+      if (typeof draft.temporary === 'boolean') setCreateTemporary(draft.temporary);
+      if (Array.isArray(draft.pollOptions)) setPollOptions(draft.pollOptions.slice(0, 4));
+      if (typeof draft.eventDate === 'string') setEventDate(draft.eventDate);
+      if (typeof draft.eventLocation === 'string') setEventLocation(draft.eventLocation);
+    } catch { /* An invalid draft is ignored rather than blocking the app. */ }
+    setCreateDraftOwnerUid(user.uid);
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || createDraftOwnerUid !== user.uid) return;
+    window.localStorage.setItem('pulse-create-draft-' + user.uid, JSON.stringify({
+      caption: createCaption, mode: createMode, temporary: createTemporary,
+      pollOptions, eventDate, eventLocation,
+    }));
+  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
+
   useEffect(() => {
     if (appearanceOpen) return;
 
@@ -1625,22 +1680,41 @@ function App() {
     setError('');
 
     try {
-      await publishPost(
-        user.uid,
-        {
-          displayName: profile?.displayName || user.displayName || 'PULSE member',
-          username: profile?.username || '',
-          photoURL: profile?.photoURL || user.photoURL || '',
-        },
-        createCaption,
-        createFile,
-        createTemporary,
-        setPublishProgress,
-      );
+      const author = {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+
+      if (createMode === 'live') {
+        throw new Error('Live streaming is not enabled yet. A streaming provider must be connected before going live.');
+      }
+
+      if (createMode === 'poll' || createMode === 'event') {
+        await publishInteractivePost(user.uid, author, createCaption, createMode, {
+          pollOptions,
+          eventDate,
+          eventLocation,
+        });
+      } else {
+        if (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) {
+          throw new Error('Choose a video file before publishing a video post.');
+        }
+        await publishPost(
+          user.uid, author, createCaption, createFile,
+          createMode === 'story' || createTemporary,
+          setPublishProgress,
+        );
+      }
 
       setCreateCaption('');
       setCreateFile(null);
       setCreateTemporary(false);
+      setCreateMode('post');
+      setPollOptions(['', '', '', '']);
+      setEventDate('');
+      setEventLocation('');
+      window.localStorage.removeItem('pulse-create-draft-' + user.uid);
       setActiveTab('Explore');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Your post could not be published.');
@@ -3151,60 +3225,126 @@ function App() {
         )}
 
         {activeTab === 'Create' && (
-          <section className="pulse-standard-page">
+          <section className="pulse-standard-page pulse-create-page">
             <span className="pulse-eyebrow">SHARE YOUR WORLD</span>
             <h1>Create</h1>
-            <p className="pulse-lead">
-              Share a thought, photograph or video with your PULSE community.
-            </p>
+            <p className="pulse-lead">Make something worth sharing with your PULSE community.</p>
 
-            <div className="pulse-create-card">
-              <textarea
-                value={createCaption}
-                onChange={event => setCreateCaption(event.target.value)}
-                maxLength={2200}
-                placeholder="What would you like to share?"
-                rows={5}
-              />
-              <div className="pulse-create-media">
-                <label className="pulse-create-file">
-                  <Camera size={18} /> Choose photo or video
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    onChange={event => setCreateFile(event.target.files?.[0] || null)}
-                  />
-                </label>
-                {createFile && (
-                  <div className="pulse-selected-file">
-                    <span>{createFile.name}</span>
-                    <button type="button" onClick={() => setCreateFile(null)}>Remove</button>
-                  </div>
-                )}
-              </div>
-              <label className="pulse-temporary-toggle">
-                <input
-                  type="checkbox"
-                  checked={createTemporary}
-                  onChange={event => setCreateTemporary(event.target.checked)}
-                />
-                Make this a temporary 24-hour post
-              </label>
-              {publishing && (
-                <div className="pulse-upload-progress">
-                  <span>Publishing… {publishProgress}%</span>
-                  <progress value={publishProgress} max="100" />
-                </div>
-              )}
-              <button
-                type="button"
-                className="pulse-publish-button"
-                disabled={publishing || (!createCaption.trim() && !createFile)}
-                onClick={() => void publishCurrentPost()}
-              >
-                <PlusSquare size={18} /> {publishing ? 'Publishing…' : 'Publish to Explore'}
+            <div className="pulse-create-format-grid" role="group" aria-label="Choose what to create">
+              <button type="button" className={createMode === 'post' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('post'); setCreateTemporary(false); }}>
+                <FileText size={20} /><span><strong>Post</strong><small>Thoughts and photos</small></span>
+              </button>
+              <button type="button" className={createMode === 'story' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('story'); setCreateTemporary(true); }}>
+                <Camera size={20} /><span><strong>Story</strong><small>Disappears after 24h</small></span>
+              </button>
+              <button type="button" className={createMode === 'video' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('video'); setCreateTemporary(false); }}>
+                <Film size={20} /><span><strong>Video</strong><small>Vertical video post</small></span>
+              </button>
+              <button type="button" className={createMode === 'poll' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('poll'); setCreateTemporary(false); }}>
+                <ChartNoAxesColumn size={20} /><span><strong>Poll</strong><small>Ask your community</small></span>
+              </button>
+              <button type="button" className={createMode === 'event' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('event'); setCreateTemporary(false); }}>
+                <CalendarDays size={20} /><span><strong>Event</strong><small>Invite people</small></span>
+              </button>
+              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); }}>
+                <Radio size={20} /><span><strong>Live</strong><small>Broadcast in real time</small></span>
               </button>
             </div>
+
+            {createMode === 'live' ? (
+              <div className="pulse-live-unavailable">
+                <strong>Live streaming setup required</strong>
+                <p>We will connect a streaming provider and configure secure stream keys before enabling broadcasts. This button will not start a fake or local-only live stream.</p>
+              </div>
+            ) : (
+              <div className="pulse-create-card">
+                <div className="pulse-create-author-row">
+                  <Avatar name={displayName} photoURL={profile?.photoURL} small />
+                  <span><strong>{displayName}</strong><small>@{profile?.username || 'your-pulse-account'}</small></span>
+                </div>
+                <textarea
+                  value={createCaption}
+                  onChange={event => setCreateCaption(event.target.value)}
+                  maxLength={2200}
+                  placeholder={createMode === 'poll' ? 'Ask a question…' : createMode === 'event' ? 'Describe your event…' : 'What would you like to share?'}
+                  rows={5}
+                />
+
+                {createMode === 'poll' && (
+                  <div className="pulse-create-fields">
+                    <strong>Poll options</strong>
+                    <div className="pulse-create-poll-options">
+                      {pollOptions.map((option, index) => (
+                        <input
+                          key={index}
+                          value={option}
+                          maxLength={80}
+                          placeholder={'Option ' + (index + 1)}
+                          onChange={event => setPollOptions(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))}
+                        />
+                      ))}
+                    </div>
+                    <span className="pulse-create-hint">Add at least two different options. Members can vote and change their vote.</span>
+                  </div>
+                )}
+
+                {createMode === 'event' && (
+                  <div className="pulse-create-fields">
+                    <label>Event date and time
+                      <input type="datetime-local" value={eventDate} min={new Date(Date.now() + 60000).toISOString().slice(0, 16)} onChange={event => setEventDate(event.target.value)} />
+                    </label>
+                    <label>Location
+                      <input value={eventLocation} maxLength={120} placeholder="Venue, town or online link" onChange={event => setEventLocation(event.target.value)} />
+                    </label>
+                  </div>
+                )}
+
+                {(createMode === 'post' || createMode === 'story' || createMode === 'video') && (
+                  <div className="pulse-create-media">
+                    <label className="pulse-create-file">
+                      {createMode === 'video' ? <Film size={18} /> : <Camera size={18} />}
+                      {createMode === 'video' ? 'Choose vertical video' : 'Choose photo or video'}
+                      <input
+                        type="file"
+                        accept={createMode === 'video' ? 'video/*' : 'image/*,video/*'}
+                        onChange={event => setCreateFile(event.target.files?.[0] || null)}
+                      />
+                    </label>
+                    {createFile && (
+                      <div className="pulse-selected-file">
+                        <span>{createFile.name}</span>
+                        <button type="button" onClick={() => setCreateFile(null)}>Remove</button>
+                      </div>
+                    )}
+                    {createMode === 'story' && <span className="pulse-create-hint">Stories expire automatically after 24 hours.</span>}
+                    {createMode === 'video' && <span className="pulse-create-hint">Choose a vertical video. Current upload limit: 100 MB.</span>}
+                  </div>
+                )}
+
+                {createMode === 'post' && (
+                  <label className="pulse-temporary-toggle">
+                    <input type="checkbox" checked={createTemporary} onChange={event => setCreateTemporary(event.target.checked)} />
+                    Make this a temporary 24-hour post
+                  </label>
+                )}
+
+                {publishing && (
+                  <div className="pulse-upload-progress">
+                    <span>Publishing… {publishProgress}%</span>
+                    <progress value={publishProgress} max="100" />
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="pulse-publish-button"
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  onClick={() => void publishCurrentPost()}
+                >
+                  <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
+                </button>
+                <span className="pulse-create-hint">Your unfinished text, poll and event details are saved as a draft on this device.</span>
+              </div>
+            )}
           </section>
         )}
 
@@ -3214,9 +3354,25 @@ function App() {
             <h1>Explore</h1>
             <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
 
+            {activePosts.some(post => Boolean(post.expiresAt)) && (
+              <section className="pulse-stories-section" aria-label="PULSE Stories">
+                <div className="pulse-discover-feature-heading">
+                  <div><span className="pulse-discover-kicker">24-HOUR MOMENTS</span><h3>Stories</h3></div>
+                </div>
+                <div className="pulse-stories-rail">
+                  {activePosts.filter(post => Boolean(post.expiresAt)).map(post => (
+                    <button type="button" className="pulse-story-tile" key={post.id} onClick={() => setViewingStory(post)}>
+                      <span className="pulse-story-ring"><Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small /></span>
+                      <strong>{post.authorName || 'PULSE member'}</strong>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <div className="pulse-post-feed">
               {activePosts.map(post => (
-                <article className="pulse-post-card" key={post.id}>
+                <article className="pulse-post-card" id={'pulse-post-' + post.id} key={post.id}>
                   <button
                     type="button"
                     className="pulse-post-author pulse-post-author-button"
@@ -3248,6 +3404,17 @@ function App() {
                   {post.postType === 'video' && post.mediaURL && (
                     <video className="pulse-post-media" src={post.mediaURL} controls preload="metadata" />
                   )}
+                  {(post.postType === 'poll' || post.postType === 'event') && (
+                    <PostInteractiveContent
+                      postId={post.id}
+                      uid={user.uid}
+                      postType={post.postType}
+                      pollOptions={post.pollOptions}
+                      eventDate={post.eventDate}
+                      eventLocation={post.eventLocation}
+                    />
+                  )}
+                  <PostActions postId={post.id} uid={user.uid} authorName={displayName} authorUsername={profile?.username || 'member'} />
                 </article>
               ))}
 
@@ -3258,6 +3425,20 @@ function App() {
                 </div>
               )}
             </div>
+            {viewingStory && (
+              <div className="pulse-story-viewer" role="dialog" aria-modal="true" aria-label="PULSE Story">
+                <div className="pulse-story-viewer-top">
+                  <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong></span>
+                  <button type="button" onClick={() => setViewingStory(null)} aria-label="Close story"><X size={20} /></button>
+                </div>
+                <div className="pulse-story-viewer-media">
+                  {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
+                  {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline />}
+                  {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
+                </div>
+                {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
+              </div>
+            )}
           </section>
         )}
 
