@@ -1068,8 +1068,6 @@ export async function publishPost(
   onProgress?: (percentage: number) => void,
 ): Promise<void> {
   if (!uid) throw new Error('Sign in before publishing.');
-  if (!storage && file) throw new Error('Firebase Storage is not configured.');
-
   const value = caption.trim();
   if (!value && !file) throw new Error('Write something or choose a photo or video.');
   if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
