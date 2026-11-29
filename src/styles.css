@@ -5988,3 +5988,28 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-story-viewer-media img,.pulse-story-viewer-media video{width:100%;height:100%;object-fit:contain}
 .pulse-story-viewer-media>p{padding:28px;color:#f8fafc;font-size:22px;line-height:1.5;text-align:center}
 .pulse-story-viewer-caption{width:min(100%,480px);margin:0;color:#e2e8f0;font-size:13px;line-height:1.5}
+
+
+/* PULSE social experience polish — additive overrides */
+.pulse-explore-controls{display:grid;gap:12px;margin:22px 0 20px;padding:14px;background:var(--surface,#fff);border:1px solid var(--border,#e8eaf0);border-radius:20px;box-shadow:0 8px 28px rgba(20,28,48,.045)}
+.pulse-explore-feed-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;background:#f3f5f9;border-radius:14px}
+.pulse-explore-feed-tabs button,.pulse-explore-type-tabs button{border:0;cursor:pointer;font:inherit;font-weight:700;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.pulse-explore-feed-tabs button{padding:11px 8px;border-radius:11px;background:transparent;color:#727b8d;font-size:13px}
+.pulse-explore-feed-tabs button.is-active{background:#fff;color:#18233a;box-shadow:0 2px 9px rgba(20,28,48,.09)}
+.pulse-explore-type-tabs{display:flex;gap:8px;overflow-x:auto;padding:1px 0 3px;scrollbar-width:none}
+.pulse-explore-type-tabs button{flex:0 0 auto;padding:8px 15px;border:1px solid #e7eaf0;border-radius:999px;background:#fff;color:#657087;font-size:12px}
+.pulse-explore-type-tabs button.is-active{background:#17243b;border-color:#17243b;color:#fff}
+.pulse-create-page .pulse-create-format-grid{gap:12px}
+.pulse-create-page .pulse-create-format{min-height:84px;border-radius:18px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.pulse-create-page .pulse-create-format:hover,.pulse-create-page .pulse-create-format.is-active{transform:translateY(-2px);box-shadow:0 10px 26px rgba(20,28,48,.08)}
+.pulse-create-page .pulse-create-card{border:1px solid #e8ebf1;border-radius:22px;box-shadow:0 14px 40px rgba(20,28,48,.06);padding:clamp(16px,3vw,26px)}
+.pulse-create-page .pulse-create-card textarea{min-height:150px;border-radius:16px;background:#fafbfc;padding:16px;font-size:16px;line-height:1.55}
+.pulse-create-page .pulse-publish-button{min-height:48px;border-radius:14px;font-weight:800}
+.pulse-social-profile-page .pulse-social-cover{border-radius:22px 22px 0 0;overflow:hidden}
+.pulse-social-profile-page .pulse-social-profile-heading{padding:0 clamp(16px,3vw,28px) 24px;border:1px solid #edf0f4;border-top:0;border-radius:0 0 22px 22px;background:#fff;box-shadow:0 12px 34px rgba(20,28,48,.045)}
+.pulse-social-profile-page .pulse-social-profile-heading h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.8px;font-weight:850}
+.pulse-social-profile-page .pulse-social-stats{margin-top:20px;padding:15px 4px;border:1px solid #edf0f4;border-radius:16px;background:#fafbfc}
+.pulse-social-profile-page .pulse-profile-content-tabs{position:sticky;top:0;z-index:3;margin:20px 0 14px;padding:6px;background:#f3f5f8;border-radius:15px}
+.pulse-social-profile-page .pulse-profile-content-tabs button{border-radius:11px}
+.pulse-social-profile-page .pulse-profile-post-grid{gap:10px}
+@media(max-width:600px){.pulse-explore-controls{margin:16px 0;padding:11px;border-radius:17px}.pulse-explore-feed-tabs button{font-size:12px;padding:10px 3px}.pulse-create-page .pulse-create-format{min-height:76px}.pulse-social-profile-page .pulse-social-profile-heading{border-radius:0 0 18px 18px}}
