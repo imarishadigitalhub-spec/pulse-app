@@ -18,7 +18,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
-import { db, storage } from './firebase';
+import { auth, db, storage } from './firebase';
 import {
   deleteObject,
   getDownloadURL,
@@ -32,6 +32,8 @@ export type PublicProfile = {
   username: string;
   photoURL: string | null;
   coverPhotoURL?: string | null;
+  photoPath?: string | null;
+  coverPhotoPath?: string | null;
   location?: string;
   bio: string;
   discoverable: boolean;
@@ -324,6 +326,70 @@ function database() {
     throw new Error('PULSE database is not configured. Check your Firebase environment variables.');
   }
   return db;
+}
+
+/**
+ * Social media is stored in Cloudflare R2 so PULSE media uploads do not
+ * require Firebase Storage billing. The Pages Function validates Firebase
+ * ID tokens before accepting or deleting a file.
+ */
+async function uploadPublicMedia(
+  uid: string,
+  file: File,
+  category: 'postMedia' | 'profilePhotos' | 'profileCovers',
+  onProgress?: (percentage: number) => void,
+): Promise<{ url: string; path: string }> {
+  const currentUser = auth?.currentUser;
+  if (!currentUser || currentUser.uid !== uid) {
+    throw new Error('Sign in again before uploading media.');
+  }
+
+  const token = await currentUser.getIdToken();
+  const form = new FormData();
+  form.append('file', file);
+  form.append('category', category);
+
+  const result = await new Promise<{ url: string; path: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/media');
+    xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable) onProgress?.(Math.round(event.loaded / event.total * 100));
+    };
+    xhr.onerror = () => reject(new Error('Media upload failed. Check your connection.'));
+    xhr.onload = () => {
+      let payload: { url?: string; path?: string; error?: string } = {};
+      try { payload = JSON.parse(xhr.responseText); } catch { /* Use the fallback below. */ }
+      if (xhr.status < 200 || xhr.status >= 300 || !payload.url || !payload.path) {
+        reject(new Error(payload.error || 'Cloudflare media upload failed.'));
+        return;
+      }
+      resolve({ url: payload.url, path: payload.path });
+    };
+    xhr.send(form);
+  });
+
+  onProgress?.(100);
+  return result;
+}
+
+async function deletePublicMedia(path: string | null | undefined): Promise<void> {
+  if (!path) return;
+  const currentUser = auth?.currentUser;
+  if (!currentUser) throw new Error('Sign in again before removing media.');
+  const token = await currentUser.getIdToken();
+  const response = await fetch('/api/media', {
+    method: 'DELETE',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ path }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({})) as { error?: string };
+    throw new Error(payload.error || 'Cloudflare could not remove this media file.');
+  }
 }
 
 /**
@@ -1014,7 +1080,6 @@ export async function publishPost(
   let postType: 'text' | 'image' | 'video' = 'text';
 
   if (file) {
-    mediaType = file.type;
     if (file.type.startsWith('image/')) {
       postType = 'image';
       if (file.size > 20 * 1024 * 1024) throw new Error('Images must be 20 MB or smaller.');
@@ -1025,27 +1090,10 @@ export async function publishPost(
       throw new Error('Create posts support photos and videos.');
     }
 
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'media';
-    mediaPath = `postMedia/${uid}/${Date.now()}_${safeName}`;
-    const task = uploadBytesResumable(ref(storage!, mediaPath), file, {
-      contentType: file.type,
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      task.on(
-        'state_changed',
-        snapshot => {
-          const percentage = snapshot.totalBytes
-            ? Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)
-            : 0;
-          onProgress?.(percentage);
-        },
-        reject,
-        resolve,
-      );
-    });
-
-    mediaURL = await getDownloadURL(task.snapshot.ref);
+    const uploaded = await uploadPublicMedia(uid, file, 'postMedia', onProgress);
+    mediaURL = uploaded.url;
+    mediaPath = uploaded.path;
+    mediaType = file.type;
   }
 
   await addDoc(collection(database(), 'posts'), {
@@ -1188,76 +1236,43 @@ export async function uploadProfilePhoto(
   onProgress?: (percentage: number) => void,
 ): Promise<string> {
   if (!uid) throw new Error('Sign in before uploading a profile photo.');
-  if (!storage) throw new Error('Firebase Storage is not configured.');
-
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a JPG, PNG or WebP image.');
   }
+  if (file.size > 5 * 1024 * 1024) throw new Error('Profile photos must be 5 MB or smaller.');
 
-  if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Profile photos must be 5 MB or smaller.');
-  }
-
-  const photoRef = ref(storage, `profilePhotos/${uid}/avatar`);
-  const task = uploadBytesResumable(photoRef, file, {
-    contentType: file.type,
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    task.on(
-      'state_changed',
-      snapshot => {
-        const percentage = snapshot.totalBytes
-          ? Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)
-          : 0;
-        onProgress?.(percentage);
-      },
-      reject,
-      resolve,
-    );
-  });
-
-  const photoURL = await getDownloadURL(task.snapshot.ref);
-
-  await updateDoc(doc(database(), 'publicProfiles', uid), {
-    photoURL,
+  const uploaded = await uploadPublicMedia(uid, file, 'profilePhotos', onProgress);
+  const profileRef = doc(database(), 'publicProfiles', uid);
+  const existing = await getDoc(profileRef);
+  const oldPath = existing.data()?.photoPath as string | undefined;
+  await updateDoc(profileRef, {
+    photoURL: uploaded.url,
+    photoPath: uploaded.path,
     updatedAt: serverTimestamp(),
   });
-
-  await setDoc(
-    doc(database(), 'users', uid),
-    { photoURL, updatedAt: serverTimestamp() },
-    { merge: true },
-  );
-
-  return photoURL;
+  await setDoc(doc(database(), 'users', uid), {
+    photoURL: uploaded.url,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  if (oldPath && oldPath !== uploaded.path) await deletePublicMedia(oldPath);
+  return uploaded.url;
 }
 
-/** Remove the signed-in member's profile photo. */
 export async function removeProfilePhoto(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in before changing your profile photo.');
-  if (!storage) throw new Error('Firebase Storage is not configured.');
-
-  const photoRef = ref(storage, `profilePhotos/${uid}/avatar`);
-
-  try {
-    await deleteObject(photoRef);
-  } catch (error) {
-    if ((error as { code?: string })?.code !== 'storage/object-not-found') {
-      throw error;
-    }
-  }
-
-  await updateDoc(doc(database(), 'publicProfiles', uid), {
+  const profileRef = doc(database(), 'publicProfiles', uid);
+  const existing = await getDoc(profileRef);
+  const oldPath = existing.data()?.photoPath as string | undefined;
+  await updateDoc(profileRef, {
     photoURL: null,
+    photoPath: null,
     updatedAt: serverTimestamp(),
   });
-
-  await setDoc(
-    doc(database(), 'users', uid),
-    { photoURL: null, updatedAt: serverTimestamp() },
-    { merge: true },
-  );
+  await setDoc(doc(database(), 'users', uid), {
+    photoURL: null,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+  if (oldPath) await deletePublicMedia(oldPath);
 }
 
 /**
@@ -1270,62 +1285,33 @@ export async function uploadProfileCover(
   onProgress?: (percentage: number) => void,
 ): Promise<string> {
   if (!uid) throw new Error('Sign in before uploading a profile cover.');
-  if (!storage) throw new Error('Firebase Storage is not configured.');
-
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Choose a JPG, PNG or WebP cover image.');
   }
+  if (file.size > 10 * 1024 * 1024) throw new Error('Profile covers must be 10 MB or smaller.');
 
-  if (file.size > 10 * 1024 * 1024) {
-    throw new Error('Profile covers must be 10 MB or smaller.');
-  }
-
-  const coverRef = ref(storage, `profileCovers/${uid}/cover`);
-  const task = uploadBytesResumable(coverRef, file, {
-    contentType: file.type,
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    task.on(
-      'state_changed',
-      snapshot => {
-        const percentage = snapshot.totalBytes
-          ? Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)
-          : 0;
-        onProgress?.(percentage);
-      },
-      reject,
-      resolve,
-    );
-  });
-
-  const coverPhotoURL = await getDownloadURL(task.snapshot.ref);
-
-  await updateDoc(doc(database(), 'publicProfiles', uid), {
-    coverPhotoURL,
+  const uploaded = await uploadPublicMedia(uid, file, 'profileCovers', onProgress);
+  const profileRef = doc(database(), 'publicProfiles', uid);
+  const existing = await getDoc(profileRef);
+  const oldPath = existing.data()?.coverPhotoPath as string | undefined;
+  await updateDoc(profileRef, {
+    coverPhotoURL: uploaded.url,
+    coverPhotoPath: uploaded.path,
     updatedAt: serverTimestamp(),
   });
-
-  return coverPhotoURL;
+  if (oldPath && oldPath !== uploaded.path) await deletePublicMedia(oldPath);
+  return uploaded.url;
 }
 
-/** Remove the signed-in member's profile cover. */
 export async function removeProfileCover(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in before changing your profile cover.');
-  if (!storage) throw new Error('Firebase Storage is not configured.');
-
-  const coverRef = ref(storage, `profileCovers/${uid}/cover`);
-
-  try {
-    await deleteObject(coverRef);
-  } catch (error) {
-    if ((error as { code?: string })?.code !== 'storage/object-not-found') {
-      throw error;
-    }
-  }
-
-  await updateDoc(doc(database(), 'publicProfiles', uid), {
+  const profileRef = doc(database(), 'publicProfiles', uid);
+  const existing = await getDoc(profileRef);
+  const oldPath = existing.data()?.coverPhotoPath as string | undefined;
+  await updateDoc(profileRef, {
     coverPhotoURL: null,
+    coverPhotoPath: null,
     updatedAt: serverTimestamp(),
   });
+  if (oldPath) await deletePublicMedia(oldPath);
 }
