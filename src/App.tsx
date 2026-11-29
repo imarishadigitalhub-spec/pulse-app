@@ -150,6 +150,13 @@ function hslToHex(h: number, s: number, l: number) {
 }
 
 
+function isVideoUpload(file: File | null): boolean {
+  return Boolean(file && (
+    file.type.toLowerCase().startsWith('video/')
+    || /\\.(mp4|m4v|mov|webm)$/i.test(file.name)
+  ));
+}
+
 function initials(name: string) {
   return name
     .trim()
@@ -571,7 +578,18 @@ function App() {
   const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [createCaption, setCreateCaption] = useState('');
   const [createFile, setCreateFile] = useState<File | null>(null);
+  const [createFilePreview, setCreateFilePreview] = useState<string | null>(null);
   const [createTemporary, setCreateTemporary] = useState(false);
+
+  useEffect(() => {
+    if (!createFile) {
+      setCreateFilePreview(null);
+      return;
+    }
+    const previewUrl = URL.createObjectURL(createFile);
+    setCreateFilePreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [createFile]);
   const [createMode, setCreateMode] = useState<'post' | 'story' | 'video' | 'poll' | 'event' | 'live'>('post');
   const [pollOptions, setPollOptions] = useState(['', '', '', '']);
   const [eventDate, setEventDate] = useState('');
@@ -1388,7 +1406,7 @@ function App() {
       if (exploreFeed === 'Friends' && !mutualUids.has(post.ownerUid)) return false;
       if (exploreType === 'Photos' && post.postType !== 'image') return false;
       if (exploreType === 'Videos' && post.postType !== 'video') return false;
-      if (exploreType === 'Posts' && post.postType !== 'text') return false;
+      if (exploreType === 'Posts' && (post.postType === 'image' || post.postType === 'video')) return false;
       return true;
     });
   }, [activePosts, exploreFeed, exploreType, followingUids, followerUids]);
@@ -1711,7 +1729,7 @@ function App() {
           eventLocation,
         });
       } else {
-        if (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) {
+        if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
         }
         await publishPost(
@@ -3325,8 +3343,17 @@ function App() {
                       />
                     </label>
                     {createFile && (
-                      <div className="pulse-selected-file">
-                        <span>{createFile.name}</span>
+                      <div className="pulse-selected-file pulse-create-file-preview">
+                        {createFilePreview && createFile.type.startsWith('image/') && (
+                          <img src={createFilePreview} alt="Selected upload preview" />
+                        )}
+                        {createFilePreview && isVideoUpload(createFile) && (
+                          <video src={createFilePreview} controls playsInline preload="metadata" />
+                        )}
+                        <span>
+                          <strong>{createFile.name}</strong>
+                          <small>{(createFile.size / (1024 * 1024)).toFixed(1)} MB · Ready to publish</small>
+                        </span>
                         <button type="button" onClick={() => setCreateFile(null)}>Remove</button>
                       </div>
                     )}
@@ -3351,7 +3378,7 @@ function App() {
                 <button
                   type="button"
                   className="pulse-publish-button"
-                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
                   onClick={() => void publishCurrentPost()}
                 >
                   <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
