@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { collection, doc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
+import { collection, deleteDoc, doc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
 type Vote = { uid: string; optionIndex: number };
@@ -55,7 +55,6 @@ export default function PostInteractiveContent({
       const current = rsvps.find(item => item.uid === uid);
       const ref = doc(db, 'posts', postId, 'rsvps', uid);
       if (current?.status === status) {
-        const { deleteDoc } = await import('firebase/firestore');
         await deleteDoc(ref);
       } else {
         await setDoc(ref, { uid, status, updatedAt: serverTimestamp() });
