@@ -122,7 +122,9 @@ for (let index = 0; index < posts.length; index += 1) {
       mediaType: isVideo ? 'video/mp4' : 'image/jpeg',
     } : {}),
     createdAt,
-    expiresAt: null,
+    expiresAt: index % 5 === 0
+      ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
+      : null,
     launchPreview: true,
   });
   console.log(`Post ready: @${username} / ${postId}`);
