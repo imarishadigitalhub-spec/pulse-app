@@ -1,4 +1,4 @@
-const MAX_POST_MEDIA = 100 * 1024 * 1024;
+const MAX_POST_MEDIA = 95 * 1024 * 1024;
 const MAX_PROFILE_PHOTO = 5 * 1024 * 1024;
 const MAX_PROFILE_COVER = 10 * 1024 * 1024;
 
@@ -25,7 +25,7 @@ async function verifyFirebaseUser(request, env) {
   if (!response.ok) return null;
   const payload = await response.json();
   const user = payload.users?.[0];
-  return user?.localId && user?.localId === user.localId ? user.localId : null;
+  return typeof user?.localId === 'string' ? user.localId : null;
 }
 
 function safeSegment(value) {
