@@ -54,3 +54,8 @@ backup-*/
 .env
 .env.*
 !.env.example
+
+# Local PULSE seed credentials and service account keys
+pulse-demo-accounts.csv
+service-account*.json
+firebase-adminsdk*.json
