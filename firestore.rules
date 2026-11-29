@@ -546,6 +546,28 @@ service cloud.firestore {
             && request.resource.data.pollOptions is list
             && request.resource.data.pollOptions.size() >= 2
             && request.resource.data.pollOptions.size() <= 4
+            && request.resource.data.pollOptions[0] is string
+            && request.resource.data.pollOptions[0].size() > 0
+            && request.resource.data.pollOptions[0].size() <= 80
+            && request.resource.data.pollOptions[1] is string
+            && request.resource.data.pollOptions[1].size() > 0
+            && request.resource.data.pollOptions[1].size() <= 80
+            && (
+              request.resource.data.pollOptions.size() < 3
+              || (
+                request.resource.data.pollOptions[2] is string
+                && request.resource.data.pollOptions[2].size() > 0
+                && request.resource.data.pollOptions[2].size() <= 80
+              )
+            )
+            && (
+              request.resource.data.pollOptions.size() < 4
+              || (
+                request.resource.data.pollOptions[3] is string
+                && request.resource.data.pollOptions[3].size() > 0
+                && request.resource.data.pollOptions[3].size() <= 80
+              )
+            )
             && !request.resource.data.keys().hasAny(['mediaURL', 'mediaPath', 'mediaType'])
           )
           || (
@@ -601,7 +623,10 @@ service cloud.firestore {
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.authorName is string
           && request.resource.data.authorName.size() <= 80
+          && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+          && request.resource.data.authorName == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.displayName
           && request.resource.data.authorUsername is string
+          && request.resource.data.authorUsername == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
           && request.resource.data.authorUsername.size() <= 30
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
