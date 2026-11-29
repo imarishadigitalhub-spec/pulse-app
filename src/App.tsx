@@ -83,6 +83,7 @@ import {
   type PulseNotification,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
+import PostActions from './features/social/PostActions';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -3248,6 +3249,7 @@ function App() {
                   {post.postType === 'video' && post.mediaURL && (
                     <video className="pulse-post-media" src={post.mediaURL} controls preload="metadata" />
                   )}
+                  <PostActions postId={post.id} uid={user.uid} authorName={displayName} authorUsername={profile?.username || 'member'} />
                 </article>
               ))}
 
