@@ -153,14 +153,14 @@ function hslToHex(h: number, s: number, l: number) {
 function isVideoUpload(file: File | null): boolean {
   return Boolean(file && (
     file.type.toLowerCase().startsWith('video/')
-    || /\\.(mp4|m4v|mov|webm)$/i.test(file.name)
+    || /\.(mp4|m4v|mov|webm)$/i.test(file.name)
   ));
 }
 
 function isImageUpload(file: File | null): boolean {
   return Boolean(file && (
     file.type.toLowerCase().startsWith('image/')
-    || /\\.(jpe?g|png|webp|gif)$/i.test(file.name)
+    || /\.(jpe?g|png|webp|gif)$/i.test(file.name)
   ));
 }
 
