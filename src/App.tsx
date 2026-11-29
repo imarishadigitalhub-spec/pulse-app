@@ -577,6 +577,19 @@ function App() {
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
   useEffect(() => {
+    const sharedPostId = new URLSearchParams(window.location.search).get('post');
+    if (!sharedPostId) return;
+    setActiveTab('Explore');
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('pulse-post-' + sharedPostId)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [posts.length]);
+
+  useEffect(() => {
     if (!user?.uid) return;
     setCreateDraftOwnerUid(null);
     try {
@@ -3342,7 +3355,7 @@ function App() {
 
             <div className="pulse-post-feed">
               {activePosts.map(post => (
-                <article className="pulse-post-card" key={post.id}>
+                <article className="pulse-post-card" id={'pulse-post-' + post.id} key={post.id}>
                   <button
                     type="button"
                     className="pulse-post-author pulse-post-author-button"
