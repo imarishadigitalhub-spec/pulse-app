@@ -157,6 +157,13 @@ function isVideoUpload(file: File | null): boolean {
   ));
 }
 
+function isImageUpload(file: File | null): boolean {
+  return Boolean(file && (
+    file.type.toLowerCase().startsWith('image/')
+    || /\\.(jpe?g|png|webp|gif)$/i.test(file.name)
+  ));
+}
+
 function initials(name: string) {
   return name
     .trim()
@@ -3344,7 +3351,7 @@ function App() {
                     </label>
                     {createFile && (
                       <div className="pulse-selected-file pulse-create-file-preview">
-                        {createFilePreview && createFile.type.startsWith('image/') && (
+                        {createFilePreview && isImageUpload(createFile) && (
                           <img src={createFilePreview} alt="Selected upload preview" />
                         )}
                         {createFilePreview && isVideoUpload(createFile) && (
