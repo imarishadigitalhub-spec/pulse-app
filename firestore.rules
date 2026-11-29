@@ -552,6 +552,49 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if signedIn()
         && resource.data.ownerUid == request.auth.uid;
+
+      // Engagement is stored as one document per member to prevent duplicate likes/reposts.
+      match /likes/{memberUid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid == memberUid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if signedIn() && request.auth.uid == memberUid;
+        allow update: if false;
+      }
+
+      match /reposts/{memberUid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid == memberUid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if signedIn() && request.auth.uid == memberUid;
+        allow update: if false;
+      }
+
+      match /comments/{commentId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly([
+            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt'
+          ])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() <= 80
+          && request.resource.data.authorUsername is string
+          && request.resource.data.authorUsername.size() <= 30
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt is timestamp;
+        allow update: if false;
+        allow delete: if signedIn()
+          && resource.data.authorUid == request.auth.uid;
+      }
     }
 
     // Everything else is denied unless a specific rule is added.
