@@ -506,7 +506,7 @@ service cloud.firestore {
         && request.resource.data.authorPhotoURL is string
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 2200
-        && request.resource.data.postType in ['text', 'image', 'video']
+        && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
         && request.resource.data.createdAt is timestamp
         && (
           request.resource.data.expiresAt == null
@@ -541,11 +541,27 @@ service cloud.firestore {
             && request.resource.data.mediaType is string
             && request.resource.data.mediaType.matches('video/.*')
           )
+          || (
+            request.resource.data.postType == 'poll'
+            && request.resource.data.pollOptions is list
+            && request.resource.data.pollOptions.size() >= 2
+            && request.resource.data.pollOptions.size() <= 4
+            && !request.resource.data.keys().hasAny(['mediaURL', 'mediaPath', 'mediaType'])
+          )
+          || (
+            request.resource.data.postType == 'event'
+            && request.resource.data.eventDate is timestamp
+            && request.resource.data.eventDate > request.time
+            && request.resource.data.eventLocation is string
+            && request.resource.data.eventLocation.size() > 0
+            && request.resource.data.eventLocation.size() <= 120
+            && !request.resource.data.keys().hasAny(['mediaURL', 'mediaPath', 'mediaType'])
+          )
         )
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
-          'createdAt', 'expiresAt'
+          'pollOptions', 'eventDate', 'eventLocation', 'createdAt', 'expiresAt'
         ]);
 
       // Post editing is not implemented yet. Owners may delete their posts.
@@ -594,6 +610,39 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if signedIn()
           && resource.data.authorUid == request.auth.uid;
+      }
+
+      match /votes/{memberUid} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.auth.uid == memberUid
+          && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'poll'
+          && request.resource.data.keys().hasOnly(['uid', 'optionIndex', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.optionIndex is int
+          && request.resource.data.optionIndex >= 0
+          && request.resource.data.optionIndex < get(/databases/$(database)/documents/posts/$(postId)).data.pollOptions.size()
+          && request.resource.data.createdAt is timestamp;
+        allow update: if signedIn()
+          && request.auth.uid == memberUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optionIndex', 'createdAt'])
+          && request.resource.data.optionIndex is int
+          && request.resource.data.optionIndex >= 0
+          && request.resource.data.optionIndex < get(/databases/$(database)/documents/posts/$(postId)).data.pollOptions.size()
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if signedIn() && request.auth.uid == memberUid;
+      }
+
+      match /rsvps/{memberUid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn()
+          && request.auth.uid == memberUid
+          && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'event'
+          && request.resource.data.keys().hasOnly(['uid', 'status', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.status in ['going', 'interested']
+          && request.resource.data.updatedAt is timestamp;
+        allow delete: if signedIn() && request.auth.uid == memberUid;
       }
     }
 
