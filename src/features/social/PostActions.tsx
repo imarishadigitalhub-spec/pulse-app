@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, type Unsubscribe,
@@ -54,7 +54,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
     finally { setBusy(false); }
   }
 
-  async function addComment(event: React.FormEvent) {
+  async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
     if (!db || !text || busy) return;
