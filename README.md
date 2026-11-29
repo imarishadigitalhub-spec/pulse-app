@@ -86,7 +86,7 @@ The ten proposed identities are:
 - PULSE Connect — `pulseconnect@gmail.com`
 - PULSE Creator — `pulsecreator@gmail.com`
 - Jamii Tech Solutions — `jamiitechsolutions@gmail.com`
-- Powerhouse Church — `powerhousechurch@gmail.com`
+- Powerhouse Church — `powehousechurch@gmail.com`
 - Bamburi Youth Network — `bamburiyouth@gmail.com`
 - Mikoko Community Hub — `mikokohub@gmail.com`
 - Coast Creatives — `coastcreatives@gmail.com`
