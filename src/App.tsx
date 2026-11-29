@@ -3336,7 +3336,7 @@ function App() {
                 <button
                   type="button"
                   className="pulse-publish-button"
-                  disabled={publishing || !createCaption.trim() || (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
                   onClick={() => void publishCurrentPost()}
                 >
                   <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
