@@ -5966,3 +5966,9 @@ img, video { max-width: 100%; }
 .pulse-event-content>strong{font-size:16px}.pulse-event-content>span{font-size:13px;color:var(--text-secondary,#cbd5e1)}
 .pulse-event-actions{display:flex;gap:8px}.pulse-event-actions button{border:1px solid rgba(148,163,184,.25);border-radius:999px;background:transparent;color:inherit;padding:9px 16px;font:inherit;font-size:12px;cursor:pointer}.pulse-event-actions button.is-selected{background:rgba(37,99,235,.2);border-color:#3b82f6;color:#bfdbfe}
 @media(max-width:560px){.pulse-create-format-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pulse-create-format{min-height:58px;padding:10px}}
+
+
+.pulse-create-author-row{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.pulse-create-author-row>span{display:grid;gap:2px;font-size:13px}
+.pulse-create-author-row small{color:var(--text-secondary,#94a3b8);font-size:11px}
+video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspect-ratio:9/16;object-fit:contain;background:#05070b;margin-inline:auto;border-radius:14px}
