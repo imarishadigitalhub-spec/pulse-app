@@ -308,7 +308,10 @@ export type PulsePost = {
   authorUsername: string;
   authorPhotoURL?: string;
   caption: string;
-  postType: 'text' | 'image' | 'video';
+  postType: 'text' | 'image' | 'video' | 'poll' | 'event';
+  pollOptions?: string[];
+  eventDate?: unknown;
+  eventLocation?: string;
   mediaURL?: string;
   mediaPath?: string;
   mediaType?: string;
@@ -1057,6 +1060,55 @@ export async function publishPost(
     expiresAt: expiresAfter24Hours
       ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
       : null,
+  });
+}
+
+
+
+export async function publishInteractivePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  kind: 'poll' | 'event',
+  details: { pollOptions?: string[]; eventDate?: string; eventLocation?: string },
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before publishing.');
+  const value = caption.trim();
+  if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
+  const base = {
+    ownerUid: uid,
+    authorName: author.displayName,
+    authorUsername: author.username,
+    authorPhotoURL: author.photoURL || '',
+    caption: value,
+    postType: kind,
+    createdAt: serverTimestamp(),
+    expiresAt: null,
+  };
+
+  if (kind === 'poll') {
+    const options = (details.pollOptions || []).map(item => item.trim()).filter(Boolean);
+    if (options.length < 2 || options.length > 4) {
+      throw new Error('A poll needs between two and four answer options.');
+    }
+    if (new Set(options.map(item => item.toLowerCase())).size !== options.length) {
+      throw new Error('Poll options must be different.');
+    }
+    await addDoc(collection(database(), 'posts'), { ...base, pollOptions: options });
+    return;
+  }
+
+  if (!details.eventDate || !details.eventLocation?.trim()) {
+    throw new Error('Add the event date and location.');
+  }
+  const eventDate = new Date(details.eventDate);
+  if (Number.isNaN(eventDate.getTime()) || eventDate.getTime() <= Date.now()) {
+    throw new Error('Choose a future event date and time.');
+  }
+  await addDoc(collection(database(), 'posts'), {
+    ...base,
+    eventDate: Timestamp.fromDate(eventDate),
+    eventLocation: details.eventLocation.trim().slice(0, 120),
   });
 }
 
