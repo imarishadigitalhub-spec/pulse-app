@@ -31,6 +31,28 @@ const profiles = [
 
 const image = id => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=82`;
 const video = 'https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4';
+const postImages = [
+  'photo-1507525428034-b723cf961d3e',
+  'photo-1518837695005-2083093ee35b',
+  'photo-1529156069898-49953e39b3ac',
+  'photo-1492684223066-81342ee5ff30',
+  'photo-1519389950473-47ba0277781c',
+  'photo-1470252649378-9c29740c9fa8',
+  'photo-1511497584788-876760111969',
+  'photo-1524758631624-e2822e304c36',
+  'photo-1500530855697-b586d89ba3ee',
+  'photo-1531058020387-3be344556be6',
+  'photo-1521737604893-d14cc237f11d',
+  'photo-1500534623283-312aade485b7',
+  'photo-1517248135467-4c7edcad34c4',
+  'photo-1497366216548-37526070297c',
+  'photo-1500534314209-a25ddb2bd429',
+  'photo-1528605248644-14dd04022da1',
+  'photo-1507692049790-de58290a4334',
+  'photo-1534528741775-53994a69daeb',
+  'photo-1497366754035-f200968a6e72',
+  'photo-1511632765486-a01980e01a18',
+];
 const posts = [
   ['pulseapp', 'Welcome to PULSE. A new space for your people, your moments and your world. We are building a more connected community experience.'],
   ['pulseapp', 'A first look at the PULSE experience: share a moment, discover a new community and keep the conversation going.'],
@@ -128,7 +150,7 @@ for (let index = 0; index < posts.length; index += 1) {
 
   const isMediaPost = index % 3 !== 1;
   const isVideo = index % 6 === 2;
-  const mediaURL = isVideo ? video : image(profile.avatar);
+  const mediaURL = isVideo ? video : image(postImages[index % postImages.length]);
   const createdAt = Timestamp.fromDate(new Date(Date.now() - (posts.length - index) * 18 * 60 * 1000));
   if (!existing.exists()) await ref.set({
     ownerUid,
