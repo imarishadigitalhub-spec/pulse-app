@@ -5972,3 +5972,19 @@ img, video { max-width: 100%; }
 .pulse-create-author-row>span{display:grid;gap:2px;font-size:13px}
 .pulse-create-author-row small{color:var(--text-secondary,#94a3b8);font-size:11px}
 video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspect-ratio:9/16;object-fit:contain;background:#05070b;margin-inline:auto;border-radius:14px}
+
+
+.pulse-stories-section{margin:20px 0 24px;padding:15px;border:1px solid rgba(148,163,184,.15);border-radius:16px;background:rgba(15,23,42,.32)}
+.pulse-stories-rail{display:flex;gap:14px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:thin}
+.pulse-story-tile{display:grid;justify-items:center;gap:7px;flex:0 0 76px;max-width:76px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.pulse-story-ring{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;padding:3px;background:linear-gradient(145deg,#60a5fa,#8b5cf6,#ec4899)}
+.pulse-story-ring .pulse-avatar{border:3px solid #101827;width:56px;height:56px}
+.pulse-story-tile>strong{font-size:10px;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pulse-story-viewer{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:rgba(2,6,23,.96);backdrop-filter:blur(18px)}
+.pulse-story-viewer-top{display:flex;justify-content:space-between;align-items:center;width:min(100%,480px);color:#f8fafc}
+.pulse-story-viewer-top>span{display:flex;align-items:center;gap:9px;font-size:13px}
+.pulse-story-viewer-top>button{display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.08);color:white}
+.pulse-story-viewer-media{display:grid;place-items:center;width:min(100%,480px);height:min(72vh,760px);overflow:hidden;border-radius:18px;background:#080d18}
+.pulse-story-viewer-media img,.pulse-story-viewer-media video{width:100%;height:100%;object-fit:contain}
+.pulse-story-viewer-media>p{padding:28px;color:#f8fafc;font-size:22px;line-height:1.5;text-align:center}
+.pulse-story-viewer-caption{width:min(100%,480px);margin:0;color:#e2e8f0;font-size:13px;line-height:1.5}
