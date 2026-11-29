@@ -35,6 +35,7 @@ import {
   ChartNoAxesColumn,
   Radio,
   Film,
+  FileText,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -3369,6 +3370,16 @@ function App() {
                   )}
                   {post.postType === 'video' && post.mediaURL && (
                     <video className="pulse-post-media" src={post.mediaURL} controls preload="metadata" />
+                  )}
+                  {(post.postType === 'poll' || post.postType === 'event') && (
+                    <PostInteractiveContent
+                      postId={post.id}
+                      uid={user.uid}
+                      postType={post.postType}
+                      pollOptions={post.pollOptions}
+                      eventDate={post.eventDate}
+                      eventLocation={post.eventLocation}
+                    />
                   )}
                   <PostActions postId={post.id} uid={user.uid} authorName={displayName} authorUsername={profile?.username || 'member'} />
                 </article>
