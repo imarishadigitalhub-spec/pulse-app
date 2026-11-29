@@ -6,9 +6,7 @@ PULSE is a mobile-first social and messaging application built with React, TypeS
 
 ## Current status
 
-PULSE is under active development and is being prepared for beta testing.
-
-Profile viewing and the current application foundation are available. Messaging capabilities including image, video, document and audio sharing, camera capture, video calling, and chat appearance customization are still being developed. Do not treat these features as complete.
+PULSE is under active development. The current development preview includes member profiles, Explore, posts, Stories, likes, comments, reposts, sharing, polls, events and the existing messaging interface. Some capabilities still require external service configuration before production use.
 
 ## Technology
 
@@ -112,3 +110,23 @@ The script is idempotent for existing Auth users and seeded post IDs. Newly crea
 The seed posts use public sample image and video URLs to avoid Firebase Storage uploads and associated storage/bandwidth charges. Replace them with approved original media before public launch. The seeded content is explicitly marked as launch-preview content.
 
 **Important:** The seeder uses privileged Admin SDK credentials and bypasses Firestore client rules. Run it only against the intended PULSE project after checking the project ID. It does not deploy Firestore or Storage rules.
+
+## Social media storage without Firebase Blaze
+
+PULSE social post media and public profile images use Cloudflare R2 through the Pages Function at `/api/media`. This avoids making Firebase Storage a requirement for those social uploads. Firebase Authentication and Firestore remain in use.
+
+Before enabling uploads in a Cloudflare Pages environment:
+
+1. Create an R2 bucket in the Cloudflare dashboard, for example `pulse-media`.
+2. Open the Pages project settings for `pulse-app-e4t`, then **Settings → Functions → R2 bucket bindings**.
+3. Add a binding named `PULSE_MEDIA` and select the bucket.
+4. Enable a public custom domain for that R2 bucket, such as `media.your-domain.example`. Use the exact HTTPS base URL as `PULSE_MEDIA_PUBLIC_BASE_URL`.
+5. Add these Pages environment variables for both Preview and Production:
+   - `FIREBASE_PROJECT_ID`: the Firebase project ID used by PULSE.
+   - `FIREBASE_WEB_API_KEY`: the Firebase web API key for that same project.
+   - `PULSE_MEDIA_PUBLIC_BASE_URL`: the HTTPS public R2 custom-domain base URL.
+6. Redeploy the Pages preview after saving the binding and variables.
+
+The endpoint verifies Firebase ID tokens with the Firebase Identity Toolkit before accepting uploads or deleting objects. It restricts uploads to the signed-in member's own media folder and allows images/videos only. Social videos are limited to 95 MB to stay below the Pages request-size ceiling. Do not expose R2 API credentials in Vite variables or browser code.
+
+Cloudflare R2 storage and request charges depend on usage and account limits; check the current Cloudflare pricing before public launch. This setup does not remove the need for Firebase Storage if you continue using Firebase Storage for private chat attachments and wallpapers. Text chat, Firestore posts, likes, comments, polls, events and profiles do not require Firebase Blaze solely for these R2-backed social uploads.
