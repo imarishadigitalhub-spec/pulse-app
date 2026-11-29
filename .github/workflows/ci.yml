@@ -35,6 +35,9 @@ jobs:
       - name: Validate launch seeder syntax
         run: node --check scripts/seed-pulse-community.mjs
 
+      - name: Validate Cloudflare media endpoint syntax
+        run: node --check functions/api/media.js
+
       - name: Build production bundle
         run: npm run build
 
