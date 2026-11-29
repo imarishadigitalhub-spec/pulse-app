@@ -1085,7 +1085,7 @@ export async function publishPost(
       if (file.size > 20 * 1024 * 1024) throw new Error('Images must be 20 MB or smaller.');
     } else if (file.type.startsWith('video/')) {
       postType = 'video';
-      if (file.size > 100 * 1024 * 1024) throw new Error('Videos must be 100 MB or smaller.');
+      if (file.size > 95 * 1024 * 1024) throw new Error('Videos must be 95 MB or smaller.');
     } else {
       throw new Error('Create posts support photos and videos.');
     }
