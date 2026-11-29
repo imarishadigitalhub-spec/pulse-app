@@ -6013,3 +6013,318 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-social-profile-page .pulse-profile-content-tabs button{border-radius:11px}
 .pulse-social-profile-page .pulse-profile-post-grid{gap:10px}
 @media(max-width:600px){.pulse-explore-controls{margin:16px 0;padding:11px;border-radius:17px}.pulse-explore-feed-tabs button{font-size:12px;padding:10px 3px}.pulse-create-page .pulse-create-format{min-height:76px}.pulse-social-profile-page .pulse-social-profile-heading{border-radius:0 0 18px 18px}}
+
+
+/* PULSE Tokyo social shell: keep the chat viewport fixed, but let every
+   non-chat destination own a real vertical scroll area. */
+.pulse-content:not(.pulse-content-chats) {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  min-height: 0 !important;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px clamp(14px, 3vw, 32px) calc(104px + env(safe-area-inset-bottom));
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-gutter: stable;
+}
+
+.pulse-content:not(.pulse-content-chats) > .pulse-error {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+}
+
+.pulse-standard-page {
+  width: 100%;
+  max-width: 900px;
+  margin-inline: auto;
+  padding-bottom: 18px;
+}
+
+.pulse-create-page .pulse-create-card {
+  background: #fff;
+  color: #172033;
+  border-color: #e7eaf1;
+}
+
+.pulse-create-page .pulse-create-card textarea,
+.pulse-create-page .pulse-create-fields input,
+.pulse-create-page .pulse-create-fields textarea,
+.pulse-create-page .pulse-create-fields select {
+  color: #172033;
+  background: #f7f9fc;
+  border: 1px solid #e4e8f0;
+}
+
+.pulse-create-page .pulse-create-card textarea::placeholder,
+.pulse-create-page .pulse-create-fields input::placeholder {
+  color: #8791a3;
+}
+
+.pulse-create-page .pulse-create-author-row small,
+.pulse-create-page .pulse-create-hint {
+  color: #68758a;
+}
+
+.pulse-create-page .pulse-publish-button {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 15px;
+  background: linear-gradient(105deg, #2563eb 0%, #5145e5 55%, #a13bd1 100%);
+  box-shadow: 0 10px 24px rgba(61, 91, 224, .22);
+}
+
+.pulse-create-page .pulse-publish-button:disabled {
+  box-shadow: none;
+}
+
+.pulse-explore-page .pulse-post-feed {
+  width: 100%;
+  max-width: 720px;
+  margin: 22px auto 30px;
+}
+
+.pulse-explore-page .pulse-post-card {
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 20px;
+  background: linear-gradient(160deg, #121a2a, #0d1320);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .16);
+}
+
+.pulse-explore-page .pulse-post-media {
+  display: block;
+  width: 100%;
+  max-height: 720px;
+  object-fit: cover;
+  border-radius: 14px;
+  background: #080d18;
+}
+
+.pulse-explore-page .pulse-post-caption {
+  color: #e7ecf6;
+  line-height: 1.65;
+}
+
+.pulse-explore-page .pulse-post-author-copy small {
+  color: #93a2bb;
+}
+
+@media (max-width: 760px) {
+  .pulse-content:not(.pulse-content-chats) {
+    padding: 18px 12px calc(104px + env(safe-area-inset-bottom));
+    scrollbar-gutter: auto;
+  }
+
+  .pulse-create-page .pulse-create-card {
+    padding: 16px;
+  }
+
+  .pulse-create-page .pulse-create-card textarea {
+    min-height: 170px;
+    font-size: 16px;
+  }
+
+  .pulse-explore-page .pulse-post-feed {
+    margin-top: 16px;
+  }
+
+  .pulse-explore-page .pulse-post-card {
+    border-radius: 17px;
+    padding: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-content:not(.pulse-content-chats) {
+    scroll-behavior: auto;
+  }
+}
+
+
+/* Profile refresh: editorial cover, overlapping identity card and clean media grid. */
+.pulse-social-profile-page {
+  max-width: 980px;
+}
+
+.pulse-social-profile-page .pulse-social-cover {
+  height: clamp(190px, 28vw, 300px);
+  margin-bottom: -64px;
+  border: 0;
+  border-radius: 26px 26px 0 0;
+  background:
+    radial-gradient(circle at 78% 20%, rgba(98, 92, 255, .5), transparent 34%),
+    linear-gradient(125deg, #101a32, #1d3e75 52%, #6b3e9c);
+}
+
+.pulse-social-profile-page .pulse-social-cover::after {
+  content: "";
+  position: absolute;
+  inset: 35% 0 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(5, 10, 24, .48));
+}
+
+.pulse-social-profile-page .pulse-social-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pulse-social-profile-page .pulse-social-profile-heading {
+  align-items: flex-start;
+  text-align: left;
+  padding: 0 clamp(18px, 4vw, 34px) 26px;
+  border-radius: 0 0 24px 24px;
+}
+
+.pulse-social-profile-page .pulse-social-profile-heading > .pulse-avatar {
+  width: 116px;
+  height: 116px;
+  margin-top: -58px;
+  border: 5px solid #fff;
+  box-shadow: 0 9px 26px rgba(10, 20, 40, .18);
+  background: #17243b;
+}
+
+.pulse-social-profile-page .pulse-social-profile-heading h1 {
+  margin: 10px 0 3px;
+  color: #172033;
+}
+
+.pulse-social-profile-page .pulse-social-profile-heading > span {
+  color: #6c7890;
+  font-weight: 600;
+}
+
+.pulse-social-profile-page .pulse-social-profile-heading > p {
+  max-width: 700px;
+  margin: 12px 0 5px;
+  color: #4d596e;
+  line-height: 1.65;
+}
+
+.pulse-social-profile-page .pulse-social-stats {
+  width: min(100%, 560px);
+  margin: 20px 0 16px;
+  background: #f7f9fc;
+}
+
+.pulse-social-profile-page .pulse-public-profile-actions {
+  justify-content: flex-start;
+}
+
+.pulse-social-profile-page .pulse-profile-content-tabs {
+  top: 0;
+  box-shadow: 0 7px 20px rgba(16, 24, 40, .06);
+}
+
+.pulse-social-profile-page .pulse-profile-post-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.pulse-social-profile-page .pulse-profile-post-tile {
+  aspect-ratio: 1 / 1.12;
+  border-radius: 14px;
+  background: #111a2b;
+}
+
+.pulse-social-profile-page .pulse-profile-post-tile img,
+.pulse-social-profile-page .pulse-profile-post-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 600px) {
+  .pulse-social-profile-page .pulse-social-cover {
+    height: 172px;
+    margin-bottom: -48px;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .pulse-social-profile-page .pulse-social-profile-heading {
+    padding: 0 16px 20px;
+  }
+
+  .pulse-social-profile-page .pulse-social-profile-heading > .pulse-avatar {
+    width: 94px;
+    height: 94px;
+    margin-top: -47px;
+  }
+
+  .pulse-social-profile-page .pulse-social-profile-heading h1 {
+    font-size: 24px;
+  }
+
+  .pulse-social-profile-page .pulse-social-stats {
+    gap: 6px;
+    padding: 12px 5px;
+  }
+
+  .pulse-social-profile-page .pulse-profile-post-grid {
+    gap: 4px;
+  }
+
+  .pulse-social-profile-page .pulse-profile-post-tile {
+    border-radius: 7px;
+  }
+}
+
+
+.pulse-create-file-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px;
+  border: 1px solid #e6eaf1;
+  border-radius: 15px;
+  background: #f7f9fc;
+}
+
+.pulse-create-file-preview > img,
+.pulse-create-file-preview > video {
+  width: 76px;
+  height: 76px;
+  flex: 0 0 76px;
+  object-fit: cover;
+  border-radius: 11px;
+  background: #111827;
+}
+
+.pulse-create-file-preview > span {
+  display: grid;
+  flex: 1 1 150px;
+  min-width: 0;
+  gap: 4px;
+  color: #172033;
+  overflow-wrap: anywhere;
+}
+
+.pulse-create-file-preview > span strong {
+  font-size: 12px;
+}
+
+.pulse-create-file-preview > span small {
+  color: #69758a;
+  font-size: 11px;
+}
+
+.pulse-create-file-preview > button {
+  border: 1px solid #e0e5ed;
+  border-radius: 999px;
+  background: #fff;
+  color: #5b6474;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}

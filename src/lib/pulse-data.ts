@@ -333,6 +333,24 @@ function database() {
  * require Firebase Storage billing. The Pages Function validates Firebase
  * ID tokens before accepting or deleting a file.
  */
+function publicMediaContentType(file: File): string {
+  const reported = file.type.trim().toLowerCase();
+  if (reported && reported !== 'application/octet-stream') return reported;
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  const byExtension: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    mp4: 'video/mp4',
+    m4v: 'video/mp4',
+    mov: 'video/quicktime',
+    webm: 'video/webm',
+  };
+  return byExtension[extension] ?? reported;
+}
+
 async function uploadPublicMedia(
   uid: string,
   file: File,
@@ -345,8 +363,15 @@ async function uploadPublicMedia(
   }
 
   const token = await currentUser.getIdToken();
+  const contentType = publicMediaContentType(file);
+  if (!contentType) {
+    throw new Error('PULSE could not identify this file type. Choose a JPG, PNG, WebP, GIF, MP4, MOV or WebM file.');
+  }
+  const uploadFile = file.type === contentType
+    ? file
+    : new File([file], file.name, { type: contentType });
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', uploadFile);
   form.append('category', category);
 
   const result = await new Promise<{ url: string; path: string }>((resolve, reject) => {
@@ -1078,20 +1103,21 @@ export async function publishPost(
   let postType: 'text' | 'image' | 'video' = 'text';
 
   if (file) {
-    if (file.type.startsWith('image/')) {
+    const contentType = publicMediaContentType(file);
+    if (contentType.startsWith('image/')) {
       postType = 'image';
       if (file.size > 20 * 1024 * 1024) throw new Error('Images must be 20 MB or smaller.');
-    } else if (file.type.startsWith('video/')) {
+    } else if (contentType.startsWith('video/')) {
       postType = 'video';
       if (file.size > 95 * 1024 * 1024) throw new Error('Videos must be 95 MB or smaller.');
     } else {
-      throw new Error('Create posts support photos and videos.');
+      throw new Error('Create posts support JPG, PNG, WebP, GIF, MP4, MOV and WebM files.');
     }
 
     const uploaded = await uploadPublicMedia(uid, file, 'postMedia', onProgress);
     mediaURL = uploaded.url;
     mediaPath = uploaded.path;
-    mediaType = file.type;
+    mediaType = contentType;
   }
 
   await addDoc(collection(database(), 'posts'), {

@@ -22,7 +22,7 @@ const profiles = [
   { name: 'PULSE Connect', username: 'pulseconnect', email: 'pulseconnect@gmail.com', location: 'Mombasa, Kenya', bio: 'Bringing people, groups and opportunities closer. Community connection and collaboration on PULSE.', avatar: 'photo-1528605248644-14dd04022da1', cover: 'photo-1529156069898-49953e39b3ac', category: 'community' },
   { name: 'PULSE Creator', username: 'pulsecreator', email: 'pulsecreator@gmail.com', location: 'Mombasa, Kenya', bio: 'A creator preview space for original videos, ideas, behind-the-scenes moments and local talent.', avatar: 'photo-1534528741775-53994a69daeb', cover: 'photo-1492684223066-81342ee5ff30', category: 'creator' },
   { name: 'Jamii Tech Solutions', username: 'jamiitechsolutions', email: 'jamiitechsolutions@gmail.com', location: 'Mombasa, Kenya', bio: 'Building digital products, websites and community technology. Product updates from the team behind PULSE.', avatar: 'photo-1519389950473-47ba0277781c', cover: 'photo-1497366216548-37526070297c', category: 'business' },
-  { name: 'Powerhouse Church', username: 'powerhousechurch', email: 'powehousechurch@gmail.com', location: 'Mombasa, Kenya', bio: 'A sample faith-community profile for the PULSE launch preview, sharing encouragement, service and community moments.', avatar: 'photo-1507692049790-de58290a4334', cover: 'photo-1511632765486-a01980e01a18', category: 'community' },
+  { name: 'Powerhouse Church', username: 'powerhousechurch', email: 'powerhousechurch@gmail.com', location: 'Mombasa, Kenya', bio: 'A sample faith-community profile for the PULSE launch preview, sharing encouragement, service and community moments.', avatar: 'photo-1507692049790-de58290a4334', cover: 'photo-1511632765486-a01980e01a18', category: 'community' },
   { name: 'Bamburi Youth Network', username: 'bamburiyouth', email: 'bamburiyouth@gmail.com', location: 'Bamburi, Mombasa', bio: 'A youth-network preview profile highlighting skills, volunteering, sports and opportunities around Bamburi.', avatar: 'photo-1529156069898-49953e39b3ac', cover: 'photo-1528605248644-14dd04022da1', category: 'community' },
   { name: 'Mikoko Community Hub', username: 'mikokohub', email: 'mikokohub@gmail.com', location: 'Coastal Kenya', bio: 'Sharing coastal conservation stories, mangrove restoration, seagrass awareness and community action.', avatar: 'photo-1511497584788-876760111969', cover: 'photo-1470252649378-9c29740c9fa8', category: 'community' },
   { name: 'Coast Creatives', username: 'coastcreatives', email: 'coastcreatives@gmail.com', location: 'Mombasa, Kenya', bio: 'A creative community preview celebrating photography, design, music, storytelling and coastal culture.', avatar: 'photo-1531058020387-3be344556be6', cover: 'photo-1492684223066-81342ee5ff30', category: 'creator' },
@@ -52,6 +52,7 @@ const posts = [
   ['coastcreatives', 'Create with intention, share your process and support another creator. A stronger creative community starts with collaboration.'],
   ['mombasabusiness', 'Local businesses grow through relationships, visibility and collaboration. Use this space to discover and support enterprise around Mombasa.'],
   ['mombasabusiness', 'Every business has a story behind the service. Meet local founders, share useful ideas and build new connections.'],
+  ['pulseapp', 'PULSE is built around real people and real communities. Follow the stories, join the conversation and help shape what comes next.'],
 ];
 
 const accountRows = [];
@@ -97,6 +98,26 @@ for (const profile of profiles) {
   console.log(`Profile ready: @${profile.username} (${user.uid})`);
 }
 
+// Build a small, reciprocal demo community so Following, Friends and Discover
+// have meaningful sample relationships immediately after the seed is run.
+for (let index = 0; index < profiles.length; index += 1) {
+  const current = profiles[index];
+  const currentUid = uidByUsername.get(current.username);
+  const neighbourUids = [
+    uidByUsername.get(profiles[(index + 1) % profiles.length].username),
+    uidByUsername.get(profiles[(index + profiles.length - 1) % profiles.length].username),
+  ];
+  for (const targetUid of neighbourUids) {
+    if (!currentUid || !targetUid || currentUid === targetUid) continue;
+    await db.collection('followRelationships').doc(`${currentUid}_${targetUid}`).set({
+      followerUid: currentUid,
+      followingUid: targetUid,
+      createdAt: FieldValue.serverTimestamp(),
+      launchPreview: true,
+    }, { merge: true });
+  }
+}
+
 for (let index = 0; index < posts.length; index += 1) {
   const [username, caption] = posts[index];
   const ownerUid = uidByUsername.get(username);
@@ -104,13 +125,12 @@ for (let index = 0; index < posts.length; index += 1) {
   const postId = `launch-${username}-${String(index + 1).padStart(2, '0')}`;
   const ref = db.collection('posts').doc(postId);
   const existing = await ref.get();
-  if (existing.exists) continue;
 
   const isMediaPost = index % 3 !== 1;
   const isVideo = index % 6 === 2;
   const mediaURL = isVideo ? video : image(profile.avatar);
   const createdAt = Timestamp.fromDate(new Date(Date.now() - (posts.length - index) * 18 * 60 * 1000));
-  await ref.set({
+  if (!existing.exists()) await ref.set({
     ownerUid,
     authorName: profile.name,
     authorUsername: profile.username,
@@ -127,6 +147,40 @@ for (let index = 0; index < posts.length; index += 1) {
       : null,
     launchPreview: true,
   });
+  // Deterministic demo engagement is deliberately limited to the labelled
+  // launch-preview accounts; rerunning the script does not duplicate records.
+  const communityUids = profiles
+    .map(item => uidByUsername.get(item.username))
+    .filter(uid => uid && uid !== ownerUid);
+  const firstLikers = communityUids.slice(index % communityUids.length, (index % communityUids.length) + 2);
+  for (const likerUid of firstLikers) {
+    await ref.collection('likes').doc(likerUid).set({
+      uid: likerUid,
+      createdAt: Timestamp.fromDate(new Date(Date.now() - (index + 2) * 60000)),
+      launchPreview: true,
+    }, { merge: true });
+  }
+  const commenters = Array.from(
+    { length: 2 },
+    (_, offset) => communityUids[(index + 2 + offset) % communityUids.length],
+  );
+  const commentTexts = [
+    'Love seeing this on PULSE.',
+    'This is worth sharing with the community.',
+  ];
+  for (let commentIndex = 0; commentIndex < Math.min(2, commenters.length); commentIndex += 1) {
+    const commenterUid = commenters[commentIndex];
+    const commenter = profiles.find(item => uidByUsername.get(item.username) === commenterUid);
+    if (!commenter) continue;
+    await ref.collection('comments').doc(`launch-comment-${index + 1}-${commentIndex + 1}`).set({
+      authorUid: commenterUid,
+      authorName: commenter.name,
+      authorUsername: commenter.username,
+      text: commentTexts[commentIndex],
+      createdAt: Timestamp.fromDate(new Date(Date.now() - (index + commentIndex + 3) * 45000)),
+      launchPreview: true,
+    }, { merge: true });
+  }
   console.log(`Post ready: @${username} / ${postId}`);
 }
 

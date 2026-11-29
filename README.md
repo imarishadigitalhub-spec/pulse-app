@@ -75,7 +75,7 @@ See [LICENSE](LICENSE).
 
 ## PULSE launch preview accounts
 
-The optional launch seeder creates ten real Firebase Authentication users, public profile documents and twenty sample Explore posts. It is intentionally run locally with the Firebase Admin SDK; it is not part of the Cloudflare build and does not expose service credentials to the browser.
+The optional launch seeder creates ten Firebase Authentication users, public profile documents, twenty sample Explore posts, reciprocal demo follows, and clearly labelled sample likes/comments. It is intentionally run locally with the Firebase Admin SDK; it is not part of the Cloudflare build and does not expose service credentials to the browser.
 
 The ten proposed identities are:
 
@@ -84,7 +84,7 @@ The ten proposed identities are:
 - PULSE Connect — `pulseconnect@gmail.com`
 - PULSE Creator — `pulsecreator@gmail.com`
 - Jamii Tech Solutions — `jamiitechsolutions@gmail.com`
-- Powerhouse Church — `powehousechurch@gmail.com`
+- Powerhouse Church — `powerhousechurch@gmail.com`
 - Bamburi Youth Network — `bamburiyouth@gmail.com`
 - Mikoko Community Hub — `mikokohub@gmail.com`
 - Coast Creatives — `coastcreatives@gmail.com`
