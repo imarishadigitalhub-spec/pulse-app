@@ -573,13 +573,15 @@ function App() {
   const [pollOptions, setPollOptions] = useState(['', '', '', '']);
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
+  const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
   useEffect(() => {
     if (!user?.uid) return;
+    setCreateDraftOwnerUid(null);
     try {
       const saved = window.localStorage.getItem('pulse-create-draft-' + user.uid);
-      if (!saved) return;
+      if (!saved) { setCreateDraftOwnerUid(user.uid); return; }
       const draft = JSON.parse(saved) as {
         caption?: string; mode?: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
         temporary?: boolean; pollOptions?: string[]; eventDate?: string; eventLocation?: string;
@@ -591,15 +593,16 @@ function App() {
       if (typeof draft.eventDate === 'string') setEventDate(draft.eventDate);
       if (typeof draft.eventLocation === 'string') setEventLocation(draft.eventLocation);
     } catch { /* An invalid draft is ignored rather than blocking the app. */ }
+    setCreateDraftOwnerUid(user.uid);
   }, [user?.uid]);
 
   useEffect(() => {
-    if (!user?.uid) return;
+    if (!user?.uid || createDraftOwnerUid !== user.uid) return;
     window.localStorage.setItem('pulse-create-draft-' + user.uid, JSON.stringify({
       caption: createCaption, mode: createMode, temporary: createTemporary,
       pollOptions, eventDate, eventLocation,
     }));
-  }, [user?.uid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
+  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
 
   useEffect(() => {
     if (appearanceOpen) return;
@@ -3214,22 +3217,22 @@ function App() {
             <p className="pulse-lead">Make something worth sharing with your PULSE community.</p>
 
             <div className="pulse-create-format-grid" role="group" aria-label="Choose what to create">
-              <button type="button" className={createMode === 'post' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => setCreateMode('post')}>
+              <button type="button" className={createMode === 'post' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('post'); setCreateTemporary(false); }}>
                 <FileText size={20} /><span><strong>Post</strong><small>Thoughts and photos</small></span>
               </button>
               <button type="button" className={createMode === 'story' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('story'); setCreateTemporary(true); }}>
                 <Camera size={20} /><span><strong>Story</strong><small>Disappears after 24h</small></span>
               </button>
-              <button type="button" className={createMode === 'video' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => setCreateMode('video')}>
+              <button type="button" className={createMode === 'video' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('video'); setCreateTemporary(false); }}>
                 <Film size={20} /><span><strong>Video</strong><small>Vertical video post</small></span>
               </button>
-              <button type="button" className={createMode === 'poll' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => setCreateMode('poll')}>
+              <button type="button" className={createMode === 'poll' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('poll'); setCreateTemporary(false); }}>
                 <ChartNoAxesColumn size={20} /><span><strong>Poll</strong><small>Ask your community</small></span>
               </button>
-              <button type="button" className={createMode === 'event' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => setCreateMode('event')}>
+              <button type="button" className={createMode === 'event' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('event'); setCreateTemporary(false); }}>
                 <CalendarDays size={20} /><span><strong>Event</strong><small>Invite people</small></span>
               </button>
-              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => setCreateMode('live')}>
+              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); }}>
                 <Radio size={20} /><span><strong>Live</strong><small>Broadcast in real time</small></span>
               </button>
             </div>
