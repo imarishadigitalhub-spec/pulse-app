@@ -31,6 +31,10 @@ import {
   UsersRound,
   AtSign,
   CheckCheck,
+  CalendarDays,
+  ChartNoAxesColumn,
+  Radio,
+  Film,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -54,6 +58,7 @@ import {
   sendTextMessage,
   uploadConversationAttachment,
   publishPost,
+  publishInteractivePost,
   watchExplorePosts,
   startDirectConversation,
   watchConversations,
@@ -84,6 +89,7 @@ import {
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
+import PostInteractiveContent from './features/social/PostInteractiveContent';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -562,8 +568,38 @@ function App() {
   const [createCaption, setCreateCaption] = useState('');
   const [createFile, setCreateFile] = useState<File | null>(null);
   const [createTemporary, setCreateTemporary] = useState(false);
+  const [createMode, setCreateMode] = useState<'post' | 'story' | 'video' | 'poll' | 'event' | 'live'>('post');
+  const [pollOptions, setPollOptions] = useState(['', '', '', '']);
+  const [eventDate, setEventDate] = useState('');
+  const [eventLocation, setEventLocation] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
+  useEffect(() => {
+    if (!user?.uid) return;
+    try {
+      const saved = window.localStorage.getItem('pulse-create-draft-' + user.uid);
+      if (!saved) return;
+      const draft = JSON.parse(saved) as {
+        caption?: string; mode?: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
+        temporary?: boolean; pollOptions?: string[]; eventDate?: string; eventLocation?: string;
+      };
+      if (typeof draft.caption === 'string') setCreateCaption(draft.caption);
+      if (draft.mode) setCreateMode(draft.mode);
+      if (typeof draft.temporary === 'boolean') setCreateTemporary(draft.temporary);
+      if (Array.isArray(draft.pollOptions)) setPollOptions(draft.pollOptions.slice(0, 4));
+      if (typeof draft.eventDate === 'string') setEventDate(draft.eventDate);
+      if (typeof draft.eventLocation === 'string') setEventLocation(draft.eventLocation);
+    } catch { /* An invalid draft is ignored rather than blocking the app. */ }
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) return;
+    window.localStorage.setItem('pulse-create-draft-' + user.uid, JSON.stringify({
+      caption: createCaption, mode: createMode, temporary: createTemporary,
+      pollOptions, eventDate, eventLocation,
+    }));
+  }, [user?.uid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
+
   useEffect(() => {
     if (appearanceOpen) return;
 
@@ -1626,22 +1662,41 @@ function App() {
     setError('');
 
     try {
-      await publishPost(
-        user.uid,
-        {
-          displayName: profile?.displayName || user.displayName || 'PULSE member',
-          username: profile?.username || '',
-          photoURL: profile?.photoURL || user.photoURL || '',
-        },
-        createCaption,
-        createFile,
-        createTemporary,
-        setPublishProgress,
-      );
+      const author = {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+
+      if (createMode === 'live') {
+        throw new Error('Live streaming is not enabled yet. A streaming provider must be connected before going live.');
+      }
+
+      if (createMode === 'poll' || createMode === 'event') {
+        await publishInteractivePost(user.uid, author, createCaption, createMode, {
+          pollOptions,
+          eventDate,
+          eventLocation,
+        });
+      } else {
+        if (createMode === 'video' && (!createFile || !createFile.type.startsWith('video/'))) {
+          throw new Error('Choose a video file before publishing a video post.');
+        }
+        await publishPost(
+          user.uid, author, createCaption, createFile,
+          createMode === 'story' || createTemporary,
+          setPublishProgress,
+        );
+      }
 
       setCreateCaption('');
       setCreateFile(null);
       setCreateTemporary(false);
+      setCreateMode('post');
+      setPollOptions(['', '', '', '']);
+      setEventDate('');
+      setEventLocation('');
+      window.localStorage.removeItem('pulse-create-draft-' + user.uid);
       setActiveTab('Explore');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Your post could not be published.');
