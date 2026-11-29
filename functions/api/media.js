@@ -14,6 +14,22 @@ async function verifyFirebaseUser(request, env) {
   const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match || !env.FIREBASE_WEB_API_KEY || !env.FIREBASE_PROJECT_ID) return null;
 
+  const tokenParts = match[1].split('.');
+  if (tokenParts.length !== 3) return null;
+  let claims;
+  try {
+    const encoded = tokenParts[1].replace(/-/g, '+').replace(/_/g, '/');
+    claims = JSON.parse(atob(encoded));
+  } catch {
+    return null;
+  }
+  if (
+    claims.aud !== env.FIREBASE_PROJECT_ID
+    || claims.iss !== 'https://securetoken.google.com/' + env.FIREBASE_PROJECT_ID
+    || typeof claims.sub !== 'string'
+    || claims.exp <= Math.floor(Date.now() / 1000)
+  ) return null;
+
   const response = await fetch(
     'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(env.FIREBASE_WEB_API_KEY),
     {
@@ -25,7 +41,7 @@ async function verifyFirebaseUser(request, env) {
   if (!response.ok) return null;
   const payload = await response.json();
   const user = payload.users?.[0];
-  return typeof user?.localId === 'string' ? user.localId : null;
+  return typeof user?.localId === 'string' && user.localId === claims.sub ? user.localId : null;
 }
 
 function safeSegment(value) {
