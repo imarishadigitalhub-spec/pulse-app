@@ -1414,7 +1414,7 @@ function App() {
 
   const explorePosts = useMemo(() => {
     const mutualUids = new Set(followingUids.filter(uid => followerUids.includes(uid)));
-    return activePosts.filter(post => {
+    const filteredPosts = activePosts.filter(post => {
       if (exploreFeed === 'Following' && !followingUids.includes(post.ownerUid)) return false;
       if (exploreFeed === 'Friends' && !mutualUids.has(post.ownerUid)) return false;
       if (exploreType === 'Photos' && post.postType !== 'image') return false;
@@ -1422,7 +1422,10 @@ function App() {
       if (exploreType === 'Posts' && (post.postType === 'image' || post.postType === 'video')) return false;
       return true;
     });
-  }, [activePosts, exploreFeed, exploreType, followingUids, followerUids]);
+    if (exploreFeed !== 'For You' || filteredPosts.length < 2 || exploreRefreshCount === 0) return filteredPosts;
+    const offset = (exploreRefreshCount * Math.max(1, Math.floor(filteredPosts.length / 4))) % filteredPosts.length;
+    return [...filteredPosts.slice(offset), ...filteredPosts.slice(0, offset)];
+  }, [activePosts, exploreFeed, exploreType, followingUids, followerUids, exploreRefreshCount]);
 
   const visibleProfilePosts = useMemo(
     () => profileContentTab === 'Media'
