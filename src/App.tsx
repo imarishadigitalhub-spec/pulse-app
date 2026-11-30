@@ -3996,7 +3996,7 @@ function App() {
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
-                <img src={activeProfile?.bannerURL || activeProfile?.coverPhotoURL || ''} alt={`${activeProfile.displayName}'s cover`} />
+                <img src={activeProfile?.bannerURL || activeProfile?.coverPhotoURL || ''} alt={`${activeProfile?.displayName || 'Profile'} cover`} />
               ) : (
                 <div className="pulse-social-cover-placeholder" aria-hidden="true" />
               )}
