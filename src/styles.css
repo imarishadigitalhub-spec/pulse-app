@@ -6936,3 +6936,29 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-profile-action-row{max-width:210px}
   .pulse-profile-follow-action,.pulse-profile-message-action,.pulse-profile-outline-action{padding:0 9px}
 }
+
+/* Final reference-match details for the PULSE profile */
+.pulse-profile-topbar-actions{
+  justify-content:flex-end;gap:0;padding:4px;border:1px solid rgba(255,255,255,.08);
+  border-radius:999px;background:#242832;
+}
+.pulse-profile-topbar-actions .pulse-profile-icon-button{
+  width:42px;height:42px;border:0;background:transparent;border-radius:50%;
+}
+.pulse-profile-topbar-actions .pulse-profile-icon-button:first-child{margin-right:3px}
+.pulse-profile-cover-label{
+  position:absolute;z-index:2;left:16px;bottom:14px;padding:7px 17px;border-radius:999px;
+  color:#f8fafc;background:rgba(4,12,27,.72);font-size:12px;font-weight:750;
+  backdrop-filter:blur(10px);
+}
+.pulse-profile-stats-row strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.pulse-profile-stats-row button:focus-visible,.pulse-profile-content-tabs button:focus-visible,
+.pulse-profile-icon-button:focus-visible,.pulse-profile-action-row button:focus-visible{
+  outline:2px solid #1d9bf0;outline-offset:3px;
+}
+@media(max-width:600px){
+  .pulse-social-profile-page .pulse-social-cover{height:clamp(142px,39vw,174px)}
+  .pulse-profile-cover-label{left:14px;bottom:12px}
+  .pulse-profile-topbar-actions{padding:3px}
+  .pulse-profile-topbar-actions .pulse-profile-icon-button{width:39px;height:39px}
+}
