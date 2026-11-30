@@ -185,7 +185,7 @@ function initials(name: string) {
 }
 
 function formatProfileCount(value: number) {
-  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\\.0$/, '')}K`;
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
   return String(value);
 }
 
