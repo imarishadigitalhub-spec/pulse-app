@@ -61,6 +61,7 @@ import {
   publishPost,
   publishInteractivePost,
   watchExplorePosts,
+  fetchLatestExplorePosts,
   startDirectConversation,
   watchConversations,
   watchDiscoverablePeople,
@@ -359,6 +360,9 @@ function App() {
 
   const [activeTab, setActiveTab] = useState<Tab>('Chats');
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
+  const [exploreRefreshing, setExploreRefreshing] = useState(false);
+  const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
+  const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
   const [discoverSearch, setDiscoverSearch] = useState('');
@@ -1884,6 +1888,36 @@ function App() {
     );
   }
 
+  const refreshExploreFeed = async () => {
+    if (exploreRefreshing) return;
+    setExploreRefreshing(true);
+    try {
+      const freshPosts = await fetchLatestExplorePosts();
+      setPosts(freshPosts);
+      setExploreRefreshCount(value => value + 1);
+      setError('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not refresh Explore right now.');
+    } finally {
+      setExploreRefreshing(false);
+    }
+  };
+
+  const handleExploreTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1
+      ? event.touches[0].clientY
+      : null;
+  };
+
+  const handleExploreTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
+    const startY = exploreTouchStartY.current;
+    exploreTouchStartY.current = null;
+    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    if (startY === null || !content || content.scrollTop > 2 || !event.changedTouches.length) return;
+    if (event.changedTouches[0].clientY - startY > 76) void refreshExploreFeed();
+  };
+
   return (
     <div className="pulse-live-app">
       {activeTab === 'Chats' && !selectedId && (
@@ -3397,6 +3431,8 @@ function App() {
 
         {activeTab === 'Explore' && (
           <section className="pulse-standard-page pulse-explore-page">
+            onTouchStart={handleExploreTouchStart}
+            onTouchEnd={handleExploreTouchEnd}
             <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
             <h1>Explore</h1>
             <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
@@ -3408,6 +3444,13 @@ function App() {
                     className={exploreFeed === feed ? 'is-active' : ''}
                     onClick={() => setExploreFeed(feed)}>{feed}</button>
                 ))}
+              </div>
+              <div className="pulse-explore-refresh-row">
+                <span aria-live="polite">{exploreRefreshing ? 'Refreshing your feed…' : exploreRefreshCount > 0 ? 'You’re all caught up · feed refreshed' : 'Fresh updates from your community'}</span>
+                <button type="button" onClick={() => void refreshExploreFeed()} disabled={exploreRefreshing}>
+                  <RefreshCw size={15} className={exploreRefreshing ? 'pulse-refresh-spinning' : ''} />
+                  {exploreRefreshing ? 'Refreshing' : 'Refresh'}
+                </button>
               </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
                 {(['All', 'Videos'] as const).map(type => (
