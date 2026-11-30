@@ -439,6 +439,7 @@ function App() {
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [editLocation, setEditLocation] = useState('');
   const [profileSaving, setProfileSaving] = useState(false);
   const [profilePhotoBusy, setProfilePhotoBusy] = useState(false);
   const [profilePhotoProgress, setProfilePhotoProgress] = useState(0);
@@ -1648,6 +1649,7 @@ function App() {
         displayName: editDisplayName,
         username: editUsername,
         bio: editBio,
+        location: editLocation,
       });
       setEditingProfile(false);
     } catch (err) {
@@ -1979,7 +1981,9 @@ function App() {
                 setEditDisplayName(profile?.displayName ?? displayName);
                 setEditUsername(profile?.username ?? '');
                 setEditBio(profile?.bio ?? '');
+                setEditLocation(profile?.location ?? '');
                 setEditingProfile(true);
+                setProfileSettingsOpen(true);
                 setActiveTab('Profile');
                 setAccountMenuOpen(false);
               }}>
@@ -3971,6 +3975,7 @@ function App() {
                     setEditDisplayName(profile?.displayName ?? displayName);
                     setEditUsername(profile?.username ?? '');
                     setEditBio(profile?.bio ?? '');
+                    setEditLocation(profile?.location ?? '');
                     setEditingProfile(true);
                     setProfileSettingsOpen(true);
                   }}>
@@ -3982,6 +3987,46 @@ function App() {
                 </button>
               </div>
             </header>
+
+            {isViewingOwnProfile && (
+              <section className="pulse-profile-settings">
+                <button type="button" className="pulse-profile-settings-trigger" aria-expanded={profileSettingsOpen} onClick={() => setProfileSettingsOpen(value => !value)}>
+                  <span><strong><Settings size={17} /> Profile settings</strong><small>Edit your details, photo and discoverability</small></span>
+                  <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
+                </button>
+                {profileSettingsOpen && (
+                  <div className="pulse-profile-settings-content">
+                    <div className="pulse-settings-card">
+                      <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
+                      {!editingProfile ? (
+                        <button onClick={() => {
+                          setEditDisplayName(profile?.displayName ?? displayName);
+                          setEditUsername(profile?.username ?? '');
+                          setEditBio(profile?.bio ?? '');
+                          setEditLocation(profile?.location ?? '');
+                          setEditingProfile(true);
+                        }}>Edit profile details</button>
+                      ) : (
+                        <form className="pulse-profile-edit-form" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
+                          <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
+                          <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
+                          <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
+                          <label>Location<input value={editLocation} onChange={event => setEditLocation(event.target.value)} maxLength={80} placeholder="e.g. Mombasa, Kenya" /></label>
+                          <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
+                        </form>
+                      )}
+                    </div>
+                    <div className="pulse-settings-card">
+                      <div className="pulse-settings-heading"><ShieldCheck size={20} /><div><strong>Discoverability</strong><p>Control whether other PULSE members can find your public profile.</p></div></div>
+                      <button className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`} onClick={() => void toggleDiscoverability()} disabled={privacyBusy || !profile} aria-pressed={Boolean(profile?.discoverable)}>
+                        <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span><span className="pulse-toggle-track"><i /></span>
+                      </button>
+                      <p className="pulse-privacy-explanation">{profile?.discoverable ? 'Your public profile can be found by other members. Your email address remains private.' : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}</p>
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
@@ -4138,43 +4183,7 @@ function App() {
               )}
             </div>
 
-            {isViewingOwnProfile && (
-              <section className="pulse-profile-settings">
-                <button type="button" className="pulse-profile-settings-trigger" aria-expanded={profileSettingsOpen} onClick={() => setProfileSettingsOpen(value => !value)}>
-                  <span><strong><Settings size={17} /> Profile settings</strong><small>Edit your details, photo and discoverability</small></span>
-                  <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
-                </button>
-                {profileSettingsOpen && (
-                  <div className="pulse-profile-settings-content">
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
-                      {!editingProfile ? (
-                        <button onClick={() => {
-                          setEditDisplayName(profile?.displayName ?? displayName);
-                          setEditUsername(profile?.username ?? '');
-                          setEditBio(profile?.bio ?? '');
-                          setEditingProfile(true);
-                        }}>Edit profile details</button>
-                      ) : (
-                        <form className="pulse-profile-edit-form" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
-                          <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
-                          <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
-                          <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
-                          <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
-                        </form>
-                      )}
-                    </div>
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><ShieldCheck size={20} /><div><strong>Discoverability</strong><p>Control whether other PULSE members can find your public profile.</p></div></div>
-                      <button className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`} onClick={() => void toggleDiscoverability()} disabled={privacyBusy || !profile} aria-pressed={Boolean(profile?.discoverable)}>
-                        <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span><span className="pulse-toggle-track"><i /></span>
-                      </button>
-                      <p className="pulse-privacy-explanation">{profile?.discoverable ? 'Your public profile can be found by other members. Your email address remains private.' : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}</p>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+
           </section>
         )}
       </main>
