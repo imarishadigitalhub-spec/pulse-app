@@ -6756,3 +6756,42 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-social-profile-heading > .pulse-avatar {grid-row:1 / span 4;}
   .pulse-social-profile-heading h1 {font-size:22px;margin-top:12px;}
 }
+
+/* Explore live-feed refresh affordance */
+.pulse-explore-refresh-row {
+  width:min(100%,680px);
+  margin:8px auto 12px;
+  padding:0 2px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  color:#91a3bc;
+  font-size:12px;
+}
+.pulse-explore-refresh-row button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid #263750;
+  border-radius:999px;
+  background:#101c2e;
+  color:#eaf3ff;
+  font-size:12px;
+  font-weight:650;
+  cursor:pointer;
+}
+.pulse-explore-refresh-row button:disabled {
+  opacity:.65;
+  cursor:wait;
+}
+.pulse-refresh-spinning {animation:pulse-refresh-spin .8s linear infinite;}
+@keyframes pulse-refresh-spin {to{transform:rotate(360deg);}}
+.pulse-explore-page {overscroll-behavior-y:contain;}
+.pulse-explore-page .pulse-post-feed {touch-action:pan-y;}
+@media(max-width:520px) {
+  .pulse-explore-refresh-row {padding:0 14px;margin:7px auto 10px;}
+}
