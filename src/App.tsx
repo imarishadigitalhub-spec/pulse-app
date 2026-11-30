@@ -3434,9 +3434,11 @@ function App() {
         )}
 
         {activeTab === 'Explore' && (
-          <section className="pulse-standard-page pulse-explore-page">
+          <section
+            className="pulse-standard-page pulse-explore-page"
             onTouchStart={handleExploreTouchStart}
             onTouchEnd={handleExploreTouchEnd}
+          >
             <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
             <h1>Explore</h1>
             <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
