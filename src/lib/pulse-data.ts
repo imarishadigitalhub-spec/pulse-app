@@ -33,6 +33,11 @@ export type PublicProfile = {
   username: string;
   photoURL: string | null;
   coverPhotoURL?: string | null;
+  bannerURL?: string | null;
+  isVerified?: boolean;
+  postsCount?: number;
+  followersCount?: number;
+  followingCount?: number;
   photoPath?: string | null;
   coverPhotoPath?: string | null;
   location?: string;

@@ -37,6 +37,13 @@ import {
   Film,
   FileText,
   RefreshCw,
+  Menu,
+  SquarePen,
+  MapPin,
+  Grid2X2,
+  Repeat2,
+  Image as ImageIcon,
+  BadgeCheck,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -175,6 +182,11 @@ function initials(name: string) {
     .map(part => part[0] || '')
     .join('')
     .toUpperCase() || 'P';
+}
+
+function formatProfileCount(value: number) {
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\.0$/, '')}K`;
+  return String(value);
 }
 
 function Avatar({
@@ -436,7 +448,8 @@ function App() {
   const [viewedFollowingUids, setViewedFollowingUids] = useState<string[]>([]);
   const [viewedFollowerUids, setViewedFollowerUids] = useState<string[]>([]);
   const [profileTimelinePosts, setProfileTimelinePosts] = useState<PulsePost[]>([]);
-  const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Media'>('Posts');
+  const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Reposts' | 'Media'>('Posts');
+  const [profileMediaFilter, setProfileMediaFilter] = useState<'All' | 'Photos' | 'Videos'>('All');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [conversationProfiles, setConversationProfiles] = useState<Record<string, PublicProfile>>({});
   const [conversations, setConversations] = useState<PulseConversation[]>([]);
@@ -1427,12 +1440,20 @@ function App() {
     return [...filteredPosts.slice(offset), ...filteredPosts.slice(0, offset)];
   }, [activePosts, exploreFeed, exploreType, followingUids, followerUids, exploreRefreshCount]);
 
-  const visibleProfilePosts = useMemo(
-    () => profileContentTab === 'Media'
-      ? profilePosts.filter(post => post.postType === 'image' || post.postType === 'video')
-      : profilePosts,
-    [profilePosts, profileContentTab],
-  );
+  const visibleProfilePosts = useMemo(() => {
+    if (profileContentTab === 'Reposts') return [];
+    if (profileContentTab === 'Media') {
+      return profilePosts.filter(post => {
+        if (profileMediaFilter === 'Photos') return post.postType === 'image';
+        if (profileMediaFilter === 'Videos') return post.postType === 'video';
+        return post.postType === 'image' || post.postType === 'video';
+      });
+    }
+    return profilePosts;
+  }, [profilePosts, profileContentTab, profileMediaFilter]);
+
+  const isViewingOwnProfile = !viewedProfile || viewedProfile.uid === user?.uid;
+  const activeProfile = isViewingOwnProfile ? profile : viewedProfile;
 
   const displayedFollowerUids = viewedProfile
     ? viewedFollowerUids
@@ -3955,379 +3976,236 @@ function App() {
 
         {activeTab === 'Profile' && (
           <section className="pulse-standard-page pulse-social-profile-page">
-            {viewedProfile && viewedProfile.uid !== user.uid ? (
-              <>
-                <div className="pulse-social-cover">
-                  {viewedProfile.coverPhotoURL ? (
-                    <img src={viewedProfile.coverPhotoURL} alt={`${viewedProfile.displayName}'s cover`} />
-                  ) : (
-                    <div className="pulse-social-cover-placeholder" aria-hidden="true" />
-                  )}
-                </div>
+            <header className="pulse-profile-topbar">
+              <button type="button" className="pulse-profile-icon-button" aria-label="Open profile menu" onClick={() => setAccountMenuOpen(value => !value)}>
+                <Menu size={22} />
+              </button>
+              <strong>Profile</strong>
+              <div className="pulse-profile-topbar-actions">
+                {isViewingOwnProfile && (
+                  <button type="button" className="pulse-profile-icon-button" aria-label="Edit profile" onClick={() => {
+                    setEditDisplayName(profile?.displayName ?? displayName);
+                    setEditUsername(profile?.username ?? '');
+                    setEditBio(profile?.bio ?? '');
+                    setEditingProfile(true);
+                    setProfileSettingsOpen(true);
+                  }}>
+                    <SquarePen size={20} />
+                  </button>
+                )}
+                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => setProfileSettingsOpen(value => !value)}>
+                  <MoreVertical size={21} />
+                </button>
+              </div>
+            </header>
 
-                <div className="pulse-social-profile-heading">
-                  <Avatar
-                    name={viewedProfile.displayName}
-                    photoURL={viewedProfile.photoURL}
-                  />
-                  <h1>{viewedProfile.displayName}</h1>
-                  <span>@{viewedProfile.username}</span>
-                  {viewedProfile.bio && <p>{viewedProfile.bio}</p>}
-                  {viewedProfile.location && (
-                    <span className="pulse-profile-location">{viewedProfile.location}</span>
-                  )}
-                  {timestampMillis((viewedProfile as PublicProfile & { createdAt?: unknown }).createdAt) > 0 && (
-                    <span className="pulse-profile-joined">
-                      Joined {new Date(timestampMillis((viewedProfile as PublicProfile & { createdAt?: unknown }).createdAt)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-                    </span>
-                  )}
-
-                  <div className="pulse-social-stats pulse-social-stats-three pulse-public-profile-stats">
-                    <div>
-                      <strong>{profilePosts.length}</strong>
-                      <span>Posts</span>
-                    </div>
-                    <div>
-                      <strong>{displayedFollowerUids.length}</strong>
-                      <span>Followers</span>
-                    </div>
-                    <div>
-                      <strong>{displayedFollowingUids.length}</strong>
-                      <span>Following</span>
-                    </div>
-                  </div>
-
-                  <div className="pulse-public-profile-actions">
-                    <button
-                      className={`pulse-profile-action ${followingUids.includes(viewedProfile.uid) ? '' : 'primary'}`}
-                      onClick={() => void toggleFollow(viewedProfile)}
-                    >
-                      {followingUids.includes(viewedProfile.uid) ? 'Following' : 'Follow'}
+            <div className="pulse-social-cover">
+              {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
+                <img src={activeProfile?.bannerURL || activeProfile?.coverPhotoURL || ''} alt={`${activeProfile?.displayName || 'Profile'} cover`} />
+              ) : (
+                <div className="pulse-social-cover-placeholder" aria-hidden="true" />
+              )}
+              <span className="pulse-profile-cover-label">Iwa</span>
+              {isViewingOwnProfile && (
+                <div className="pulse-cover-controls">
+                  <label className="pulse-photo-upload">
+                    <Camera size={14} />
+                    {profileCoverBusy ? `Uploading ${profileCoverProgress}%` : 'Change cover'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={profileCoverBusy} onChange={event => {
+                      const file = event.currentTarget.files?.[0];
+                      void changeProfileCover(file);
+                      event.currentTarget.value = '';
+                    }} />
+                  </label>
+                  {(profile?.bannerURL || profile?.coverPhotoURL) && (
+                    <button type="button" className="pulse-photo-remove" onClick={() => void clearProfileCover()} disabled={profileCoverBusy}>
+                      <Trash2 size={13} /> Remove
                     </button>
-                    <button
-                      className="pulse-profile-action primary"
-                      onClick={() => void openMessage(viewedProfile)}
-                    >
-                      <MessageCircle size={16} /> Message
-                    </button>
-                  </div>
+                  )}
                 </div>
+              )}
+            </div>
 
-                <div className="pulse-profile-content-tabs" role="tablist" aria-label="Profile content">
-                  {(['Posts', 'Media'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      type="button"
-                      role="tab"
-                      aria-selected={profileContentTab === tab}
-                      className={profileContentTab === tab ? 'active' : ''}
-                      onClick={() => setProfileContentTab(tab)}
-                    >
-                      {tab}
-                      <span>
-                        {tab === 'Posts'
-                          ? profilePosts.length
-                          : profilePosts.filter(post => post.postType === 'image' || post.postType === 'video').length}
-                      </span>
-                    </button>
-                  ))}
+            <div className="pulse-profile-identity">
+              <div className="pulse-profile-avatar-actions">
+                <div className="pulse-profile-avatar-wrap">
+                  <Avatar name={activeProfile?.displayName || displayName} photoURL={activeProfile?.photoURL} />
                 </div>
-
-                <div className={`pulse-profile-post-grid ${profileContentTab === 'Posts' ? 'is-timeline' : 'is-media'}`}>
-                  {visibleProfilePosts.map(post => (
-                    <article className="pulse-profile-post-tile" key={post.id}>
-                      {post.postType === 'image' && post.mediaURL ? (
-                        <img src={post.mediaURL} alt="Profile post" loading="lazy" />
-                      ) : post.postType === 'video' && post.mediaURL ? (
-                        <video src={post.mediaURL} controls preload="metadata" />
-                      ) : (
-                        <p>{post.caption || 'Post'}</p>
-                      )}
-                      {profileContentTab === 'Posts' && (
-                        <PostActions
-                          postId={post.id}
-                          uid={user.uid}
-                          authorName={displayName}
-                          authorUsername={profile?.username || 'member'}
-                        />
-                      )}
-                    </article>
-                  ))}
-                  {visibleProfilePosts.length === 0 && (
-                    <div className="pulse-profile-no-posts">
-                      {profileContentTab === 'Posts'
-                        ? 'This member has not published any posts yet.'
-                        : `No ${profileContentTab.toLowerCase()} have been shared yet.`}
-                    </div>
-                  )}
-                </div>
-                <p className="pulse-profile-privacy-note">
-                  Only public profile information and published posts are shown here.
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="pulse-social-cover">
-                  {profile?.coverPhotoURL ? (
-                    <img src={profile.coverPhotoURL} alt="Your profile cover" />
-                  ) : (
-                    <div className="pulse-social-cover-placeholder" aria-hidden="true" />
-                  )}
-                  <div className="pulse-cover-controls">
-                    <label className="pulse-photo-upload">
-                      <Camera size={15} />
-                      {profileCoverBusy
-                        ? `Uploading ${profileCoverProgress}%`
-                        : 'Change cover'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={profileCoverBusy}
-                        onChange={event => {
-                          const file = event.currentTarget.files?.[0];
-                          void changeProfileCover(file);
-                          event.currentTarget.value = '';
-                        }}
-                      />
-                    </label>
-                    {profile?.coverPhotoURL && (
-                      <button
-                        type="button"
-                        className="pulse-photo-remove"
-                        onClick={() => void clearProfileCover()}
-                        disabled={profileCoverBusy}
-                      >
-                        <Trash2 size={14} /> Remove
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pulse-social-profile-heading">
-                  <Avatar name={displayName} photoURL={profile?.photoURL} />
-                  <h1>{displayName}</h1>
-                  <span>@{profile?.username ?? user.uid.slice(0, 10)}</span>
-                  {profile?.bio && <p>{profile.bio}</p>}
-                  {profile?.location && (
-                    <span className="pulse-profile-location">{profile.location}</span>
-                  )}
-                  {timestampMillis((profile as (PublicProfile & { createdAt?: unknown }) | null)?.createdAt) > 0 && (
-                    <span className="pulse-profile-joined">
-                      Joined {new Date(timestampMillis((profile as (PublicProfile & { createdAt?: unknown }) | null)?.createdAt)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
-                    </span>
-                  )}
-                  <div className="pulse-profile-photo-controls">
-                    <label className="pulse-photo-upload">
-                      <Camera size={16} />
-                      {profilePhotoBusy
-                        ? `Uploading ${profilePhotoProgress}%`
-                        : 'Change photo'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={profilePhotoBusy}
-                        onChange={event => {
+                <div className="pulse-profile-action-row">
+                  {isViewingOwnProfile ? (
+                    <>
+                      <button type="button" className="pulse-profile-outline-action" onClick={() => {
+                        setEditDisplayName(profile?.displayName ?? displayName);
+                        setEditUsername(profile?.username ?? '');
+                        setEditBio(profile?.bio ?? '');
+                        setEditingProfile(true);
+                        setProfileSettingsOpen(true);
+                      }}>Edit Profile</button>
+                      <label className="pulse-profile-outline-action pulse-profile-upload-action">
+                        <Camera size={15} /> {profilePhotoBusy ? `Uploading ${profilePhotoProgress}%` : 'Change Photo'}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" disabled={profilePhotoBusy} onChange={event => {
                           const file = event.currentTarget.files?.[0];
                           void changeProfilePhoto(file);
                           event.currentTarget.value = '';
-                        }}
-                      />
-                    </label>
-                    {profile?.photoURL && (
-                      <button
-                        type="button"
-                        className="pulse-photo-remove"
-                        onClick={() => void clearProfilePhoto()}
-                        disabled={profilePhotoBusy}
-                      >
-                        <Trash2 size={15} /> Remove
+                        }} />
+                      </label>
+                      {profile?.photoURL && (
+                        <button type="button" className="pulse-profile-outline-action" onClick={() => void clearProfilePhoto()} disabled={profilePhotoBusy}>
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" className="pulse-profile-follow-action" onClick={() => void toggleFollow(activeProfile!)}>
+                        {followingUids.includes(activeProfile?.uid || '') ? 'Following' : 'Follow'}
                       </button>
-                    )}
-                  </div>
+                      <button type="button" className="pulse-profile-message-action" onClick={() => activeProfile && void openMessage(activeProfile)}>
+                        <MessageCircle size={16} /> Message
+                      </button>
+                    </>
+                  )}
                 </div>
+              </div>
 
-                <div className="pulse-social-stats pulse-social-stats-three">
-                  <div>
-                    <strong>{profilePosts.length}</strong>
-                    <span>Posts</span>
+              <div className="pulse-profile-name-line">
+                <h1>{activeProfile?.displayName || displayName}</h1>
+                {Boolean((activeProfile as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified) && <BadgeCheck size={20} className="pulse-profile-verified" aria-label="Verified account" />}
+              </div>
+              <p className="pulse-profile-username">@{activeProfile?.username || profile?.username || user.uid.slice(0, 10)}</p>
+              {activeProfile?.bio && <p className="pulse-profile-bio">{activeProfile.bio}</p>}
+
+              <div className="pulse-profile-metadata">
+                {activeProfile?.location && <span><MapPin size={14} /> {activeProfile.location}</span>}
+                {timestampMillis(activeProfile?.createdAt) > 0 && (
+                  <span><CalendarDays size={14} /> Joined {new Date(timestampMillis(activeProfile?.createdAt)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+                )}
+              </div>
+
+              <div className="pulse-profile-stats-row">
+                <div><strong>{formatProfileCount(activeProfile?.postsCount ?? profilePosts.length)}</strong><span>Posts</span></div>
+                <button type="button" onClick={() => setRelationshipView(relationshipView === 'followers' ? null : 'followers')}>
+                  <strong>{formatProfileCount(activeProfile?.followersCount ?? displayedFollowerUids.length)}</strong><span>Followers</span>
+                </button>
+                <button type="button" onClick={() => setRelationshipView(relationshipView === 'following' ? null : 'following')}>
+                  <strong>{formatProfileCount(activeProfile?.followingCount ?? displayedFollowingUids.length)}</strong><span>Following</span>
+                </button>
+              </div>
+
+              {(() => {
+                const mutuals = (isViewingOwnProfile ? followerUids : viewedFollowerUids)
+                  .filter(uid => (isViewingOwnProfile ? followingUids : viewedFollowingUids).includes(uid))
+                  .slice(0, 3);
+                return mutuals.length > 0 ? (
+                  <div className="pulse-profile-mutuals">
+                    <div className="pulse-profile-mutual-avatars">
+                      {mutuals.map(uid => {
+                        const person = relationshipProfiles[uid];
+                        return <span key={uid}>{person ? <Avatar name={person.displayName} photoURL={person.photoURL} small /> : <i>{uid.slice(0, 2).toUpperCase()}</i>}</span>;
+                      })}
+                    </div>
+                    <span>Followed by {mutuals.map(uid => relationshipProfiles[uid]?.displayName).filter(Boolean).slice(0, 2).join(', ') || 'people you know'}{mutuals.length > 2 ? ' and others' : ''}</span>
                   </div>
-                  <button onClick={() => setRelationshipView(relationshipView === 'followers' ? null : 'followers')}>
-                    <strong>{displayedFollowerUids.length}</strong>
-                    <span>Followers</span>
-                  </button>
-                  <button onClick={() => setRelationshipView(relationshipView === 'following' ? null : 'following')}>
-                    <strong>{displayedFollowingUids.length}</strong>
-                    <span>Following</span>
-                  </button>
-                </div>
+                ) : null;
+              })()}
+            </div>
 
-                {relationshipView && (
-                  <div className="pulse-settings-card">
-                    <h3>{relationshipView === 'followers' ? 'Your followers' : 'People you follow'}</h3>
-                    {(relationshipView === 'followers' ? displayedFollowerUids : displayedFollowingUids).map(uid => {
-                      const person = relationshipProfiles[uid];
-                      return (
-                        <div className="pulse-relationship-row" key={uid}>
-                          {person ? (
-                            <>
-                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
-                              <span>
-                                <strong>{person.displayName}</strong>
-                                <small>@{person.username}</small>
-                              </span>
-                            </>
-                          ) : (
-                            <span><small>Loading member profile…</small></span>
-                          )}
-                          {relationshipView === 'following' && (
-                            <button onClick={() => person && void toggleFollow(person)}>Unfollow</button>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {(relationshipView === 'followers' ? displayedFollowerUids : displayedFollowingUids).length === 0 && (
-                      <p>No {relationshipView} yet.</p>
-                    )}
+            {relationshipView && (
+              <div className="pulse-profile-relationships">
+                <h3>{relationshipView === 'followers' ? 'Followers' : 'Following'}</h3>
+                {(relationshipView === 'followers' ? displayedFollowerUids : displayedFollowingUids).map(uid => {
+                  const person = relationshipProfiles[uid];
+                  return <div className="pulse-relationship-row" key={uid}>
+                    {person ? <><Avatar name={person.displayName} photoURL={person.photoURL} small /><span><strong>{person.displayName}</strong><small>@{person.username}</small></span></> : <span><small>Loading member profile…</small></span>}
+                    {relationshipView === 'following' && person && <button onClick={() => void toggleFollow(person)}>Unfollow</button>}
+                  </div>;
+                })}
+                {(relationshipView === 'followers' ? displayedFollowerUids : displayedFollowingUids).length === 0 && <p>No {relationshipView} yet.</p>}
+              </div>
+            )}
+
+            <div className="pulse-profile-content-tabs" role="tablist" aria-label="Profile content">
+              <button type="button" role="tab" aria-selected={profileContentTab === 'Posts'} className={profileContentTab === 'Posts' ? 'active' : ''} onClick={() => setProfileContentTab('Posts')}>
+                <Grid2X2 size={17} /> Posts
+              </button>
+              <button type="button" role="tab" aria-selected={profileContentTab === 'Reposts'} className={profileContentTab === 'Reposts' ? 'active' : ''} onClick={() => setProfileContentTab('Reposts')}>
+                <Repeat2 size={17} /> Reposts
+              </button>
+              <button type="button" role="tab" aria-selected={profileContentTab === 'Media'} className={profileContentTab === 'Media' ? 'active' : ''} onClick={() => setProfileContentTab('Media')}>
+                <ImageIcon size={17} /> Media
+              </button>
+            </div>
+
+            {profileContentTab === 'Media' && (
+              <div className="pulse-profile-media-filters">
+                <div>
+                  {(['All', 'Photos', 'Videos'] as const).map(filter => (
+                    <button key={filter} type="button" className={profileMediaFilter === filter ? 'active' : ''} onClick={() => setProfileMediaFilter(filter)}>{filter}</button>
+                  ))}
+                </div>
+                <Grid2X2 size={17} />
+              </div>
+            )}
+
+            <div className={`pulse-profile-post-grid ${profileContentTab === 'Posts' ? 'is-timeline' : profileContentTab === 'Media' ? 'is-media' : 'is-reposts'}`}>
+              {visibleProfilePosts.map(post => (
+                <article className="pulse-profile-post-tile" key={post.id}>
+                  {post.postType === 'image' && post.mediaURL ? <img src={post.mediaURL} alt="Profile post" loading="lazy" /> :
+                    post.postType === 'video' && post.mediaURL ? <video src={post.mediaURL} controls preload="metadata" /> :
+                    <p>{post.caption || 'Post'}</p>}
+                  {profileContentTab === 'Posts' && (
+                    <PostActions postId={post.id} uid={user.uid} authorName={activeProfile?.displayName || displayName} authorUsername={activeProfile?.username || 'member'} />
+                  )}
+                </article>
+              ))}
+              {visibleProfilePosts.length === 0 && (
+                <div className="pulse-profile-no-posts">
+                  {profileContentTab === 'Reposts' ? 'No reposts yet.' :
+                    profileContentTab === 'Posts' ? (isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.') :
+                    `No ${profileMediaFilter === 'All' ? 'media' : profileMediaFilter.toLowerCase()} shared yet.`}
+                </div>
+              )}
+            </div>
+
+            {isViewingOwnProfile && (
+              <section className="pulse-profile-settings">
+                <button type="button" className="pulse-profile-settings-trigger" aria-expanded={profileSettingsOpen} onClick={() => setProfileSettingsOpen(value => !value)}>
+                  <span><strong><Settings size={17} /> Profile settings</strong><small>Edit your details, photo and discoverability</small></span>
+                  <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
+                </button>
+                {profileSettingsOpen && (
+                  <div className="pulse-profile-settings-content">
+                    <div className="pulse-settings-card">
+                      <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
+                      {!editingProfile ? (
+                        <button onClick={() => {
+                          setEditDisplayName(profile?.displayName ?? displayName);
+                          setEditUsername(profile?.username ?? '');
+                          setEditBio(profile?.bio ?? '');
+                          setEditingProfile(true);
+                        }}>Edit profile details</button>
+                      ) : (
+                        <form className="pulse-profile-edit-form" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
+                          <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
+                          <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
+                          <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
+                          <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
+                        </form>
+                      )}
+                    </div>
+                    <div className="pulse-settings-card">
+                      <div className="pulse-settings-heading"><ShieldCheck size={20} /><div><strong>Discoverability</strong><p>Control whether other PULSE members can find your public profile.</p></div></div>
+                      <button className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`} onClick={() => void toggleDiscoverability()} disabled={privacyBusy || !profile} aria-pressed={Boolean(profile?.discoverable)}>
+                        <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span><span className="pulse-toggle-track"><i /></span>
+                      </button>
+                      <p className="pulse-privacy-explanation">{profile?.discoverable ? 'Your public profile can be found by other members. Your email address remains private.' : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}</p>
+                    </div>
                   </div>
                 )}
-
-                <div className="pulse-profile-content-tabs" role="tablist" aria-label="Your profile content">
-                  {(['Posts', 'Media'] as const).map(tab => (
-                    <button
-                      key={tab}
-                      type="button"
-                      role="tab"
-                      aria-selected={profileContentTab === tab}
-                      className={profileContentTab === tab ? 'active' : ''}
-                      onClick={() => setProfileContentTab(tab)}
-                    >
-                      {tab}
-                      <span>
-                        {tab === 'Posts'
-                          ? profilePosts.length
-                          : profilePosts.filter(post => post.postType === 'image' || post.postType === 'video').length}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="pulse-profile-post-grid">
-                  {visibleProfilePosts.map(post => (
-                    <article className="pulse-profile-post-tile" key={post.id}>
-                      {post.postType === 'image' && post.mediaURL ? (
-                        <img src={post.mediaURL} alt="Your post" loading="lazy" />
-                      ) : post.postType === 'video' && post.mediaURL ? (
-                        <video src={post.mediaURL} controls preload="metadata" />
-                      ) : (
-                        <p>{post.caption || 'Post'}</p>
-                      )}
-                      {profileContentTab === 'Posts' && (
-                        <PostActions
-                          postId={post.id}
-                          uid={user.uid}
-                          authorName={displayName}
-                          authorUsername={profile?.username || 'member'}
-                        />
-                      )}
-                    </article>
-                  ))}
-                  {visibleProfilePosts.length === 0 && (
-                    <div className="pulse-profile-no-posts">
-                      {profileContentTab === 'Posts'
-                        ? 'Your published posts will appear here.'
-                        : `You have not shared any ${profileContentTab.toLowerCase()} yet.`}
-                    </div>
-                  )}
-                </div>
-
-                <section className="pulse-profile-settings">
-                  <button
-                    type="button"
-                    className="pulse-profile-settings-trigger"
-                    aria-expanded={profileSettingsOpen}
-                    onClick={() => setProfileSettingsOpen(value => !value)}
-                  >
-                    <span>
-                      <strong><Settings size={17} /> Profile settings</strong>
-                      <small>Edit your details, photo and discoverability</small>
-                    </span>
-                    <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
-                  </button>
-
-                  {profileSettingsOpen && (
-                    <div className="pulse-profile-settings-content">
-                      <div className="pulse-settings-card">
-                        <div className="pulse-settings-heading">
-                          <div>
-                            <strong>Edit your profile</strong>
-                            <p>Update your display name, username and biography.</p>
-                          </div>
-                        </div>
-                        {!editingProfile ? (
-                          <button onClick={() => {
-                            setEditDisplayName(profile?.displayName ?? displayName);
-                            setEditUsername(profile?.username ?? '');
-                            setEditBio(profile?.bio ?? '');
-                            setEditingProfile(true);
-                          }}>
-                            Edit profile details
-                          </button>
-                        ) : (
-                          <form className="pulse-profile-edit-form" onSubmit={event => {
-                            event.preventDefault();
-                            void saveProfile();
-                          }}>
-                            <label>Display name
-                              <input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required />
-                            </label>
-                            <label>Username
-                              <input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required />
-                            </label>
-                            <label>Bio
-                              <textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} />
-                              <small>{editBio.length}/160</small>
-                            </label>
-                            <div className="pulse-profile-actions">
-                              <button type="button" onClick={() => setEditingProfile(false)}>Cancel</button>
-                              <button type="submit" disabled={profileSaving}>
-                                {profileSaving ? 'Saving…' : 'Save profile'}
-                              </button>
-                            </div>
-                          </form>
-                        )}
-                      </div>
-
-                      <div className="pulse-settings-card">
-                        <div className="pulse-settings-heading">
-                          <ShieldCheck size={20} />
-                          <div>
-                            <strong>Discoverability</strong>
-                            <p>Control whether other PULSE members can find your public profile.</p>
-                          </div>
-                        </div>
-                        <button
-                          className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`}
-                          onClick={() => void toggleDiscoverability()}
-                          disabled={privacyBusy || !profile}
-                          aria-pressed={Boolean(profile?.discoverable)}
-                        >
-                          <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span>
-                          <span className="pulse-toggle-track"><i /></span>
-                        </button>
-                        <p className="pulse-privacy-explanation">
-                          {profile?.discoverable
-                            ? 'Your public profile can be found by other members. Your email address remains private.'
-                            : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </section>
-              </>
+              </section>
             )}
           </section>
         )}
-
       </main>
 
       {!(activeTab === 'Chats' && selectedId) && (
