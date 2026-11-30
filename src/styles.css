@@ -6722,3 +6722,37 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-profile-post-grid.is-timeline .pulse-profile-post-tile {border-radius:0;border-left:0;border-right:0;}
   .pulse-profile-post-grid.is-media {gap:2px;padding:0 2px;}
 }
+
+/* Profile identity: avatar beside the account name, with details below */
+.pulse-social-profile-heading {
+  display:grid;
+  grid-template-columns:124px minmax(0,1fr);
+  column-gap:20px;
+  row-gap:4px;
+  align-items:start;
+  text-align:left;
+}
+.pulse-social-profile-heading > .pulse-avatar {
+  grid-column:1;
+  grid-row:1 / span 4;
+  align-self:start;
+}
+.pulse-social-profile-heading h1,
+.pulse-social-profile-heading > span:first-of-type {
+  grid-column:2;
+}
+.pulse-social-profile-heading > p,
+.pulse-social-profile-heading > .pulse-profile-location,
+.pulse-social-profile-heading > .pulse-profile-joined,
+.pulse-social-profile-heading > .pulse-profile-photo-controls,
+.pulse-social-profile-heading > .pulse-social-stats,
+.pulse-social-profile-heading > .pulse-public-profile-actions {
+  grid-column:1 / -1;
+}
+.pulse-social-profile-heading h1 {margin:16px 0 0;}
+.pulse-social-profile-heading > span:first-of-type {margin:0;}
+@media(max-width:520px) {
+  .pulse-social-profile-heading {grid-template-columns:108px minmax(0,1fr);column-gap:14px;}
+  .pulse-social-profile-heading > .pulse-avatar {grid-row:1 / span 4;}
+  .pulse-social-profile-heading h1 {font-size:22px;margin-top:12px;}
+}
