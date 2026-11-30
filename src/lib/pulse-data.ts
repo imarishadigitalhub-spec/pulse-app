@@ -232,11 +232,17 @@ export async function updateOwnProfile(
     displayName: string;
     username: string;
     bio: string;
+    location?: string;
   },
 ): Promise<void> {
   const displayName = values.displayName.trim();
   const username = values.username.trim().replace(/^@/, '').toLowerCase();
   const bio = values.bio.trim();
+  const location = (values.location ?? '').trim();
+
+  if (location.length > 80) {
+    throw new Error('Location cannot exceed 80 characters.');
+  }
 
   if (displayName.length < 2 || displayName.length > 60) {
     throw new Error('Display name must contain 2–60 characters.');
@@ -256,6 +262,7 @@ export async function updateOwnProfile(
     displayName,
     username,
     bio,
+    location,
     updatedAt: serverTimestamp(),
   });
 
