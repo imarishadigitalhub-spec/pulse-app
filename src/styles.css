@@ -6471,3 +6471,160 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 @media (prefers-reduced-motion: reduce) {
   .pulse-short-video-play { transition: none; }
 }
+
+
+/* PULSE profile + Explore milestone: edge-to-edge social surfaces */
+.pulse-social-profile-page {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 0 0 28px;
+  background: transparent;
+}
+.pulse-social-cover {
+  position: relative;
+  height: clamp(150px, 28vw, 250px);
+  margin: 0 0 -66px;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: linear-gradient(125deg,#10294c,#0b1425 58%,#123c70);
+}
+.pulse-social-cover img {
+  width:100%;height:100%;display:block;object-fit:cover;
+}
+.pulse-social-profile-heading {
+  align-items: flex-start;
+  padding: 0 22px 20px;
+  text-align: left;
+}
+.pulse-social-profile-heading > .pulse-avatar {
+  width: 124px;height:124px;flex:0 0 124px;
+  margin-left: 2px;
+  border: 5px solid #080e1b;
+  outline: 3px solid #168bff;
+  font-size: 34px;
+  box-shadow: 0 8px 26px #0008;
+}
+.pulse-social-profile-heading h1 {
+  margin: 18px 0 3px;
+  font-size: clamp(23px,4vw,30px);
+  letter-spacing:-.035em;
+  text-align:left;
+}
+.pulse-social-profile-heading > span,
+.pulse-social-profile-heading > p {
+  margin-left:0;margin-right:0;text-align:left;
+}
+.pulse-social-profile-heading > p {
+  max-width:680px;margin-top:12px;font-size:14px;line-height:1.6;
+}
+.pulse-social-profile-heading .pulse-profile-photo-controls {
+  justify-content:flex-start;margin-top:12px;
+}
+.pulse-social-stats-three {
+  width:100%;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:0;margin:20px 0 14px;
+  border-top:1px solid #263750;border-bottom:1px solid #263750;
+}
+.pulse-social-stats-three > div,
+.pulse-social-stats-three button {
+  min-height:72px;padding:10px 5px;
+  border:0;border-radius:0;background:transparent;
+}
+.pulse-social-stats-three > div + div,
+.pulse-social-stats-three button + button { border-left:1px solid #263750; }
+.pulse-social-stats-three strong {font-size:22px;font-weight:800;}
+.pulse-social-stats-three span {font-size:12px;color:#91a3bc;}
+.pulse-public-profile-actions {
+  width:100%;justify-content:flex-start;margin-top:8px;
+}
+.pulse-public-profile-actions .pulse-profile-action {
+  min-width:130px;min-height:44px;border-radius:999px;
+}
+.pulse-profile-content-tabs {
+  position:sticky;top:0;z-index:5;
+  margin-top:8px;
+  background:#080e1bf2;
+  backdrop-filter:blur(14px);
+  border-top:1px solid #263750;
+  border-bottom:1px solid #263750;
+}
+.pulse-profile-content-tabs button {min-height:56px;font-size:14px;}
+.pulse-profile-post-grid {gap:3px;margin-top:3px;}
+.pulse-profile-post-tile {border-radius:0;}
+.pulse-profile-settings {
+  margin:24px 16px 0;border-radius:14px;
+}
+.pulse-profile-privacy-note {padding:0 16px;text-align:left;}
+.pulse-cover-controls {right:12px;bottom:12px;}
+.pulse-profile-photo-controls .pulse-photo-upload,
+.pulse-cover-controls .pulse-photo-upload {border-radius:999px;}
+.pulse-explore-page {
+  width:100%;max-width:920px;margin:0 auto;padding:0 0 24px;
+}
+.pulse-explore-page > .pulse-eyebrow,
+.pulse-explore-page > h1,
+.pulse-explore-page > .pulse-lead {display:none;}
+.pulse-explore-controls {
+  position:sticky;top:0;z-index:8;
+  display:flex;flex-direction:column;gap:0;
+  margin:0 0 14px;padding:0;
+  background:#080e1bf2;
+  backdrop-filter:blur(16px);
+  border-bottom:1px solid #263750;
+}
+.pulse-explore-feed-tabs {
+  display:flex;align-items:center;justify-content:space-around;
+  gap:0;min-height:56px;overflow-x:auto;scrollbar-width:none;
+}
+.pulse-explore-feed-tabs::-webkit-scrollbar {display:none;}
+.pulse-explore-feed-tabs button {
+  position:relative;flex:1;min-width:max-content;
+  min-height:56px;padding:0 16px;
+  border:0;background:transparent;color:#91a3bc;
+  font-size:15px;font-weight:700;white-space:nowrap;
+}
+.pulse-explore-feed-tabs button.is-active {color:#f5f8ff;}
+.pulse-explore-feed-tabs button.is-active::after {
+  position:absolute;bottom:0;left:22%;right:22%;height:3px;
+  border-radius:3px 3px 0 0;background:#168bff;content:'';
+}
+.pulse-explore-type-tabs {
+  display:flex;gap:8px;padding:0 14px 11px;overflow-x:auto;
+  scrollbar-width:none;
+}
+.pulse-explore-type-tabs button {
+  flex:0 0 auto;padding:7px 14px;border:1px solid #263750;
+  border-radius:999px;background:#101c2e;color:#aebbd0;
+  font-size:12px;font-weight:650;
+}
+.pulse-explore-type-tabs button.is-active {
+  border-color:#168bff;background:#102d50;color:#fff;
+}
+.pulse-post-feed {gap:12px;}
+.pulse-post-card {
+  border:1px solid #263750;border-radius:16px;
+  background:#0c1524;overflow:hidden;
+}
+.pulse-post-author {padding:14px 15px 8px;}
+.pulse-post-caption {padding:0 15px 12px;font-size:14px;line-height:1.55;}
+.pulse-post-media {max-height:680px;object-fit:cover;}
+.pulse-post-actions {padding:10px 14px 13px;}
+.pulse-stories-section {padding:12px 14px 4px;}
+@media(max-width:520px) {
+  .pulse-social-profile-page,.pulse-explore-page {width:100%;}
+  .pulse-social-cover {height:150px;margin-bottom:-58px;border-radius:0;}
+  .pulse-social-profile-heading {padding:0 16px 16px;}
+  .pulse-social-profile-heading > .pulse-avatar {width:108px;height:108px;flex-basis:108px;}
+  .pulse-social-profile-heading h1 {font-size:24px;margin-top:15px;}
+  .pulse-social-stats-three {margin:16px 0 12px;}
+  .pulse-public-profile-actions {display:flex;flex-wrap:nowrap;}
+  .pulse-public-profile-actions .pulse-profile-action {min-width:0;flex:1;}
+  .pulse-profile-content-tabs {margin-top:6px;}
+  .pulse-profile-settings {margin-left:12px;margin-right:12px;}
+  .pulse-explore-feed-tabs button {padding:0 10px;font-size:14px;}
+  .pulse-post-card {border-left:0;border-right:0;border-radius:0;}
+  .pulse-post-feed {gap:10px;}
+}
