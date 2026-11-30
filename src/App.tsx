@@ -3410,7 +3410,7 @@ function App() {
                 ))}
               </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
-                {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
+                {(['All', 'Videos'] as const).map(type => (
                   <button key={type} type="button" aria-pressed={exploreType === type}
                     className={exploreType === type ? 'is-active' : ''}
                     onClick={() => setExploreType(type)}>{type}</button>
@@ -3994,6 +3994,14 @@ function App() {
                       ) : (
                         <p>{post.caption || 'Post'}</p>
                       )}
+                      {profileContentTab === 'Posts' && (
+                        <PostActions
+                          postId={post.id}
+                          uid={user.uid}
+                          authorName={displayName}
+                          authorUsername={profile?.username || 'member'}
+                        />
+                      )}
                     </article>
                   ))}
                   {visibleProfilePosts.length === 0 && (
@@ -4163,6 +4171,14 @@ function App() {
                         <video src={post.mediaURL} controls preload="metadata" />
                       ) : (
                         <p>{post.caption || 'Post'}</p>
+                      )}
+                      {profileContentTab === 'Posts' && (
+                        <PostActions
+                          postId={post.id}
+                          uid={user.uid}
+                          authorName={displayName}
+                          authorUsername={profile?.username || 'member'}
+                        />
                       )}
                     </article>
                   ))}
