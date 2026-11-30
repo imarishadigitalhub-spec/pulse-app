@@ -184,6 +184,11 @@ function initials(name: string) {
     .toUpperCase() || 'P';
 }
 
+function formatProfileCount(value: number) {
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace(/\\.0$/, '')}K`;
+  return String(value);
+}
+
 function Avatar({
   name,
   photoURL,
@@ -4000,6 +4005,7 @@ function App() {
               ) : (
                 <div className="pulse-social-cover-placeholder" aria-hidden="true" />
               )}
+              <span className="pulse-profile-cover-label">Iwa</span>
               {isViewingOwnProfile && (
                 <div className="pulse-cover-controls">
                   <label className="pulse-photo-upload">
@@ -4077,12 +4083,12 @@ function App() {
               </div>
 
               <div className="pulse-profile-stats-row">
-                <div><strong>{profilePosts.length}</strong><span>Posts</span></div>
+                <div><strong>{formatProfileCount(activeProfile?.postsCount ?? profilePosts.length)}</strong><span>Posts</span></div>
                 <button type="button" onClick={() => setRelationshipView(relationshipView === 'followers' ? null : 'followers')}>
-                  <strong>{displayedFollowerUids.length}</strong><span>Followers</span>
+                  <strong>{formatProfileCount(activeProfile?.followersCount ?? displayedFollowerUids.length)}</strong><span>Followers</span>
                 </button>
                 <button type="button" onClick={() => setRelationshipView(relationshipView === 'following' ? null : 'following')}>
-                  <strong>{displayedFollowingUids.length}</strong><span>Following</span>
+                  <strong>{formatProfileCount(activeProfile?.followingCount ?? displayedFollowingUids.length)}</strong><span>Following</span>
                 </button>
               </div>
 
