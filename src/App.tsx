@@ -1983,6 +1983,7 @@ function App() {
                 setEditBio(profile?.bio ?? '');
                 setEditLocation(profile?.location ?? '');
                 setEditingProfile(true);
+                setProfileSettingsOpen(true);
                 setActiveTab('Profile');
                 setAccountMenuOpen(false);
               }}>
