@@ -51,7 +51,6 @@ import { startPresence, setPresenceVisibility, watchPresence, type ContactPresen
 import {
   publishUserProfile,
   uploadProfilePhoto,
-  removeProfilePhoto,
   uploadProfileCover,
   removeProfileCover,
   watchMemberPosts,
@@ -1802,21 +1801,6 @@ function App() {
       await uploadProfilePhoto(user.uid, file, setProfilePhotoProgress);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Profile photo upload failed.');
-    } finally {
-      setProfilePhotoBusy(false);
-    }
-  }
-
-  async function clearProfilePhoto() {
-    if (!user || profilePhotoBusy || !profile?.photoURL) return;
-
-    setProfilePhotoBusy(true);
-    setError('');
-
-    try {
-      await removeProfilePhoto(user.uid);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Profile photo could not be removed.');
     } finally {
       setProfilePhotoBusy(false);
     }
