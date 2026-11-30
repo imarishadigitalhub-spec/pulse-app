@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, TouchEvent } from 'react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
@@ -36,6 +36,7 @@ import {
   Radio,
   Film,
   FileText,
+  RefreshCw,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from './lib/firebase';
@@ -1903,7 +1904,7 @@ function App() {
     }
   };
 
-  const handleExploreTouchStart = (event: React.TouchEvent<HTMLElement>) => {
+  const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
     const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1
       ? event.touches[0].clientY
