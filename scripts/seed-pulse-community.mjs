@@ -75,6 +75,25 @@ const posts = [
   ['mombasabusiness', 'Local businesses grow through relationships, visibility and collaboration. Use this space to discover and support enterprise around Mombasa.'],
   ['mombasabusiness', 'Every business has a story behind the service. Meet local founders, share useful ideas and build new connections.'],
   ['pulseapp', 'PULSE is built around real people and real communities. Follow the stories, join the conversation and help shape what comes next.'],
+  ['pulseapp', 'We are opening the doors to a new kind of community feed: follow the people you care about, discover new voices and keep the conversation moving.'],
+  ['imarishajamii', 'A practical skill, a supportive mentor and access to opportunity can change a young person’s direction. What skills should local hubs prioritise next?'],
+  ['imarishajamii', 'Today’s community spotlight: the people who organise, volunteer, teach and quietly make neighbourhoods stronger. Give a local changemaker their flowers.'],
+  ['pulseconnect', 'What makes a great community? Shared interests, genuine conversations and people willing to show up. Tell us what brings your circle together.'],
+  ['pulseconnect', 'A quick reminder to check in on your people. A message, a useful introduction or a little encouragement can make someone’s day.'],
+  ['pulsecreator', 'Creator prompt: show us one detail from your creative process that most people never get to see. Keep it original and make it yours.'],
+  ['pulsecreator', 'A good idea can start with a phone, natural light and curiosity. Keep creating, keep learning and share the work in progress.'],
+  ['jamiitechsolutions', 'Product note: we are focused on making PULSE feel fast, clear and comfortable on mobile, while keeping the underlying experience dependable.'],
+  ['jamiitechsolutions', 'Behind the interface is a lot of careful work: accessible controls, responsive layouts and reliable conversations. More build notes coming soon.'],
+  ['powerhousechurch', 'A welcoming community makes room for people to connect, serve and grow together. Share a word of encouragement with someone today.'],
+  ['powerhousechurch', 'Small acts of kindness matter: listen well, lend a hand and make space for someone who needs support.'],
+  ['bamburiyouth', 'Bamburi has talent in every direction. What would help more young people take part in sports, creative work, volunteering or digital skills?'],
+  ['bamburiyouth', 'Opportunity grows when people share information. If you know of a genuine training, mentorship or volunteering opportunity, help spread the word.'],
+  ['mikokohub', 'A healthy mangrove ecosystem is a nursery for marine life and a natural shield for the shoreline. Protecting it starts with understanding its value.'],
+  ['mikokohub', 'Coastal action idea: learn which native trees belong in your area before joining a restoration activity. The right species and site matter.'],
+  ['coastcreatives', 'Photo walk idea: look for patterns, colour and everyday coastal life. The best stories are often hiding in ordinary moments.'],
+  ['coastcreatives', 'Creative collaboration works best when credit is clear and everyone’s contribution is respected. Tag the people who helped bring your idea to life.'],
+  ['mombasabusiness', 'Local business check-in: what is one lesson you learned from serving customers in Mombasa? Share practical knowledge with another entrepreneur.'],
+  ['mombasabusiness', 'A useful business connection can begin with a conversation. Introduce your service clearly, support other local founders and build trust over time.'],
 ];
 
 const accountRows = [];
@@ -151,8 +170,8 @@ for (let index = 0; index < posts.length; index += 1) {
   const isMediaPost = index % 3 !== 1;
   const isVideo = index % 6 === 2;
   const mediaURL = isVideo ? video : image(postImages[index % postImages.length]);
-  const createdAt = Timestamp.fromDate(new Date(Date.now() - (posts.length - index) * 18 * 60 * 1000));
-  if (!existing.exists()) await ref.set({
+  const createdAt = Timestamp.fromDate(new Date(Date.now() - (posts.length - index) * 7 * 60 * 1000));
+  if (!existing.exists() || existing.data()?.launchPreview === true) await ref.set({
     ownerUid,
     authorName: profile.name,
     authorUsername: profile.username,
@@ -168,7 +187,7 @@ for (let index = 0; index < posts.length; index += 1) {
       ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
       : null,
     launchPreview: true,
-  });
+  }, { merge: true });
   // Deterministic demo engagement is deliberately limited to the labelled
   // launch-preview accounts; rerunning the script does not duplicate records.
   const communityUids = profiles

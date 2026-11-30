@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -1207,6 +1208,20 @@ export function watchExplorePosts(
   );
 }
 
+
+/** Fetches the newest Explore posts directly from the server for pull-to-refresh. */
+export async function fetchLatestExplorePosts(): Promise<PulsePost[]> {
+  const postsQuery = query(
+    collection(database(), 'posts'),
+    orderBy('createdAt', 'desc'),
+    limit(50),
+  );
+  const snapshot = await getDocs(postsQuery);
+  return snapshot.docs.map(item => ({
+    id: item.id,
+    ...item.data(),
+  }) as PulsePost);
+}
 
 /** Watches every post belonging to one member, independently of the Explore feed limit. */
 export function watchMemberPosts(
