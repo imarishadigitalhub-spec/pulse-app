@@ -6962,3 +6962,26 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-profile-topbar-actions{padding:3px}
   .pulse-profile-topbar-actions .pulse-profile-icon-button{width:39px;height:39px}
 }
+
+
+/* Profile refinement: remove accidental cover label and native file-picker chrome. */
+.pulse-profile-cover-label{display:none!important}
+.pulse-social-profile-page .pulse-profile-upload-action input[type="file"],
+.pulse-social-profile-page .pulse-photo-upload input[type="file"]{
+  position:absolute!important;width:1px!important;height:1px!important;padding:0!important;
+  margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;border:0!important;opacity:0!important;
+}
+.pulse-social-profile-page .pulse-profile-upload-action{
+  position:relative;cursor:pointer;min-width:0;
+}
+.pulse-social-profile-page .pulse-cover-controls .pulse-photo-upload{
+  min-height:34px;padding:0 12px;font-size:11px;gap:6px;
+  background:rgba(5,12,26,.76);border:1px solid rgba(148,163,184,.32);
+  backdrop-filter:blur(12px);
+}
+.pulse-social-profile-page .pulse-cover-controls .pulse-photo-remove{display:none}
+@media(max-width:600px){
+  .pulse-social-profile-page .pulse-profile-upload-action{min-height:36px;padding:0 11px;font-size:11px}
+  .pulse-social-profile-page .pulse-cover-controls .pulse-photo-upload{min-height:32px;padding:0 10px}
+}
