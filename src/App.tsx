@@ -3996,7 +3996,7 @@ function App() {
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
-                <img src={activeProfile.bannerURL || activeProfile.coverPhotoURL || ''} alt={`${activeProfile.displayName}'s cover`} />
+                <img src={activeProfile?.bannerURL || activeProfile?.coverPhotoURL || ''} alt={`${activeProfile.displayName}'s cover`} />
               ) : (
                 <div className="pulse-social-cover-placeholder" aria-hidden="true" />
               )}
@@ -4067,7 +4067,7 @@ function App() {
               <div className="pulse-profile-metadata">
                 {activeProfile?.location && <span><MapPin size={14} /> {activeProfile.location}</span>}
                 {timestampMillis(activeProfile?.createdAt) > 0 && (
-                  <span><CalendarDays size={14} /> Joined {new Date(timestampMillis(activeProfile.createdAt)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+                  <span><CalendarDays size={14} /> Joined {new Date(timestampMillis(activeProfile?.createdAt)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
                 )}
               </div>
 
