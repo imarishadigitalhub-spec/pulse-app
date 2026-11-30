@@ -51,7 +51,6 @@ import { startPresence, setPresenceVisibility, watchPresence, type ContactPresen
 import {
   publishUserProfile,
   uploadProfilePhoto,
-  removeProfilePhoto,
   uploadProfileCover,
   removeProfileCover,
   watchMemberPosts,
@@ -1802,21 +1801,6 @@ function App() {
       await uploadProfilePhoto(user.uid, file, setProfilePhotoProgress);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Profile photo upload failed.');
-    } finally {
-      setProfilePhotoBusy(false);
-    }
-  }
-
-  async function clearProfilePhoto() {
-    if (!user || profilePhotoBusy || !profile?.photoURL) return;
-
-    setProfilePhotoBusy(true);
-    setError('');
-
-    try {
-      await removeProfilePhoto(user.uid);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Profile photo could not be removed.');
     } finally {
       setProfilePhotoBusy(false);
     }
@@ -4005,7 +3989,6 @@ function App() {
               ) : (
                 <div className="pulse-social-cover-placeholder" aria-hidden="true" />
               )}
-              <span className="pulse-profile-cover-label">Iwa</span>
               {isViewingOwnProfile && (
                 <div className="pulse-cover-controls">
                   <label className="pulse-photo-upload">
@@ -4034,13 +4017,6 @@ function App() {
                 <div className="pulse-profile-action-row">
                   {isViewingOwnProfile ? (
                     <>
-                      <button type="button" className="pulse-profile-outline-action" onClick={() => {
-                        setEditDisplayName(profile?.displayName ?? displayName);
-                        setEditUsername(profile?.username ?? '');
-                        setEditBio(profile?.bio ?? '');
-                        setEditingProfile(true);
-                        setProfileSettingsOpen(true);
-                      }}>Edit Profile</button>
                       <label className="pulse-profile-outline-action pulse-profile-upload-action">
                         <Camera size={15} /> {profilePhotoBusy ? `Uploading ${profilePhotoProgress}%` : 'Change Photo'}
                         <input type="file" accept="image/jpeg,image/png,image/webp" disabled={profilePhotoBusy} onChange={event => {
@@ -4049,11 +4025,6 @@ function App() {
                           event.currentTarget.value = '';
                         }} />
                       </label>
-                      {profile?.photoURL && (
-                        <button type="button" className="pulse-profile-outline-action" onClick={() => void clearProfilePhoto()} disabled={profilePhotoBusy}>
-                          <Trash2 size={14} /> Remove
-                        </button>
-                      )}
                     </>
                   ) : (
                     <>
