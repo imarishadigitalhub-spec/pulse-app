@@ -431,7 +431,7 @@ function App() {
   const [viewedFollowingUids, setViewedFollowingUids] = useState<string[]>([]);
   const [viewedFollowerUids, setViewedFollowerUids] = useState<string[]>([]);
   const [profileTimelinePosts, setProfileTimelinePosts] = useState<PulsePost[]>([]);
-  const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Videos' | 'Photos'>('Posts');
+  const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Media'>('Posts');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [conversationProfiles, setConversationProfiles] = useState<Record<string, PublicProfile>>({});
   const [conversations, setConversations] = useState<PulseConversation[]>([]);
@@ -1420,11 +1420,9 @@ function App() {
   }, [activePosts, exploreFeed, exploreType, followingUids, followerUids]);
 
   const visibleProfilePosts = useMemo(
-    () => profileContentTab === 'Videos'
-      ? profilePosts.filter(post => post.postType === 'video')
-      : profileContentTab === 'Photos'
-        ? profilePosts.filter(post => post.postType === 'image')
-        : profilePosts,
+    () => profileContentTab === 'Media'
+      ? profilePosts.filter(post => post.postType === 'image' || post.postType === 'video')
+      : profilePosts,
     [profilePosts, profileContentTab],
   );
 
@@ -3412,7 +3410,7 @@ function App() {
                 ))}
               </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
-                {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
+                {(['All', 'Videos'] as const).map(type => (
                   <button key={type} type="button" aria-pressed={exploreType === type}
                     className={exploreType === type ? 'is-active' : ''}
                     onClick={() => setExploreType(type)}>{type}</button>
@@ -3967,7 +3965,7 @@ function App() {
                 </div>
 
                 <div className="pulse-profile-content-tabs" role="tablist" aria-label="Profile content">
-                  {(['Posts', 'Videos', 'Photos'] as const).map(tab => (
+                  {(['Posts', 'Media'] as const).map(tab => (
                     <button
                       key={tab}
                       type="button"
@@ -3980,15 +3978,13 @@ function App() {
                       <span>
                         {tab === 'Posts'
                           ? profilePosts.length
-                          : profilePosts.filter(post => tab === 'Videos'
-                            ? post.postType === 'video'
-                            : post.postType === 'image').length}
+                          : profilePosts.filter(post => post.postType === 'image' || post.postType === 'video').length}
                       </span>
                     </button>
                   ))}
                 </div>
 
-                <div className="pulse-profile-post-grid">
+                <div className={`pulse-profile-post-grid ${profileContentTab === 'Posts' ? 'is-timeline' : 'is-media'}`}>
                   {visibleProfilePosts.map(post => (
                     <article className="pulse-profile-post-tile" key={post.id}>
                       {post.postType === 'image' && post.mediaURL ? (
@@ -3997,6 +3993,14 @@ function App() {
                         <video src={post.mediaURL} controls preload="metadata" />
                       ) : (
                         <p>{post.caption || 'Post'}</p>
+                      )}
+                      {profileContentTab === 'Posts' && (
+                        <PostActions
+                          postId={post.id}
+                          uid={user.uid}
+                          authorName={displayName}
+                          authorUsername={profile?.username || 'member'}
+                        />
                       )}
                     </article>
                   ))}
@@ -4139,7 +4143,7 @@ function App() {
                 )}
 
                 <div className="pulse-profile-content-tabs" role="tablist" aria-label="Your profile content">
-                  {(['Posts', 'Videos', 'Photos'] as const).map(tab => (
+                  {(['Posts', 'Media'] as const).map(tab => (
                     <button
                       key={tab}
                       type="button"
@@ -4152,9 +4156,7 @@ function App() {
                       <span>
                         {tab === 'Posts'
                           ? profilePosts.length
-                          : profilePosts.filter(post => tab === 'Videos'
-                            ? post.postType === 'video'
-                            : post.postType === 'image').length}
+                          : profilePosts.filter(post => post.postType === 'image' || post.postType === 'video').length}
                       </span>
                     </button>
                   ))}
@@ -4169,6 +4171,14 @@ function App() {
                         <video src={post.mediaURL} controls preload="metadata" />
                       ) : (
                         <p>{post.caption || 'Post'}</p>
+                      )}
+                      {profileContentTab === 'Posts' && (
+                        <PostActions
+                          postId={post.id}
+                          uid={user.uid}
+                          authorName={displayName}
+                          authorUsername={profile?.username || 'member'}
+                        />
                       )}
                     </article>
                   ))}
