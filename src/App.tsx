@@ -4043,6 +4043,11 @@ function App() {
                           event.currentTarget.value = '';
                         }} />
                       </label>
+                      {profile?.photoURL && (
+                        <button type="button" className="pulse-profile-outline-action" onClick={() => void clearProfilePhoto()} disabled={profilePhotoBusy}>
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      )}
                     </>
                   ) : (
                     <>
