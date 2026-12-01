@@ -3811,7 +3811,7 @@ function App() {
                         </p>
                       )}
                       {(() => {
-                        const firstLink = post.caption.match(/https:\/\/[^\\s<>"']+/i)?.[0];
+                        const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
                         return firstLink ? <LinkPreview url={firstLink} /> : null;
                       })()}
                       {post.quotedPostId && (
