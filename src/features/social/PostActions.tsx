@@ -34,9 +34,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       onSnapshot(doc(db, 'users', uid, 'savedPosts', postId), snap => setBookmarked(snap.exists())),
     ];
     return () => unsubs.forEach(unsub => unsub());
-  }, [postId]);
+  }, [postId, uid]);
 
-remove local bookmark state  async function toggleLike() {
+  async function toggleLike() {
     if (!db || pending) return;
     const wasLiked = likes.includes(uid);
     const likeRef = doc(db, 'posts', postId, 'likes', uid);
