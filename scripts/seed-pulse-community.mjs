@@ -11,6 +11,12 @@ if (!projectId) {
 if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
   throw new Error('Set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON file. Never commit that file.');
 }
+if (projectId !== 'pulse-app-a5cd3') {
+  throw new Error('Refusing to seed an unexpected Firebase project. Expected pulse-app-a5cd3.');
+}
+if (process.env.PULSE_ALLOW_PRODUCTION_SEED !== 'YES') {
+  throw new Error('Production seeding is disabled. Set PULSE_ALLOW_PRODUCTION_SEED=YES only after explicit approval.');
+}
 
 initializeApp({ credential: applicationDefault(), projectId });
 const auth = getAuth();
@@ -96,29 +102,74 @@ const posts = [
   ['mombasabusiness', 'A useful business connection can begin with a conversation. Introduce your service clearly, support other local founders and build trust over time.'],
 ];
 
+// Safety preflight: inspect every target account and every deterministic post ID
+// before creating accounts or writing any Firestore data. Any collision aborts.
+const existingAccounts = await Promise.all(profiles.map(async profile => {
+  try {
+    const user = await auth.getUserByEmail(profile.email);
+    return { email: profile.email, uid: user.uid };
+  } catch (error) {
+    if (error.code === 'auth/user-not-found') return null;
+    throw error;
+  }
+}));
+const accountConflicts = existingAccounts.filter(Boolean);
+if (accountConflicts.length) {
+  throw new Error(
+    'Seed aborted before writes. These target emails already exist; no existing accounts or profiles were changed: '
+    + accountConflicts.map(item => item.email).join(', '),
+  );
+}
+
+const postIds = posts.map(([username], index) =>
+  `launch-${username}-${String(index + 1).padStart(2, '0')}`,
+);
+const existingPosts = await Promise.all(postIds.map(async id => {
+  const snapshot = await db.collection('posts').doc(id).get();
+  return snapshot.exists ? id : null;
+}));
+const postConflicts = existingPosts.filter(Boolean);
+if (postConflicts.length) {
+  throw new Error(
+    'Seed aborted before writes. Deterministic post IDs already exist: ' + postConflicts.join(', '),
+  );
+}
+
 const accountRows = [];
 const uidByUsername = new Map();
-for (const profile of profiles) {
-  let user;
-  try {
-    user = await auth.getUserByEmail(profile.email);
-  } catch (error) {
-    if (error.code !== 'auth/user-not-found') throw error;
+const createdAuthUids = [];
+try {
+  // Create all Auth users first. If a race creates an email after preflight,
+  // remove only users created by this run and stop before Firestore writes.
+  for (const profile of profiles) {
     const password = randomBytes(24).toString('base64url') + 'aA1!';
-    user = await auth.createUser({
+    const user = await auth.createUser({
       email: profile.email,
       password,
       displayName: profile.name,
       emailVerified: false,
       disabled: false,
     });
+    createdAuthUids.push(user.uid);
+    uidByUsername.set(profile.username, user.uid);
     accountRows.push(`${profile.name},${profile.email},${user.uid},${password},created-unverified`);
   }
-  uidByUsername.set(profile.username, user.uid);
+} catch (error) {
+  await Promise.allSettled(createdAuthUids.map(uid => auth.deleteUser(uid)));
+  throw new Error(
+    'Account creation stopped before Firestore writes. Newly created Auth users from this run were rolled back. '
+    + (error instanceof Error ? error.message : String(error)),
+  );
+}
+
+// Only newly created preview accounts reach this point. Never merge into an
+// existing Auth user or overwrite an existing user/public profile document.
+for (const profile of profiles) {
+  const userUid = uidByUsername.get(profile.username);
   const avatarURL = image(profile.avatar);
   const coverPhotoURL = image(profile.cover);
-  await db.collection('publicProfiles').doc(user.uid).set({
-    uid: user.uid,
+  await db.collection('publicProfiles').doc(userUid).create({
+    uid: userUid,
     displayName: profile.name,
     username: profile.username,
     photoURL: avatarURL,
@@ -126,17 +177,18 @@ for (const profile of profiles) {
     bio: profile.bio,
     discoverable: true,
     location: profile.location,
+    launchPreviewAccount: true,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
-  await db.collection('users').doc(user.uid).set({
+  });
+  await db.collection('users').doc(userUid).create({
     displayName: profile.name,
     username: profile.username,
     email: profile.email,
     launchPreviewAccount: true,
     updatedAt: FieldValue.serverTimestamp(),
-  }, { merge: true });
-  console.log(`Profile ready: @${profile.username} (${user.uid})`);
+  });
+  console.log(`Profile ready: @${profile.username} (${userUid})`);
 }
 
 // Build a small, reciprocal demo community so Following, Friends and Discover
