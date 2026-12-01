@@ -64,6 +64,7 @@ import {
   updateOwnProfile,
   sendTextMessage,
   uploadConversationAttachment,
+  getConversationAttachmentBlob,
   publishPost,
   publishImageGallery,
   publishInteractivePost,
@@ -464,6 +465,7 @@ function App() {
   const [latestMessages, setLatestMessages] = useState<Record<string, PulseMessage | null>>({});
   const [conversationPreferences, setConversationPreferences] = useState<Record<string, PulseConversationPreference>>({});
   const [messages, setMessages] = useState<PulseMessage[]>([]);
+  const [conversationAttachmentUrls, setConversationAttachmentUrls] = useState<Record<string, string>>({});
   const [readReceipts, setReadReceipts] = useState<Record<string, PulseReadReceipt>>({});
   const [messageReactions, setMessageReactions] = useState<Record<string, PulseReaction[]>>({});
   const messageIds = useMemo(
@@ -1591,8 +1593,33 @@ function App() {
     : undefined;
 
   const conversationMedia = messages.filter(
-    item => item.type !== 'text' && Boolean(item.attachmentURL),
+    item => item.type !== 'text' && Boolean(item.attachmentPath),
   );
+
+  useEffect(() => {
+    let cancelled = false;
+    const objectUrls: string[] = [];
+    setConversationAttachmentUrls({});
+    const attachments = messages.filter(message => message.type !== 'text' && message.attachmentPath);
+    Promise.all(attachments.map(async message => {
+      try {
+        const blob = await getConversationAttachmentBlob(message.attachmentPath!);
+        const url = URL.createObjectURL(blob);
+        objectUrls.push(url);
+        return [message.id, url] as const;
+      } catch (error) {
+        console.error('PULSE private attachment could not be loaded:', error);
+        return null;
+      }
+    })).then(entries => {
+      if (!cancelled) setConversationAttachmentUrls(Object.fromEntries(entries.filter(Boolean) as Array<readonly [string, string]>));
+      else objectUrls.forEach(url => URL.revokeObjectURL(url));
+    });
+    return () => {
+      cancelled = true;
+      objectUrls.forEach(url => URL.revokeObjectURL(url));
+    };
+  }, [selectedId, messages]);
 
   const conversationLinks = messages.flatMap(item => {
     const matches = item.text?.match(/https?:\/\/[^\s<>"']+/g) ?? [];
@@ -2679,11 +2706,11 @@ function App() {
                         ) : (
                           <div className="pulse-library-grid">
                             {[...conversationMedia].reverse().map(item => (
-                              <a className="pulse-library-item" href={item.attachmentURL} target="_blank" rel="noreferrer" key={item.id}>
+                              <a className="pulse-library-item" href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer" key={item.id}>
                                 {item.type === 'image' ? (
-                                  <img src={item.attachmentURL} alt={item.attachmentName || 'Shared image'} loading="lazy" />
+                                  <img src={conversationAttachmentUrls[item.id]} alt={item.attachmentName || 'Shared image'} loading="lazy" />
                                 ) : item.type === 'video' ? (
-                                  <video src={item.attachmentURL} preload="metadata" />
+                                  <video src={conversationAttachmentUrls[item.id]} preload="metadata" />
                                 ) : (
                                   <span className="pulse-library-document">
                                     <strong>DOC</strong>
@@ -3315,16 +3342,16 @@ function App() {
                                 </span>
                               </button>
                             )}
-                            {item.type === 'image' && item.attachmentURL && (
-                              <a href={item.attachmentURL} target="_blank" rel="noreferrer">
-                                <img className="pulse-chat-attachment-image" src={item.attachmentURL} alt={item.attachmentName || 'Shared image'} />
+                            {item.type === 'image' && conversationAttachmentUrls[item.id] && (
+                              <a href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer">
+                                <img className="pulse-chat-attachment-image" src={conversationAttachmentUrls[item.id]} alt={item.attachmentName || 'Shared image'} />
                               </a>
                             )}
-                            {item.type === 'video' && item.attachmentURL && (
-                              <video className="pulse-chat-attachment-video" src={item.attachmentURL} controls preload="metadata" />
+                            {item.type === 'video' && conversationAttachmentUrls[item.id] && (
+                              <video className="pulse-chat-attachment-video" src={conversationAttachmentUrls[item.id]} controls preload="metadata" />
                             )}
-                            {item.type === 'document' && item.attachmentURL && (
-                              <a className="pulse-chat-document" href={item.attachmentURL} target="_blank" rel="noreferrer">
+                            {item.type === 'document' && conversationAttachmentUrls[item.id] && (
+                              <a className="pulse-chat-document" href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer">
                                 {item.attachmentName || 'Open document'}
                               </a>
                             )}

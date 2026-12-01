@@ -22,6 +22,7 @@ import type { User } from 'firebase/auth';
 import { auth, db, storage } from './firebase';
 import {
   deleteObject,
+  getBlob,
   getDownloadURL,
   ref,
   uploadBytesResumable,
@@ -290,6 +291,15 @@ export type PulseMessageReply = {
   type: 'text' | 'image' | 'video' | 'document';
   attachmentName?: string;
 };
+
+// Read message media through the caller's Firebase-authenticated Storage session.
+export async function getConversationAttachmentBlob(path: string): Promise<Blob> {
+  if (!path || !path.startsWith('conversationAttachments/')) {
+    throw new Error('This attachment path is invalid.');
+  }
+  if (!storage) throw new Error('Firebase Storage is not configured.');
+  return getBlob(ref(storage, path));
+}
 
 export type PulseMessage = {
   id: string;
@@ -1076,7 +1086,6 @@ export async function uploadConversationAttachment(
   });
 
   try {
-    const url = await getDownloadURL(task.snapshot.ref);
     const messageType = isImage ? 'image' : isVideo ? 'video' : 'document';
 
     await addDoc(
@@ -1085,7 +1094,6 @@ export async function uploadConversationAttachment(
         senderId,
         text: file.name,
         type: messageType,
-        attachmentURL: url,
         attachmentName: file.name,
         attachmentPath: path,
         attachmentContentType: contentType,

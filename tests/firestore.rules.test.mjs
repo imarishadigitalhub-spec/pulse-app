@@ -716,12 +716,11 @@ test('text messages cannot smuggle attachment metadata', async () => {
   }));
 });
 
-test('attachment messages require a Firebase Storage URL scoped to the sender and conversation', async () => {
+test('attachment messages store a participant-scoped Storage path, never a bearer download URL', async () => {
   const validMessage = {
     senderId: 'alice',
     text: 'photo.png',
     type: 'image',
-    attachmentURL: 'https://firebasestorage.googleapis.com/v0/b/pulse-app-a5cd3.appspot.com/o/conversationAttachments%2Fconversation-test%2Falice%2F1730000000000_photo.png?alt=media&token=test-token',
     attachmentName: 'photo.png',
     attachmentPath: 'conversationAttachments/conversation-test/alice/1730000000000_photo.png',
     attachmentContentType: 'image/png',
@@ -734,9 +733,13 @@ test('attachment messages require a Firebase Storage URL scoped to the sender an
   ).set(validMessage));
 
   await assertFails(aliceDb.doc(
-    `conversations/${conversationId}/messages/foreign-attachment-url`,
+    `conversations/${conversationId}/messages/legacy-bearer-url`,
   ).set({
     ...validMessage,
-    attachmentURL: 'https://example.com/conversationAttachments/file.png',
+    attachmentURL: 'https://firebasestorage.googleapis.com/v0/b/example/o/file?alt=media&token=public-bearer-token',
   }));
+
+  await assertFails(bobDb.doc(
+    `conversations/${conversationId}/messages/foreign-path`,
+  ).set({ ...validMessage, attachmentPath: 'conversationAttachments/other-conversation/bob/file.png' }));
 });
