@@ -26,7 +26,10 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
-  const [repostMenuOpen, setRepostMenuOpen] = useState(false);\n  const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);\n  const [quoteDraft, setQuoteDraft] = useState('');\n  const [quoteBusy, setQuoteBusy] = useState(false);
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
+  const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);
+  const [quoteDraft, setQuoteDraft] = useState('');
+  const [quoteBusy, setQuoteBusy] = useState(false);
 
   useEffect(() => {
     if (!db || !postId) return;
