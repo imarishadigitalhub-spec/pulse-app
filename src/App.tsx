@@ -649,6 +649,7 @@ function App() {
   }, [createFile]);
   const [createMode, setCreateMode] = useState<'post' | 'story' | 'video' | 'poll' | 'event' | 'live'>('post');
   const [pollOptions, setPollOptions] = useState(['', '', '', '']);
+  const [pollDurationHours, setPollDurationHours] = useState(24);
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
@@ -1851,6 +1852,7 @@ function App() {
       if (createMode === 'poll' || createMode === 'event') {
         await publishInteractivePost(user.uid, author, createCaption, createMode, {
           pollOptions,
+          pollDurationHours,
           eventDate,
           eventLocation,
         });
@@ -3469,6 +3471,13 @@ function App() {
                       ))}
                     </div>
                     <span className="pulse-create-hint">Add at least two different options. Members can vote and change their vote.</span>
+                    <label className="pulse-create-poll-duration">
+                      Poll closes after
+                      <select value={pollDurationHours} onChange={event => setPollDurationHours(Number(event.target.value))}>
+                        <option value={1}>1 hour</option><option value={24}>24 hours</option>
+                        <option value={72}>3 days</option><option value={168}>7 days</option>
+                      </select>
+                    </label>
                   </div>
                 )}
 
@@ -3786,7 +3795,7 @@ function App() {
                       )}
                       {(post.postType === 'poll' || post.postType === 'event') && (
                         <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
-                          pollOptions={post.pollOptions} eventDate={post.eventDate} eventLocation={post.eventLocation} />
+                          pollOptions={post.pollOptions} pollEndsAt={post.pollEndsAt} eventDate={post.eventDate} eventLocation={post.eventLocation} />
                       )}
                       <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
                         authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}

@@ -7,12 +7,13 @@ type Vote = { uid: string; optionIndex: number };
 type RSVP = { uid: string; status: 'going' | 'interested' };
 
 export default function PostInteractiveContent({
-  postId, uid, postType, pollOptions, eventDate, eventLocation,
+  postId, uid, postType, pollOptions, pollEndsAt, eventDate, eventLocation,
 }: {
   postId: string;
   uid: string;
   postType: 'poll' | 'event';
   pollOptions?: string[];
+  pollEndsAt?: unknown;
   eventDate?: unknown;
   eventLocation?: string;
 }) {
@@ -20,6 +21,7 @@ export default function PostInteractiveContent({
   const [rsvps, setRsvps] = useState<RSVP[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [clock, setClock] = useState(Date.now());
 
   useEffect(() => {
     if (!db || !postId) return;
@@ -36,8 +38,18 @@ export default function PostInteractiveContent({
     return unsubscribe;
   }, [postId, postType]);
 
+  const pollEndDate = pollEndsAt && typeof pollEndsAt === 'object' && 'toDate' in pollEndsAt
+    ? (pollEndsAt as { toDate: () => Date }).toDate()
+    : pollEndsAt instanceof Date ? pollEndsAt : null;
+  const pollClosed = Boolean(pollEndDate && clock >= pollEndDate.getTime());
+  useEffect(() => {
+    if (!pollEndDate || pollClosed) return;
+    const timer = window.setInterval(() => setClock(Date.now()), 15000);
+    return () => window.clearInterval(timer);
+  }, [pollEndDate?.getTime(), pollClosed]);
+
   async function vote(optionIndex: number) {
-    if (!db || busy) return;
+    if (!db || busy || pollClosed) return;
     const previousVotes = votes;
     const currentVote = votes.find(item => item.uid === uid);
     setVotes(current => currentVote
@@ -85,7 +97,7 @@ export default function PostInteractiveContent({
               <button
                 type="button"
                 key={index}
-                disabled={busy}
+                disabled={busy || pollClosed}
                 onClick={() => void vote(index)}
                 className={mine?.optionIndex === index ? 'is-selected' : ''}
                 aria-pressed={mine?.optionIndex === index}
@@ -100,7 +112,8 @@ export default function PostInteractiveContent({
             );
           })}
         </div>
-        <small>{mine ? 'Your vote is recorded. You can change it.' : 'Choose an option to vote.'}</small>
+        <small>{pollClosed ? 'This poll has closed.' : pollEndDate ? `Closes ${pollEndDate.toLocaleString()}` : 'Poll end time unavailable.'}</small>
+        {!pollClosed && <small>{mine ? 'Your vote is recorded. You can change it.' : 'Choose an option to vote.'}</small>}
         {notice && <small role="status">{notice}</small>}
       </div>
     );

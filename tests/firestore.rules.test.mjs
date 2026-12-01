@@ -494,13 +494,28 @@ test('poll owners can accept member votes and reject out-of-range options', asyn
   await assertSucceeds(aliceDb.doc('posts/poll-one').set({
     ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
     authorPhotoURL: '', caption: 'Which feature next?', postType: 'poll',
-    pollOptions: ['Stories', 'Polls'], createdAt: new Date(), expiresAt: null,
+    pollOptions: ['Stories', 'Polls'], pollEndsAt: new Date(Date.now() + 86400000), createdAt: new Date(),
   }));
   await assertSucceeds(bobDb.doc('posts/poll-one/votes/bob').set({
     uid: 'bob', optionIndex: 1, createdAt: new Date(),
   }));
   await assertFails(aliceDb.doc('posts/poll-one/votes/outsider').set({
     uid: 'outsider', optionIndex: 4, createdAt: new Date(),
+  }));
+});
+
+
+test('members cannot vote after a poll has closed', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/closed-poll').set({
+      ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      authorPhotoURL: '', caption: 'Closed?', postType: 'poll',
+      pollOptions: ['Yes', 'No'], pollEndsAt: new Date(Date.now() - 1000),
+      createdAt: new Date(), expiresAt: null,
+    });
+  });
+  await assertFails(bobDb.doc('posts/closed-poll/votes/bob').set({
+    uid: 'bob', optionIndex: 0, createdAt: new Date(),
   }));
 });
 

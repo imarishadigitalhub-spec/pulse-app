@@ -622,6 +622,8 @@ service cloud.firestore {
           )
           || (
             request.resource.data.postType == 'poll'
+            && request.resource.data.pollEndsAt is timestamp
+            && request.resource.data.pollEndsAt > request.time
             && request.resource.data.pollOptions is list
             && request.resource.data.pollOptions.size() >= 2
             && request.resource.data.pollOptions.size() <= 4
@@ -662,7 +664,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType', 'mediaItems',
-          'pollOptions', 'eventDate', 'eventLocation', 'quotedPostId',
+          'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
           'quotedCaption', 'createdAt', 'expiresAt'
         ]);
@@ -723,6 +725,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == memberUid
           && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'poll'
+          && get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt is timestamp
+          && request.time < get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt
           && request.resource.data.keys().hasOnly(['uid', 'optionIndex', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.optionIndex is int
@@ -731,6 +735,9 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
         allow update: if signedIn()
           && request.auth.uid == memberUid
+          && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'poll'
+          && get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt is timestamp
+          && request.time < get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optionIndex', 'createdAt'])
           && request.resource.data.optionIndex is int
           && request.resource.data.optionIndex >= 0

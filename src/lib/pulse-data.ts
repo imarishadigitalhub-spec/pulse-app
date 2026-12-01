@@ -326,6 +326,7 @@ export type PulsePost = {
   caption: string;
   postType: 'text' | 'image' | 'video' | 'poll' | 'event';
   pollOptions?: string[];
+  pollEndsAt?: unknown;
   eventDate?: unknown;
   eventLocation?: string;
   mediaURL?: string;
@@ -1206,7 +1207,7 @@ export async function publishInteractivePost(
   author: { displayName: string; username: string; photoURL?: string },
   caption: string,
   kind: 'poll' | 'event',
-  details: { pollOptions?: string[]; eventDate?: string; eventLocation?: string },
+  details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
 ): Promise<void> {
   if (!uid) throw new Error('Sign in before publishing.');
   const value = caption.trim();
@@ -1230,7 +1231,12 @@ export async function publishInteractivePost(
     if (new Set(options.map(item => item.toLowerCase())).size !== options.length) {
       throw new Error('Poll options must be different.');
     }
-    await addDoc(collection(database(), 'posts'), { ...base, pollOptions: options });
+    const duration = details.pollDurationHours ?? 24;
+    if (![1, 24, 72, 168].includes(duration)) throw new Error('Choose a supported poll duration.');
+    await addDoc(collection(database(), 'posts'), {
+      ...base, pollOptions: options,
+      pollEndsAt: Timestamp.fromDate(new Date(Date.now() + duration * 60 * 60 * 1000)),
+    });
     return;
   }
 
