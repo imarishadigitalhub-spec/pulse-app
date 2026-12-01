@@ -477,10 +477,10 @@ test('members can publish a multi-image gallery with 2 to 10 owned image items',
   }));
 });
 
-test('gallery posts cannot reference another member media path or exceed ten items', async () => {
-  const foreignItems = [0, 1].map(index => ({
+test('gallery posts cannot reference another member media path, including later slides', async () => {
+  const foreignItems = Array.from({ length: 5 }, (_, index) => ({
     url: `https://media.example.test/photo-${index}.jpg`,
-    path: `postMedia/bob/photo-${index}.jpg`,
+    path: `postMedia/${index === 4 ? 'bob' : 'alice'}/photo-${index}.jpg`,
     type: 'image/jpeg',
   }));
   await assertFails(aliceDb.doc('posts/foreign-gallery').set({

@@ -3,6 +3,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function validGalleryItem(item, uid) {
+      return item is map
+        && item.keys().hasOnly(['url', 'path', 'type'])
+        && item.keys().hasAll(['url', 'path', 'type'])
+        && item.url is string
+        && item.url.size() > 0
+        && item.path is string
+        && item.path.matches('postMedia/' + uid + '/.*')
+        && item.type is string
+        && item.type.matches('image/.*');
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -573,35 +585,18 @@ service cloud.firestore {
             && request.resource.data.mediaItems is list
             && request.resource.data.mediaItems.size() >= 2
             && request.resource.data.mediaItems.size() <= 10
-            && request.resource.data.mediaItems[0] is map
-            && request.resource.data.mediaItems[0].url is string
-            && request.resource.data.mediaItems[0].path.matches('postMedia/' + request.auth.uid + '/.*')
-            && request.resource.data.mediaItems[0].type.matches('image/.*')
-            && request.resource.data.mediaItems[1] is map
-            && request.resource.data.mediaItems[1].url is string
-            && request.resource.data.mediaItems[1].path.matches('postMedia/' + request.auth.uid + '/.*')
-            && request.resource.data.mediaItems[1].type.matches('image/.*')
-            && (
-              request.resource.data.mediaItems.size() < 3
-              || (
-                request.resource.data.mediaItems[2] is map
-                && request.resource.data.mediaItems[2].url is string
-                && request.resource.data.mediaItems[2].path.matches('postMedia/' + request.auth.uid + '/.*')
-                && request.resource.data.mediaItems[2].type.matches('image/.*')
-              )
-            )
-            && (
-              request.resource.data.mediaItems.size() < 4
-              || (
-                request.resource.data.mediaItems[3] is map
-                && request.resource.data.mediaItems[3].url is string
-                && request.resource.data.mediaItems[3].path.matches('postMedia/' + request.auth.uid + '/.*')
-                && request.resource.data.mediaItems[3].type.matches('image/.*')
-              )
-            )
-            && request.resource.data.mediaURL == null
-            && request.resource.data.mediaPath == null
-            && request.resource.data.mediaType == null
+            && validGalleryItem(request.resource.data.mediaItems[0], request.auth.uid)
+            && validGalleryItem(request.resource.data.mediaItems[1], request.auth.uid)
+            && (request.resource.data.mediaItems.size() < 3 || validGalleryItem(request.resource.data.mediaItems[2], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 4 || validGalleryItem(request.resource.data.mediaItems[3], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 5 || validGalleryItem(request.resource.data.mediaItems[4], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 6 || validGalleryItem(request.resource.data.mediaItems[5], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 7 || validGalleryItem(request.resource.data.mediaItems[6], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 8 || validGalleryItem(request.resource.data.mediaItems[7], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 9 || validGalleryItem(request.resource.data.mediaItems[8], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 10 || validGalleryItem(request.resource.data.mediaItems[9], request.auth.uid))
+            && !request.resource.data.keys().hasAny(['mediaURL', 'mediaPath', 'mediaType'])
+
           )
           || (
             request.resource.data.postType == 'image'
