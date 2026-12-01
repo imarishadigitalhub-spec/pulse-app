@@ -292,6 +292,7 @@ export type PulseMessageReply = {
   attachmentName?: string;
 };
 
+// Read message media through the caller's Firebase-authenticated Storage session.
 export async function getConversationAttachmentBlob(path: string): Promise<Blob> {
   if (!path || !path.startsWith('conversationAttachments/')) {
     throw new Error('This attachment path is invalid.');
