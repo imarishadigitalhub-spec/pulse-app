@@ -497,3 +497,43 @@ test('a like notification cannot be created without its matching like', async ()
     createdAt: new Date(), readAt: null,
   }));
 });
+
+
+test('a repost and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-reposted').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Repost this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-reposted/reposts/alice'), {
+    uid: 'alice', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/repost-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'repost',
+    postId: 'post-reposted', relationshipId: 'post-reposted_alice_repost',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('a comment and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-commented').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Comment on this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-commented/comments/comment-atomic'), {
+    authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    text: 'A real comment', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/comment-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'comment',
+    postId: 'post-commented', relationshipId: 'comment-atomic',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
