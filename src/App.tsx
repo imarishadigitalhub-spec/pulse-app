@@ -2708,9 +2708,9 @@ function App() {
                             {[...conversationMedia].reverse().map(item => (
                               <a className="pulse-library-item" href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer" key={item.id}>
                                 {item.type === 'image' ? (
-                                  <img src={item.attachmentURL} alt={item.attachmentName || 'Shared image'} loading="lazy" />
+                                  <img src={conversationAttachmentUrls[item.id]} alt={item.attachmentName || 'Shared image'} loading="lazy" />
                                 ) : item.type === 'video' ? (
-                                  <video src={item.attachmentURL} preload="metadata" />
+                                  <video src={conversationAttachmentUrls[item.id]} preload="metadata" />
                                 ) : (
                                   <span className="pulse-library-document">
                                     <strong>DOC</strong>
@@ -3343,15 +3343,15 @@ function App() {
                               </button>
                             )}
                             {item.type === 'image' && conversationAttachmentUrls[item.id] && (
-                              <a href={item.attachmentURL} target="_blank" rel="noreferrer">
-                                <img className="pulse-chat-attachment-image" src={item.attachmentURL} alt={item.attachmentName || 'Shared image'} />
+                              <a href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer">
+                                <img className="pulse-chat-attachment-image" src={conversationAttachmentUrls[item.id]} alt={item.attachmentName || 'Shared image'} />
                               </a>
                             )}
-                            {item.type === 'video' && item.attachmentURL && (
-                              <video className="pulse-chat-attachment-video" src={item.attachmentURL} controls preload="metadata" />
+                            {item.type === 'video' && conversationAttachmentUrls[item.id] && (
+                              <video className="pulse-chat-attachment-video" src={conversationAttachmentUrls[item.id]} controls preload="metadata" />
                             )}
-                            {item.type === 'document' && item.attachmentURL && (
-                              <a className="pulse-chat-document" href={item.attachmentURL} target="_blank" rel="noreferrer">
+                            {item.type === 'document' && conversationAttachmentUrls[item.id] && (
+                              <a className="pulse-chat-document" href={conversationAttachmentUrls[item.id]} target="_blank" rel="noreferrer">
                                 {item.attachmentName || 'Open document'}
                               </a>
                             )}
