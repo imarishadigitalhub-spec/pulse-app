@@ -57,5 +57,8 @@ backup-*/
 
 # Local PULSE seed credentials and service account keys
 pulse-demo-accounts.csv
+pulse-private-credentials/
 service-account*.json
 firebase-adminsdk*.json
+pulse-firebase-admin*.json
+*.service-account.json
