@@ -3448,9 +3448,13 @@ function App() {
             onTouchStart={handleExploreTouchStart}
             onTouchEnd={handleExploreTouchEnd}
           >
-            <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
-            <h1>Explore</h1>
-            <p className="pulse-lead">Discover photos, videos and moments shared by the community.</p>
+            <header className="pulse-explore-heading">
+              <div>
+                <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
+                <h1>Explore</h1>
+              </div>
+              <span className="pulse-explore-heading-note">Discover what’s happening</span>
+            </header>
 
             <div className="pulse-explore-controls" aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
@@ -3460,20 +3464,18 @@ function App() {
                     onClick={() => setExploreFeed(feed)}>{feed}</button>
                 ))}
               </div>
-              <div className="pulse-explore-refresh-row">
-                <span aria-live="polite">{exploreRefreshing ? 'Refreshing your feed…' : exploreRefreshCount > 0 ? 'You’re all caught up · feed refreshed' : 'Fresh updates from your community'}</span>
-                <button type="button" onClick={() => void refreshExploreFeed()} disabled={exploreRefreshing}>
-                  <RefreshCw size={15} className={exploreRefreshing ? 'pulse-refresh-spinning' : ''} />
-                  {exploreRefreshing ? 'Refreshing' : 'Refresh'}
-                </button>
-              </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
-                {(['All', 'Videos'] as const).map(type => (
+                {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
                   <button key={type} type="button" aria-pressed={exploreType === type}
                     className={exploreType === type ? 'is-active' : ''}
                     onClick={() => setExploreType(type)}>{type}</button>
                 ))}
               </div>
+              {exploreRefreshing && (
+                <div className="pulse-explore-pull-indicator" role="status" aria-live="polite">
+                  <span className="pulse-explore-pull-spinner" /> Updating your feed
+                </div>
+              )}
             </div>
 
             {exploreType === 'Videos' ? (
