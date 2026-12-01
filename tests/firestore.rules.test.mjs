@@ -464,6 +464,37 @@ test('quote posts cannot fabricate the original author or caption', async () => 
 });
 
 
+
+test('members can reply to an existing top-level comment on the same post', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-one/comments/root-comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Original comment', createdAt: new Date(),
+    });
+  });
+  await assertSucceeds(bobDb.doc('posts/post-one/comments/reply-one').set({
+    authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'A useful reply', replyToCommentId: 'root-comment',
+    replyToAuthorUid: 'alice', replyToAuthorUsername: 'alice',
+    createdAt: new Date(),
+  }));
+});
+
+test('comment replies cannot forge the parent author', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-one/comments/root-comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Original comment', createdAt: new Date(),
+    });
+  });
+  await assertFails(bobDb.doc('posts/post-one/comments/fake-reply').set({
+    authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'Forged reply', replyToCommentId: 'root-comment',
+    replyToAuthorUid: 'outsider', replyToAuthorUsername: 'outsider',
+    createdAt: new Date(),
+  }));
+});
+
 test('members can publish a multi-image gallery with 2 to 10 owned image items', async () => {
   const mediaItems = [0, 1, 2].map(index => ({
     url: `https://media.example.test/photo-${index}.jpg`,

@@ -7,7 +7,7 @@ import { Bookmark, Heart, MessageCircle, Repeat2, Send, X } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { publishQuotePost } from '../../lib/pulse-data';
 
-type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; createdAt?: { toDate?: () => Date } };
+type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
   postAuthorName?: string; postAuthorUsername?: string; postCaption?: string;
@@ -22,6 +22,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<CommentItem | null>(null);
   const [showComments, setShowComments] = useState(false);
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
@@ -124,6 +125,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const notificationRef = doc(collection(db, 'notifications'));
     const optimistic: CommentItem = {
       id: commentRef.id, authorUid: uid, authorName, authorUsername, text,
+      ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
       createdAt: { toDate: () => new Date() },
     };
     setComments(current => [...current, optimistic]);
@@ -131,13 +133,19 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     setShowComments(true);
     try {
       const batch = writeBatch(db);
-      batch.set(commentRef, { authorUid: uid, authorName, authorUsername, text, createdAt: serverTimestamp() });
-      if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
-        recipientUid: ownerUid, actorUid: uid, type: 'comment', postId,
+      batch.set(commentRef, {
+        authorUid: uid, authorName, authorUsername, text,
+        ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
+        createdAt: serverTimestamp(),
+      });
+      const notificationRecipient = replyingTo?.authorUid || ownerUid;
+      if (notificationRecipient && notificationRecipient !== uid) batch.set(notificationRef, {
+        recipientUid: notificationRecipient, actorUid: uid, type: 'comment', postId,
         relationshipId: commentRef.id,
         createdAt: serverTimestamp(), readAt: null,
       });
       await batch.commit();
+      setReplyingTo(null);
     } catch {
       setComments(current => current.filter(comment => comment.id !== commentRef.id));
       setDraft(text);
@@ -216,12 +224,26 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           <button type="submit" disabled={quoteBusy}>{quoteBusy ? 'Publishing…' : 'Publish quote'}</button></div>
       </form>}
       {showComments && <div className="pulse-post-comments">
-        {comments.map(comment => <div className="pulse-post-comment" key={comment.id}>
-          <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
-        </div>)}
+        {comments.filter(comment => !comment.replyToCommentId).map(comment => (
+          <div className="pulse-comment-thread" key={comment.id}>
+            <div className="pulse-post-comment">
+              <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
+              <button type="button" className="pulse-comment-reply-button" onClick={() => setReplyingTo(comment)}>Reply</button>
+            </div>
+            {comments.filter(reply => reply.replyToCommentId === comment.id).map(reply => (
+              <div className="pulse-post-comment pulse-post-comment-reply" key={reply.id}>
+                <strong>@{reply.authorUsername || 'member'}</strong>
+                <span><small>Replying to @{reply.replyToAuthorUsername || comment.authorUsername}</small>{reply.text}</span>
+              </div>
+            ))}
+          </div>
+        ))}
         <form onSubmit={addComment}>
+          {replyingTo && <div className="pulse-replying-indicator">Replying to @{replyingTo.authorUsername}
+            <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><X size={14} /></button>
+          </div>}
           <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000}
-            placeholder="Write a comment…" aria-label="Write a comment" />
+            placeholder={replyingTo ? `Reply to @${replyingTo.authorUsername}…` : 'Write a comment…'} aria-label="Write a comment or reply" />
           <button type="submit" disabled={!draft.trim() || pending}>Post</button>
         </form>
       </div>}

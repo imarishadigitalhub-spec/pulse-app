@@ -319,7 +319,14 @@ service cloud.firestore {
               'recipientUid', 'actorUid', 'type', 'postId', 'relationshipId', 'createdAt', 'readAt'
             ])
             && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
-            && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.resource.data.recipientUid
+            && (
+              get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.resource.data.recipientUid
+              || (
+                getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
+              )
+            )
             && (
               (
                 request.resource.data.type == 'like'
@@ -701,7 +708,8 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly([
-            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt'
+            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt',
+            'replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'
           ])
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.authorName is string
@@ -714,7 +722,20 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
-          && request.resource.data.createdAt is timestamp;
+          && request.resource.data.createdAt is timestamp
+          && (
+            !request.resource.data.keys().hasAny(['replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'])
+            || (
+              request.resource.data.keys().hasAll(['replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'])
+              && request.resource.data.replyToCommentId is string
+              && request.resource.data.replyToAuthorUid is string
+              && request.resource.data.replyToAuthorUsername is string
+              && exists(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId))
+              && get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.authorUid == request.resource.data.replyToAuthorUid
+              && get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.authorUsername == request.resource.data.replyToAuthorUsername
+              && !get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.keys().hasAny(['replyToCommentId'])
+            )
+          );
         allow update: if false;
         allow delete: if signedIn()
           && resource.data.authorUid == request.auth.uid;
