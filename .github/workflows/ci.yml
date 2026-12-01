@@ -38,6 +38,9 @@ jobs:
       - name: Validate Cloudflare media endpoint syntax
         run: node --check functions/api/media.js
 
+      - name: Validate Cloudflare link preview endpoint syntax
+        run: node --check functions/api/link-preview.js
+
       - name: Build production bundle
         run: npm run build
 
