@@ -41,7 +41,7 @@ export default function PostInteractiveContent({
   const pollEndDate = pollEndsAt && typeof pollEndsAt === 'object' && 'toDate' in pollEndsAt
     ? (pollEndsAt as { toDate: () => Date }).toDate()
     : pollEndsAt instanceof Date ? pollEndsAt : null;
-  const pollClosed = Boolean(pollEndDate && clock >= pollEndDate.getTime());
+  const pollClosed = !pollEndDate || clock >= pollEndDate.getTime();
   useEffect(() => {
     if (!pollEndDate || pollClosed) return;
     const timer = window.setInterval(() => setClock(Date.now()), 15000);
@@ -112,7 +112,7 @@ export default function PostInteractiveContent({
             );
           })}
         </div>
-        <small>{pollClosed ? 'This poll has closed.' : pollEndDate ? `Closes ${pollEndDate.toLocaleString()}` : 'Poll end time unavailable.'}</small>
+        <small>{pollClosed ? (pollEndDate ? 'This poll has closed.' : 'This poll has no valid closing time and cannot accept votes.') : `Closes ${pollEndDate.toLocaleString()}`}</small>
         {!pollClosed && <small>{mine ? 'Your vote is recorded. You can change it.' : 'Choose an option to vote.'}</small>}
         {notice && <small role="status">{notice}</small>}
       </div>

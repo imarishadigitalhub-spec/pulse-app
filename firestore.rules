@@ -554,7 +554,8 @@ service cloud.firestore {
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
         && request.resource.data.createdAt is timestamp
         && (
-          request.resource.data.expiresAt == null
+          !request.resource.data.keys().hasAny(['expiresAt'])
+          || request.resource.data.expiresAt == null
           || request.resource.data.expiresAt is timestamp
         )
         && (
