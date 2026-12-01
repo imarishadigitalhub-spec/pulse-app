@@ -99,6 +99,7 @@ import {
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
 import ImageCarousel from './features/social/ImageCarousel';
+import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 
@@ -3787,6 +3788,10 @@ function App() {
                           })}
                         </p>
                       )}
+                      {(() => {
+                        const firstLink = post.caption.match(/https:\/\/[^\\s<>"']+/i)?.[0];
+                        return firstLink ? <LinkPreview url={firstLink} /> : null;
+                      })()}
                       {post.quotedPostId && (
                         <div className="pulse-quoted-post">
                           <small>Quoted post</small>
