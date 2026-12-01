@@ -1874,14 +1874,15 @@ function App() {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
         }
-        if (createMode === 'post' && createImageFiles.length >= 2) {
+        if (createMode === 'post' && createImageFiles.length > 1) {
           await publishImageGallery(
             user.uid, author, createCaption, createImageFiles,
             createTemporary, setPublishProgress,
           );
         } else {
           await publishPost(
-            user.uid, author, createCaption, createFile,
+            user.uid, author, createCaption,
+            createMode === 'post' && createImageFiles.length === 1 ? createImageFiles[0] : createFile,
             createMode === 'story' || createTemporary,
             setPublishProgress,
           );
