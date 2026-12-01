@@ -331,6 +331,11 @@ export type PulsePost = {
   mediaURL?: string;
   mediaPath?: string;
   mediaType?: string;
+  quotedPostId?: string;
+  quotedOwnerUid?: string;
+  quotedAuthorName?: string;
+  quotedAuthorUsername?: string;
+  quotedCaption?: string;
   createdAt?: unknown;
   expiresAt?: unknown;
 };
@@ -1195,6 +1200,36 @@ export async function publishInteractivePost(
     ...base,
     eventDate: Timestamp.fromDate(eventDate),
     eventLocation: details.eventLocation.trim().slice(0, 120),
+  });
+}
+
+/** Publish a text quote post linked to an existing post. */
+export async function publishQuotePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  quoteText: string,
+  original: { id: string; ownerUid: string; authorName: string; authorUsername: string; caption: string },
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before quoting a post.');
+  if (!original.id || !original.ownerUid || !original.authorName || !original.authorUsername) {
+    throw new Error('The original post could not be verified.');
+  }
+  const value = quoteText.trim();
+  if (value.length > 2200) throw new Error('Your quote must be 2,200 characters or fewer.');
+  await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: author.displayName,
+    authorUsername: author.username,
+    authorPhotoURL: author.photoURL || '',
+    caption: value,
+    postType: 'text',
+    quotedPostId: original.id,
+    quotedOwnerUid: original.ownerUid,
+    quotedAuthorName: original.authorName,
+    quotedAuthorUsername: original.authorUsername,
+    quotedCaption: original.caption || '',
+    createdAt: serverTimestamp(),
+    expiresAt: null,
   });
 }
 

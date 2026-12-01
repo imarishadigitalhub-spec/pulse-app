@@ -7606,3 +7606,20 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-explore-search-person{display:flex!important;flex-direction:row!important;align-items:center;gap:10px}
 .pulse-explore-search-person>span{display:flex;flex-direction:column;gap:4px}
 .pulse-explore-search-empty{color:#8290a6;font-size:13px}
+
+
+/* Quote-post composer and embedded source preview. */
+.pulse-quote-composer{display:grid;gap:12px;margin:12px 0;padding:14px;border:1px solid rgba(148,163,184,.22);border-radius:16px;background:rgba(15,23,42,.72)}
+.pulse-quote-composer-heading,.pulse-quote-composer-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pulse-quote-composer-heading strong{font-size:13px}
+.pulse-quote-composer-heading button{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:inherit}
+.pulse-quote-original{display:grid;gap:5px;padding:10px 12px;border:1px solid rgba(148,163,184,.18);border-radius:12px;color:#9aa9c0;font-size:12px}
+.pulse-quote-original strong{color:#dbe7fa}
+.pulse-quote-composer textarea{width:100%;min-height:84px;resize:vertical;padding:10px 0;border:0;outline:0;background:transparent;color:inherit;font:inherit}
+.pulse-quote-composer-footer small{color:#8290a6}
+.pulse-quote-composer-footer button{padding:9px 15px;border:0;border-radius:999px;background:#2675e8;color:white;font-weight:750}
+.pulse-quote-composer-footer button:disabled{opacity:.55}
+.pulse-quoted-post{margin:12px 0;padding:12px 14px;border:1px solid rgba(148,163,184,.24);border-radius:14px;background:rgba(15,23,42,.38)}
+.pulse-quoted-post small{display:block;margin-bottom:6px;color:#8290a6;font-size:11px}
+.pulse-quoted-post strong{display:block;margin-bottom:5px;color:#dce8fb;font-size:12px}
+.pulse-quoted-post p{margin:0;color:#b8c5d8;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}

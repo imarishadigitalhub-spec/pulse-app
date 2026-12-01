@@ -3,17 +3,21 @@ import {
   collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc,
   serverTimestamp, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
-import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
+import { Bookmark, Heart, MessageCircle, Repeat2, Send, X } from 'lucide-react';
 import { db } from '../../lib/firebase';
+import { publishQuotePost } from '../../lib/pulse-data';
 
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; createdAt?: { toDate?: () => Date } };
-type PostActionProps = { postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string };
+type PostActionProps = {
+  postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
+  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string;
+};
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -22,7 +26,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
-  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);\n  const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);\n  const [quoteDraft, setQuoteDraft] = useState('');\n  const [quoteBusy, setQuoteBusy] = useState(false);
 
   useEffect(() => {
     if (!db || !postId) return;
@@ -64,7 +68,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   async function toggleRepost(quote = false) {
     if (!db || pending) return;
     setRepostMenuOpen(false);
-    if (quote) { notify('Quote posts are coming in a future publishing update.'); return; }
+    if (quote) { setQuoteComposerOpen(true); return; }
     const wasReposted = reposts.includes(uid);
     const repostRef = doc(db, 'posts', postId, 'reposts', uid);
     const notificationRef = doc(collection(db, 'notifications'));
@@ -86,6 +90,26 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       setReposts(current => wasReposted ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
       notify('Your repost could not be saved. Please try again.');
     } finally { setPending(false); }
+  }
+
+  async function submitQuote(event: FormEvent) {
+    event.preventDefault();
+    if (quoteBusy || !ownerUid || !postAuthorName || !postAuthorUsername) {
+      notify('This post cannot be quoted because its author details are unavailable.');
+      return;
+    }
+    setQuoteBusy(true);
+    try {
+      await publishQuotePost(uid, { displayName: authorName, username: authorUsername }, quoteDraft, {
+        id: postId, ownerUid, authorName: postAuthorName, authorUsername: postAuthorUsername,
+        caption: postCaption || '',
+      });
+      setQuoteDraft('');
+      setQuoteComposerOpen(false);
+      notify('Your quote post has been published.');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Your quote post could not be published.');
+    } finally { setQuoteBusy(false); }
   }
 
   async function addComment(event: FormEvent) {
@@ -178,6 +202,16 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           <Bookmark size={18} fill={bookmarked ? 'currentColor' : 'none'} />
         </button>
       </div>
+      {quoteComposerOpen && <form className="pulse-quote-composer" onSubmit={submitQuote}>
+        <div className="pulse-quote-composer-heading"><strong>Quote this post</strong>
+          <button type="button" aria-label="Close quote composer" onClick={() => setQuoteComposerOpen(false)}><X size={18} /></button>
+        </div>
+        <div className="pulse-quote-original"><strong>@{postAuthorUsername || 'member'}</strong><span>{postCaption || 'Original post'}</span></div>
+        <textarea value={quoteDraft} onChange={event => setQuoteDraft(event.target.value)}
+          maxLength={2200} placeholder="Add your thoughts…" aria-label="Add your thoughts to this quote post" />
+        <div className="pulse-quote-composer-footer"><small>{quoteDraft.length}/2200</small>
+          <button type="submit" disabled={quoteBusy}>{quoteBusy ? 'Publishing…' : 'Publish quote'}</button></div>
+      </form>}
       {showComments && <div className="pulse-post-comments">
         {comments.map(comment => <div className="pulse-post-comment" key={comment.id}>
           <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>

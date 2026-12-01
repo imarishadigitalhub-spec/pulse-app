@@ -544,6 +544,29 @@ service cloud.firestore {
             && !request.resource.data.keys().hasAny([
               'mediaURL', 'mediaPath', 'mediaType'
             ])
+            && (
+              !request.resource.data.keys().hasAny([
+                'quotedPostId', 'quotedOwnerUid', 'quotedAuthorName',
+                'quotedAuthorUsername', 'quotedCaption'
+              ])
+              || (
+                request.resource.data.keys().hasAll([
+                  'quotedPostId', 'quotedOwnerUid', 'quotedAuthorName',
+                  'quotedAuthorUsername', 'quotedCaption'
+                ])
+                && request.resource.data.quotedPostId is string
+                && request.resource.data.quotedOwnerUid is string
+                && request.resource.data.quotedAuthorName is string
+                && request.resource.data.quotedAuthorUsername is string
+                && request.resource.data.quotedCaption is string
+                && request.resource.data.quotedCaption.size() <= 2200
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.ownerUid == request.resource.data.quotedOwnerUid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.authorName == request.resource.data.quotedAuthorName
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.authorUsername == request.resource.data.quotedAuthorUsername
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.caption == request.resource.data.quotedCaption
+              )
+            )
           )
           || (
             request.resource.data.postType == 'image'
@@ -609,7 +632,9 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
-          'pollOptions', 'eventDate', 'eventLocation', 'createdAt', 'expiresAt'
+          'pollOptions', 'eventDate', 'eventLocation', 'quotedPostId',
+          'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
+          'quotedCaption', 'createdAt', 'expiresAt'
         ]);
 
       // Post editing is not implemented yet. Owners may delete their posts.

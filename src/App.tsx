@@ -3702,6 +3702,13 @@ function App() {
                           onClick={() => setError('More post options will be available in a future update.')}>···</button>
                       </div>
                       {post.caption && <p className="pulse-post-caption">{post.caption}</p>}
+                      {post.quotedPostId && (
+                        <div className="pulse-quoted-post">
+                          <small>Quoted post</small>
+                          <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
+                          <p>{post.quotedCaption || 'Original post'}</p>
+                        </div>
+                      )}
                       {post.postType === 'image' && post.mediaURL && (
                         <button type="button" className="pulse-post-image-open"
                           onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })}
@@ -3719,7 +3726,8 @@ function App() {
                           pollOptions={post.pollOptions} eventDate={post.eventDate} eventLocation={post.eventLocation} />
                       )}
                       <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
-                        authorUsername={profile?.username || 'member'} />
+                        authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
+                        postAuthorUsername={post.authorUsername} postCaption={post.caption} />
                     </div>
                   </article>
                 );

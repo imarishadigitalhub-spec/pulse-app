@@ -402,6 +402,67 @@ test('a member can publish a comment using their own public profile identity', a
   }));
 });
 
+
+test('members can publish quote posts with an exact original-post snapshot', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/source-post').set({
+      ownerUid: 'bob',
+      authorName: 'Bob',
+      authorUsername: 'bob',
+      caption: 'Original source text',
+      postType: 'text',
+      createdAt: new Date(),
+      expiresAt: null,
+    });
+  });
+
+  await assertSucceeds(aliceDb.doc('posts/valid-quote').set({
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'My thoughts',
+    postType: 'text',
+    quotedPostId: 'source-post',
+    quotedOwnerUid: 'bob',
+    quotedAuthorName: 'Bob',
+    quotedAuthorUsername: 'bob',
+    quotedCaption: 'Original source text',
+    createdAt: new Date(),
+    expiresAt: null,
+  }));
+});
+
+test('quote posts cannot fabricate the original author or caption', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/source-post').set({
+      ownerUid: 'bob',
+      authorName: 'Bob',
+      authorUsername: 'bob',
+      caption: 'Original source text',
+      postType: 'text',
+      createdAt: new Date(),
+      expiresAt: null,
+    });
+  });
+
+  await assertFails(aliceDb.doc('posts/fake-quote').set({
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'My thoughts',
+    postType: 'text',
+    quotedPostId: 'source-post',
+    quotedOwnerUid: 'bob',
+    quotedAuthorName: 'Someone else',
+    quotedAuthorUsername: 'bob',
+    quotedCaption: 'Fabricated text',
+    createdAt: new Date(),
+    expiresAt: null,
+  }));
+});
+
 test('poll owners can accept member votes and reject out-of-range options', async () => {
   await assertSucceeds(aliceDb.doc('posts/poll-one').set({
     ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
