@@ -272,34 +272,51 @@ service cloud.firestore {
         && resource.data.recipientUid == request.auth.uid;
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasAll([
-          'recipientUid', 'actorUid', 'type',
-          'relationshipId', 'createdAt', 'readAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'recipientUid', 'actorUid', 'type',
-          'relationshipId', 'createdAt', 'readAt'
-        ])
         && request.resource.data.recipientUid is string
         && request.resource.data.recipientUid != request.auth.uid
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.type == 'follow'
-        && request.resource.data.relationshipId
-          == request.auth.uid + '_' + request.resource.data.recipientUid
+        && request.resource.data.type in ['follow', 'like', 'comment', 'repost']
         && request.resource.data.createdAt is timestamp
         && request.resource.data.readAt == null
-        && !exists(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        )
-        && existsAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        )
-        && getAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        ).data.followerUid == request.auth.uid
-        && getAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        ).data.followingUid == request.resource.data.recipientUid;
+        && (
+          (
+            request.resource.data.type == 'follow'
+            && request.resource.data.keys().hasOnly([
+              'recipientUid', 'actorUid', 'type', 'relationshipId', 'createdAt', 'readAt'
+            ])
+            && request.resource.data.relationshipId == request.auth.uid + '_' + request.resource.data.recipientUid
+            && !exists(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
+            && existsAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
+            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followerUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followingUid == request.resource.data.recipientUid
+          )
+          || (
+            request.resource.data.type in ['like', 'comment', 'repost']
+            && request.resource.data.keys().hasOnly([
+              'recipientUid', 'actorUid', 'type', 'postId', 'relationshipId', 'createdAt', 'readAt'
+            ])
+            && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
+            && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.resource.data.recipientUid
+            && (
+              (
+                request.resource.data.type == 'like'
+                && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_like'
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid))
+              )
+              || (
+                request.resource.data.type == 'repost'
+                && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_repost'
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/reposts/$(request.auth.uid))
+              )
+              || (
+                request.resource.data.type == 'comment'
+                && request.resource.data.relationshipId is string
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
+                && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+              )
+            )
+          )
+        );
 
       allow update: if signedIn()
         && resource.data.recipientUid == request.auth.uid
