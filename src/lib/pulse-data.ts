@@ -66,6 +66,7 @@ export type PulseNotification = {
   actorUid: string;
   type: 'follow' | 'like' | 'comment' | 'mention' | 'repost';
   relationshipId?: string;
+  postId?: string;
   createdAt?: unknown;
   readAt?: unknown | null;
 };
