@@ -430,3 +430,70 @@ test('members can RSVP to events with a valid response', async () => {
     uid: 'bob', status: 'maybe', updatedAt: new Date(),
   }));
 });
+
+
+test('a member can save and remove a post in their private saved-posts collection', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-saved').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Save this post',
+    });
+  });
+
+  const saved = aliceDb.doc('users/alice/savedPosts/post-saved');
+  await assertSucceeds(saved.set({ postId: 'post-saved', savedAt: new Date() }));
+  await assertSucceeds(saved.get());
+  await assertSucceeds(saved.delete());
+  await assertFails(bobDb.doc('users/alice/savedPosts/post-saved').get());
+  await assertFails(bobDb.doc('users/alice/savedPosts/post-saved').delete());
+});
+
+test('saved posts must reference an existing post and cannot be forged', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-real').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Real post',
+    });
+  });
+
+  await assertFails(aliceDb.doc('users/alice/savedPosts/missing-post').set({
+    postId: 'missing-post', savedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/savedPosts/post-real').set({
+    postId: 'different-post', savedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/savedPosts/post-real').set({
+    postId: 'post-real', savedAt: new Date(), extra: 'not allowed',
+  }));
+});
+
+test('a like and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-liked').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Like this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-liked/likes/alice'), {
+    uid: 'alice', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/like-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'like',
+    postId: 'post-liked', relationshipId: 'post-liked_alice_like',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('a like notification cannot be created without its matching like', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-liked').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Like this post',
+    });
+  });
+
+  await assertFails(aliceDb.doc('notifications/like-without-like').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'like',
+    postId: 'post-liked', relationshipId: 'post-liked_alice_like',
+    createdAt: new Date(), readAt: null,
+  }));
+});
