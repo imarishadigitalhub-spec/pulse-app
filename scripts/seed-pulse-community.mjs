@@ -177,7 +177,6 @@ for (const profile of profiles) {
     bio: profile.bio,
     discoverable: true,
     location: profile.location,
-    launchPreviewAccount: true,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
