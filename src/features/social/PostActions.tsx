@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import {
   collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc,
   serverTimestamp, writeBatch, type Unsubscribe,
@@ -10,14 +10,14 @@ import { publishQuotePost } from '../../lib/pulse-data';
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
-  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string;
+  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void;
 };
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -31,6 +31,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);
   const [quoteDraft, setQuoteDraft] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (!db || !postId) return;
@@ -187,7 +188,23 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }
 
   return (
-    <div className="pulse-post-actions">
+    <div className="pulse-post-actions"
+      onTouchStart={(event: TouchEvent<HTMLDivElement>) => {
+        const touch = event.touches[0];
+        if (touch) swipeStart.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={(event: TouchEvent<HTMLDivElement>) => {
+        const start = swipeStart.current;
+        const touch = event.changedTouches[0];
+        swipeStart.current = null;
+        if (!start || !touch) return;
+        const dx = touch.clientX - start.x;
+        const dy = touch.clientY - start.y;
+        if (Math.abs(dx) < 85 || Math.abs(dy) > 55) return;
+        if (dx > 0) void toggleBookmark();
+        else if (ownerUid && ownerUid !== uid) onSwipeDM?.();
+      }}>
+
       <div className="pulse-post-action-row" aria-label="Post actions">
         <button type="button" className={showComments ? 'is-active' : ''} onClick={() => setShowComments(value => !value)}
           aria-label={'Comments, ' + comments.length} title="Comments">

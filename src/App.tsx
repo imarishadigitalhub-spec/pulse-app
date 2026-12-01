@@ -1510,16 +1510,30 @@ function App() {
   }, [people, exploreSearchQuery]);
 
   const exploreTrendingTopics = useMemo(() => {
-    const counts = new Map<string, number>();
+    const topics = new Map<string, { posts: number; score: number }>();
+    const now = Date.now();
     activePosts.forEach(post => {
       const matches = post.caption.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? [];
-      new Set(matches.map(tag => tag.toLowerCase())).forEach(tag => {
-        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      const uniqueTags = new Set(matches.map(tag => tag.toLowerCase()));
+      const metrics = post as PulsePost & { likesCount?: number; commentsCount?: number; repostsCount?: number };
+      const engagement = Math.max(0, Number(metrics.likesCount || 0))
+        + Math.max(0, Number(metrics.commentsCount || 0)) * 2
+        + Math.max(0, Number(metrics.repostsCount || 0)) * 3;
+      const created = post.createdAt && typeof post.createdAt === 'object' && 'toDate' in post.createdAt
+        ? (post.createdAt as { toDate: () => Date }).toDate().getTime()
+        : post.createdAt instanceof Date ? post.createdAt.getTime() : now;
+      const ageHours = Math.max(0, (now - created) / 3600000);
+      const recency = Math.exp(-ageHours / 72);
+      const score = (1 + Math.log1p(engagement)) * recency;
+      uniqueTags.forEach(tag => {
+        const current = topics.get(tag) || { posts: 0, score: 0 };
+        topics.set(tag, { posts: current.posts + 1, score: current.score + score });
       });
     });
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 6);
+    return [...topics.entries()]
+      .sort((a, b) => b[1].score - a[1].score || b[1].posts - a[1].posts || a[0].localeCompare(b[0]))
+      .slice(0, 6)
+      .map(([tag, value]) => [tag, value.posts] as [string, number]);
   }, [activePosts]);
 
   const visibleProfilePosts = useMemo(() => {
@@ -3799,15 +3813,16 @@ function App() {
                       )}
                       <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
                         authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
-                        postAuthorUsername={post.authorUsername} postCaption={post.caption} />
+                        postAuthorUsername={post.authorUsername} postCaption={post.caption}
+                        onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }} />
                     </div>
                   </article>
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
                 <div className="pulse-post-empty">
-                  <strong>{exploreSearchQuery ? 'No matching posts' : 'You’re all caught up'}</strong>
-                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : 'New posts from your community will appear here as they are shared.'}</span>
+                  <strong>{exploreSearchQuery ? 'No matching posts' : exploreFeed === 'Following' ? 'You’re caught up with people you follow' : exploreFeed === 'Friends' ? 'You’re caught up with your friends' : 'You’re all caught up'}</strong>
+                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : exploreFeed === 'Following' ? 'New posts from followed accounts will appear here.' : exploreFeed === 'Friends' ? 'When your friends share something new, it will appear here.' : 'New posts from your community will appear here as they are shared.'}</span>
                 </div>
               )}
             </div>

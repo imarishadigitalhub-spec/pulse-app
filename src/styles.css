@@ -7651,3 +7651,8 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-comment-reply-button{justify-self:start;border:0;background:transparent;color:#8ebaff;font-size:11px;padding:2px 0}
 .pulse-replying-indicator{display:flex;align-items:center;justify-content:space-between;color:#8ebaff;font-size:11px}
 .pulse-replying-indicator button{border:0;background:transparent;color:inherit}
+
+.pulse-post-actions{touch-action:pan-y}
+.pulse-post-actions:after{content:"Swipe right to save · Swipe left to message";display:block;width:100%;padding:0 2px;color:rgba(142,165,197,.48);font-size:9px;text-align:right;pointer-events:none}
+.pulse-create-poll-duration{display:flex;align-items:center;gap:12px;color:#9aabc5;font-size:12px}
+.pulse-create-poll-duration select{padding:8px 10px;border:1px solid rgba(148,163,184,.22);border-radius:9px;background:#111827;color:#e8eef9}
