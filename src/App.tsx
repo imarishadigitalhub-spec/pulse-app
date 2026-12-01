@@ -36,7 +36,6 @@ import {
   Radio,
   Film,
   FileText,
-  RefreshCw,
   Menu,
   SquarePen,
   MapPin,
