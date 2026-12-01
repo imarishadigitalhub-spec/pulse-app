@@ -7585,3 +7585,24 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-explore-floating-actions .pulse-explore-compose-fab{width:52px;height:52px;border-color:#3688ff;background:#2675e8;color:white}
 @media(prefers-reduced-motion:reduce){.pulse-explore-skeleton-avatar,.pulse-explore-skeleton div span{animation:none}}
 @media(max-width:520px){.pulse-explore-heading-actions{gap:8px}.pulse-explore-floating-actions{right:14px;bottom:calc(88px + env(safe-area-inset-bottom))}}
+
+
+/* Full-screen Explore search with real people and post results. */
+.pulse-explore-search-overlay{position:fixed;inset:0;z-index:180;display:flex;justify-content:center;background:rgba(4,8,15,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.pulse-explore-search-sheet{width:min(100%,760px);height:100%;min-height:0;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top)) clamp(16px,3vw,28px) calc(28px + env(safe-area-inset-bottom));background:#0b111e;color:#f4f7ff}
+.pulse-explore-search-sheet-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.pulse-explore-search-sheet-heading strong{font-size:21px;font-weight:850}
+.pulse-explore-search-sheet-heading button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:50%;background:#18243a;color:#dce8fb}
+.pulse-explore-search-field{height:50px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #34445d;border-radius:14px;background:#131e30;color:#9fb0ca}
+.pulse-explore-search-field input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f7f9ff;font:inherit;font-size:15px}
+.pulse-explore-search-field input::placeholder{color:#8290a6}
+.pulse-explore-search-field button{border:0;background:transparent;color:#a9b8cf}
+.pulse-explore-search-section{margin-top:24px}
+.pulse-explore-search-section h3{margin:0 0 8px;color:#91a2bc;font-size:11px;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
+.pulse-explore-search-result{width:100%;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px 2px;border:0;border-bottom:1px solid rgba(148,163,184,.14);background:transparent;color:#e8eef9;text-align:left;cursor:pointer}
+.pulse-explore-search-result>span{min-width:0;display:flex;flex-direction:column;gap:4px}
+.pulse-explore-search-result strong{font-size:13px;font-weight:750}
+.pulse-explore-search-result small{max-width:100%;overflow:hidden;color:#8290a6;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.pulse-explore-search-person{display:flex!important;flex-direction:row!important;align-items:center;gap:10px}
+.pulse-explore-search-person>span{display:flex;flex-direction:column;gap:4px}
+.pulse-explore-search-empty{color:#8290a6;font-size:13px}

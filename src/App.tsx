@@ -1491,6 +1491,14 @@ function App() {
   }, [explorePosts, exploreSearchQuery]);
 
   // Trending is derived only from real Firestore posts currently loaded.
+  const exploreSearchPeople = useMemo(() => {
+    const term = exploreSearchQuery.trim().toLowerCase().replace(/^@/, '').replace(/^#/, '');
+    if (!term) return people.slice(0, 8);
+    return people.filter(person =>
+      [person.displayName, person.username].join(' ').toLowerCase().includes(term)
+    ).slice(0, 8);
+  }, [people, exploreSearchQuery]);
+
   const exploreTrendingTopics = useMemo(() => {
     const counts = new Map<string, number>();
     activePosts.forEach(post => {
@@ -3534,6 +3542,62 @@ function App() {
               </div>
             </header>
 
+            {exploreSearchOpen && (
+              <div className="pulse-explore-search-overlay" role="dialog" aria-modal="true" aria-label="Search PULSE">
+                <div className="pulse-explore-search-sheet">
+                  <div className="pulse-explore-search-sheet-heading">
+                    <strong>Search PULSE</strong>
+                    <button type="button" aria-label="Close search" onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); }}><X size={21} /></button>
+                  </div>
+                  <label className="pulse-explore-search-field">
+                    <Search size={18} aria-hidden="true" />
+                    <input autoFocus value={exploreSearchQuery}
+                      onChange={event => setExploreSearchQuery(event.target.value)}
+                      placeholder="Search people, posts or hashtags" />
+                    {exploreSearchQuery && <button type="button" aria-label="Clear search" onClick={() => setExploreSearchQuery('')}><X size={16} /></button>}
+                  </label>
+                  {!exploreSearchQuery.trim() && exploreTrendingTopics.length > 0 && (
+                    <section className="pulse-explore-search-section">
+                      <h3>Trending in PULSE</h3>
+                      {exploreTrendingTopics.map(([tag, count]) => (
+                        <button type="button" className="pulse-explore-search-result" key={tag} onClick={() => setExploreSearchQuery(tag)}>
+                          <span><strong>{tag}</strong><small>{count} post{count === 1 ? '' : 's'} mention this topic</small></span><ChevronRight size={17} />
+                        </button>
+                      ))}
+                    </section>
+                  )}
+                  {exploreSearchQuery.trim() && (
+                    <>
+                      <section className="pulse-explore-search-section">
+                        <h3>People</h3>
+                        {exploreSearchPeople.length ? exploreSearchPeople.map(person => (
+                          <button type="button" className="pulse-explore-search-result" key={person.uid}
+                            onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); openMemberProfile(person); }}>
+                            <span className="pulse-explore-search-person">
+                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                              <span><strong>{person.displayName}</strong><small>@{person.username}</small></span>
+                            </span><ChevronRight size={17} />
+                          </button>
+                        )) : <p className="pulse-explore-search-empty">No matching people found.</p>}
+                      </section>
+                      <section className="pulse-explore-search-section">
+                        <h3>Posts</h3>
+                        {exploreDisplayPosts.length ? exploreDisplayPosts.slice(0, 12).map(post => (
+                          <button type="button" className="pulse-explore-search-result" key={post.id}
+                            onClick={() => {
+                              setExploreSearchOpen(false); setExploreFeed('For You'); setExploreType('All');
+                              window.setTimeout(() => document.getElementById('pulse-post-' + post.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+                            }}>
+                            <span><strong>{post.authorName || 'PULSE member'}</strong><small>{post.caption.slice(0, 110) || 'Shared a post'}</small></span><ChevronRight size={17} />
+                          </button>
+                        )) : <p className="pulse-explore-search-empty">No matching posts found.</p>}
+                      </section>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
@@ -3549,17 +3613,6 @@ function App() {
                     onClick={() => setExploreType(type)}>{type}</button>
                 ))}
               </div>
-              {exploreSearchOpen && (
-                <div className="pulse-explore-search-panel">
-                  <Search size={17} aria-hidden="true" />
-                  <input autoFocus value={exploreSearchQuery}
-                    onChange={event => setExploreSearchQuery(event.target.value)}
-                    onKeyDown={event => { if (event.key === 'Escape') { setExploreSearchOpen(false); setExploreSearchQuery(''); } }}
-                    placeholder="Search posts, people or hashtags" aria-label="Search posts, people or hashtags" />
-                  {exploreSearchQuery && <button type="button" aria-label="Clear search" onClick={() => setExploreSearchQuery('')}><X size={16} /></button>}
-                  <button type="button" aria-label="Close search" onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); }}><X size={17} /></button>
-                </div>
-              )}
               {!exploreSearchQuery && exploreTrendingTopics.length > 0 && (
                 <div className="pulse-explore-trending" aria-label="Trending hashtags from recent posts">
                   <span>Trending</span>
