@@ -3744,8 +3744,16 @@ function App() {
                             className="pulse-notification-main"
                             onClick={() => {
                               void markActivityRead(notification);
-                              if (!actor) return;
-                              openMemberProfile(actor);
+                              if (notification.postId) {
+                                setActiveTab('Explore');
+                                window.setTimeout(() => {
+                                  document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({
+                                    behavior: 'smooth', block: 'center',
+                                  });
+                                }, 180);
+                                return;
+                              }
+                              if (actor) openMemberProfile(actor);
                             }}
                           >
                             {actor ? (
