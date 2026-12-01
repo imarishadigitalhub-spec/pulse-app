@@ -7631,7 +7631,7 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-post-caption a:hover,.pulse-inline-tag:hover,.pulse-inline-mention:hover{text-decoration:underline}
 
 /* PULSE multi-photo carousel */
-.pulse-image-carousel{position:relative;width:100%;overflow:hidden;border-radius:16px;background:#05070c}
+.pulse-image-carousel{position:relative;width:100%;overflow:hidden;border-radius:16px;background:#05070c;touch-action:pan-y}
 .pulse-image-carousel img{display:block;width:100%;max-height:680px;aspect-ratio:4/5;object-fit:cover;cursor:zoom-in}
 .pulse-image-carousel-controls{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 10px;pointer-events:none}
 .pulse-image-carousel-controls button{pointer-events:auto;display:grid;place-items:center;width:36px;height:36px;border:1px solid rgba(255,255,255,.24);border-radius:50%;background:rgba(5,8,16,.66);color:#fff;backdrop-filter:blur(10px)}
