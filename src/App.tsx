@@ -3576,7 +3576,7 @@ function App() {
                         <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
                           pollOptions={post.pollOptions} eventDate={post.eventDate} eventLocation={post.eventLocation} />
                       )}
-                      <PostActions postId={post.id} uid={user.uid} authorName={displayName}
+                      <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
                         authorUsername={profile?.username || 'member'} />
                     </div>
                   </article>
