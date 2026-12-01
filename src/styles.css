@@ -7623,3 +7623,9 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-quoted-post small{display:block;margin-bottom:6px;color:#8290a6;font-size:11px}
 .pulse-quoted-post strong{display:block;margin-bottom:5px;color:#dce8fb;font-size:12px}
 .pulse-quoted-post p{margin:0;color:#b8c5d8;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* Interactive rich text within Explore captions. */
+.pulse-post-caption a,.pulse-inline-tag,.pulse-inline-mention{color:#65a8ff;text-decoration:none;font:inherit;overflow-wrap:anywhere}
+.pulse-inline-tag,.pulse-inline-mention{display:inline;padding:0;border:0;background:transparent;cursor:pointer}
+.pulse-post-caption a:hover,.pulse-inline-tag:hover,.pulse-inline-mention:hover{text-decoration:underline}

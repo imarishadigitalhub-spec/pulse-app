@@ -3701,7 +3701,25 @@ function App() {
                         <button type="button" className="pulse-post-more" aria-label="More post options"
                           onClick={() => setError('More post options will be available in a future update.')}>···</button>
                       </div>
-                      {post.caption && <p className="pulse-post-caption">{post.caption}</p>}
+                      {post.caption && (
+                        <p className="pulse-post-caption">
+                          {post.caption.split(/(https?:\\/\\/[^\\s]+|#[\\p{L}\\p{N}_]{2,30}|@[a-zA-Z0-9._]{3,30})/gu).map((part, index) => {
+                            if (/^https?:\\/\\//i.test(part)) {
+                              return <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a>;
+                            }
+                            if (part.startsWith('#')) {
+                              return <button key={index} type="button" className="pulse-inline-tag"
+                                onClick={() => { setExploreSearchOpen(true); setExploreSearchQuery(part); setExploreFeed('For You'); setExploreType('All'); }}>{part}</button>;
+                            }
+                            if (part.startsWith('@')) {
+                              const mentioned = people.find(person => person.username.toLowerCase() === part.slice(1).toLowerCase());
+                              return <button key={index} type="button" className="pulse-inline-mention"
+                                onClick={() => mentioned ? openMemberProfile(mentioned) : (setExploreSearchOpen(true), setExploreSearchQuery(part))}>{part}</button>;
+                            }
+                            return <Fragment key={index}>{part}</Fragment>;
+                          })}
+                        </p>
+                      )}
                       {post.quotedPostId && (
                         <div className="pulse-quoted-post">
                           <small>Quoted post</small>
