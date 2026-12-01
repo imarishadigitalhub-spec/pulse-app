@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  collection, doc, onSnapshot, orderBy, query,
+  collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc,
   serverTimestamp, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
@@ -9,6 +9,10 @@ import { db } from '../../lib/firebase';
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = { postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string };
 
+function notify(message: string) {
+  window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
+}
+
 export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
@@ -16,7 +20,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [draft, setDraft] = useState('');
   const [showComments, setShowComments] = useState(false);
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
   const [repostMenuOpen, setRepostMenuOpen] = useState(false);
 
@@ -27,25 +31,18 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => setReposts(snap.docs.map(item => item.id))),
       onSnapshot(query(collection(db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc')),
         snap => setComments(snap.docs.map(item => ({ id: item.id, ...item.data() } as CommentItem)))),
+      onSnapshot(doc(db, 'users', uid, 'savedPosts', postId), snap => setBookmarked(snap.exists())),
     ];
     return () => unsubs.forEach(unsub => unsub());
   }, [postId]);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem('pulse:saved-posts') || '[]') as string[];
-      setBookmarked(saved.includes(postId));
-    } catch { setBookmarked(false); }
-  }, [postId]);
-
-  async function toggleLike() {
+remove local bookmark state  async function toggleLike() {
     if (!db || pending) return;
     const wasLiked = likes.includes(uid);
     const likeRef = doc(db, 'posts', postId, 'likes', uid);
     const notificationRef = doc(collection(db, 'notifications'));
     setPending(true);
     setLikes(current => wasLiked ? current.filter(id => id !== uid) : [...current, uid]);
-    setNotice('');
     try {
       const batch = writeBatch(db);
       if (wasLiked) batch.delete(likeRef);
@@ -60,14 +57,14 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       await batch.commit();
     } catch {
       setLikes(current => wasLiked ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
-      setNotice('Your like could not be saved. Please try again.');
+      notify('Your like could not be saved. Please try again.');
     } finally { setPending(false); }
   }
 
   async function toggleRepost(quote = false) {
     if (!db || pending) return;
     setRepostMenuOpen(false);
-    if (quote) { setNotice('Quote posts are coming in a future publishing update.'); return; }
+    if (quote) { notify('Quote posts are coming in a future publishing update.'); return; }
     const wasReposted = reposts.includes(uid);
     const repostRef = doc(db, 'posts', postId, 'reposts', uid);
     const notificationRef = doc(collection(db, 'notifications'));
@@ -88,7 +85,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       await batch.commit();
     } catch {
       setReposts(current => wasReposted ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
-      setNotice('Your repost could not be saved. Please try again.');
+      notify('Your repost could not be saved. Please try again.');
     } finally { setPending(false); }
   }
 
@@ -119,7 +116,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     } catch {
       setComments(current => current.filter(comment => comment.id !== commentRef.id));
       setDraft(text);
-      setNotice('Your comment could not be published. Please try again.');
+      notify('Your comment could not be published. Please try again.');
     } finally { setPending(false); }
   }
 
@@ -128,20 +125,32 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     url.searchParams.set('post', postId);
     try {
       if (navigator.share) await navigator.share({ title: 'PULSE post', url: url.toString() });
-      else { await navigator.clipboard.writeText(url.toString()); setNotice('Post link copied.'); }
+      else { await navigator.clipboard.writeText(url.toString()); notify('Post link copied.'); }
     } catch (error) {
-      if ((error as Error)?.name !== 'AbortError') setNotice('Sharing is not available on this device.');
+      if ((error as Error)?.name !== 'AbortError') notify('Sharing is not available on this device.');
     }
   }
 
-  function toggleBookmark() {
+  async function toggleBookmark() {
+    if (!db || bookmarkBusy) return;
+    const wasBookmarked = bookmarked;
+    const bookmarkRef = doc(db, 'users', uid, 'savedPosts', postId);
+    setBookmarkBusy(true);
+    setBookmarked(!wasBookmarked);
     try {
-      const saved = new Set(JSON.parse(window.localStorage.getItem('pulse:saved-posts') || '[]') as string[]);
-      if (saved.has(postId)) saved.delete(postId); else saved.add(postId);
-      window.localStorage.setItem('pulse:saved-posts', JSON.stringify([...saved]));
-      setBookmarked(saved.has(postId));
-      setNotice(saved.has(postId) ? 'Saved on this device.' : 'Removed from saved posts.');
-    } catch { setNotice('Could not save this post on this device.'); }
+      if (wasBookmarked) {
+        await deleteDoc(bookmarkRef);
+        notify('Removed from your saved posts.');
+      } else {
+        await setDoc(bookmarkRef, { postId, savedAt: serverTimestamp() });
+        notify('Post saved to your account.');
+      }
+    } catch {
+      setBookmarked(wasBookmarked);
+      notify('Your bookmark could not be saved. Please try again.');
+    } finally {
+      setBookmarkBusy(false);
+    }
   }
 
   return (
@@ -166,12 +175,11 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           <Heart size={18} fill={likes.includes(uid) ? 'currentColor' : 'none'} />{likes.length > 0 && <span>{likes.length}</span>}
         </button>
         <button type="button" onClick={() => void sharePost()} aria-label="Send or share post" title="Send or share"><Send size={18} /></button>
-        <button type="button" className={bookmarked ? 'is-active' : ''} onClick={toggleBookmark}
-          aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove saved post' : 'Save post'} title="Save post">
+        <button type="button" className={bookmarked ? 'is-active' : ''} onClick={() => void toggleBookmark()}
+          disabled={bookmarkBusy} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove saved post' : 'Save post'} title="Save post">
           <Bookmark size={18} fill={bookmarked ? 'currentColor' : 'none'} />
         </button>
       </div>
-      {notice && <p className="pulse-post-action-notice" role="status">{notice}</p>}
       {showComments && <div className="pulse-post-comments">
         {comments.map(comment => <div className="pulse-post-comment" key={comment.id}>
           <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
