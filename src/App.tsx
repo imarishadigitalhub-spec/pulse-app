@@ -373,6 +373,8 @@ function App() {
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
   const [exploreRefreshing, setExploreRefreshing] = useState(false);
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
+  const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
+  const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
@@ -478,6 +480,22 @@ function App() {
     const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
+    const content = document.querySelector('.pulse-content');
+    if (!content) return;
+    let previousTop = content.scrollTop;
+    const onScroll = () => {
+      const nextTop = content.scrollTop;
+      const delta = nextTop - previousTop;
+      if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
+      else if (delta > 5) setExploreHeaderHidden(true);
+      previousTop = nextTop;
+    };
+    content.addEventListener('scroll', onScroll, { passive: true });
+    return () => content.removeEventListener('scroll', onScroll);
+  }, [activeTab]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const conversationHistoryRef = useRef<string | null>(null);
@@ -3455,7 +3473,7 @@ function App() {
               <span className="pulse-explore-heading-note">Discover what’s happening</span>
             </header>
 
-            <div className="pulse-explore-controls" aria-label="Explore feeds">
+            <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
                   <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
@@ -3512,53 +3530,48 @@ function App() {
             )}
 
             <div className="pulse-post-feed">
-              {explorePosts.map(post => (
-                <article className="pulse-post-card" id={'pulse-post-' + post.id} key={post.id}>
-                  <button
-                    type="button"
-                    className="pulse-post-author pulse-post-author-button"
-                    onClick={() => {
-                      const author = post.ownerUid === user.uid
-                        ? profile
-                        : people.find(person => person.uid === post.ownerUid);
-                      if (author) {
-                        openMemberProfile(author);
-                      }
-                    }}
-                  >
-                    <Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />
-                    <span className="pulse-post-author-copy">
-                      <strong>{post.authorName || 'PULSE member'}</strong>
-                      <small>@{post.authorUsername || 'member'}</small>
-                    </span>
-                    {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24-hour post</span>}
-                  </button>
-                  {post.caption && <p className="pulse-post-caption">{post.caption}</p>}
-                  {post.postType === 'image' && post.mediaURL && (
-                    <img
-                      className="pulse-post-media"
-                      src={post.mediaURL}
-                      alt="Post shared by a PULSE member"
-                      loading="lazy"
-                    />
-                  )}
-                  {post.postType === 'video' && post.mediaURL && (
-                    <video className="pulse-post-media" src={post.mediaURL} controls preload="metadata" />
-                  )}
-                  {(post.postType === 'poll' || post.postType === 'event') && (
-                    <PostInteractiveContent
-                      postId={post.id}
-                      uid={user.uid}
-                      postType={post.postType}
-                      pollOptions={post.pollOptions}
-                      eventDate={post.eventDate}
-                      eventLocation={post.eventLocation}
-                    />
-                  )}
-                  <PostActions postId={post.id} uid={user.uid} authorName={displayName} authorUsername={profile?.username || 'member'} />
-                </article>
-              ))}
-
+              {explorePosts.map(post => {
+                const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                return (
+                  <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}>
+                    <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile"
+                      onClick={() => { if (author) openMemberProfile(author); }}>
+                      <Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />
+                    </button>
+                    <div className="pulse-post-main">
+                      <div className="pulse-post-x-header">
+                        <button type="button" className="pulse-post-author-button" onClick={() => { if (author) openMemberProfile(author); }}>
+                          <strong>{post.authorName || 'PULSE member'}</strong>
+                          <span>@{post.authorUsername || 'member'}</span>
+                        </button>
+                        <span className="pulse-post-dot">·</span><time>{timestampLabel(post.createdAt) || 'Recently'}</time>
+                        {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
+                        <button type="button" className="pulse-post-more" aria-label="More post options"
+                          onClick={() => setError('More post options will be available in a future update.')}>···</button>
+                      </div>
+                      {post.caption && <p className="pulse-post-caption">{post.caption}</p>}
+                      {post.postType === 'image' && post.mediaURL && (
+                        <button type="button" className="pulse-post-image-open"
+                          onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })}
+                          aria-label="Expand photo">
+                          <img className="pulse-post-media" src={post.mediaURL}
+                            alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
+                        </button>
+                      )}
+                      {post.postType === 'video' && post.mediaURL && (
+                        <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL}
+                          controls playsInline preload="metadata" />
+                      )}
+                      {(post.postType === 'poll' || post.postType === 'event') && (
+                        <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
+                          pollOptions={post.pollOptions} eventDate={post.eventDate} eventLocation={post.eventLocation} />
+                      )}
+                      <PostActions postId={post.id} uid={user.uid} authorName={displayName}
+                        authorUsername={profile?.username || 'member'} />
+                    </div>
+                  </article>
+                );
+              })}
               {explorePosts.length === 0 && (
                 <div className="pulse-post-empty">
                   <strong>Nothing here yet</strong>
@@ -3566,6 +3579,15 @@ function App() {
                 </div>
               )}
             </div>
+            {viewingPostImage && (
+              <div className="pulse-story-viewer pulse-post-lightbox" role="dialog" aria-modal="true"
+                aria-label="Expanded post photo" onClick={() => setViewingPostImage(null)}>
+                <button type="button" className="pulse-post-lightbox-close" aria-label="Close photo"
+                  onClick={() => setViewingPostImage(null)}><X size={22} /></button>
+                <img src={viewingPostImage.url} alt={viewingPostImage.caption || 'Expanded PULSE post'} />
+                {viewingPostImage.caption && <p>{viewingPostImage.caption}</p>}
+              </div>
+            )}
               </>
             )}
             {viewingStory && (

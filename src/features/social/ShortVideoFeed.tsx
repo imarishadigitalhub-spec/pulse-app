@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Volume2, VolumeX, Play, Pause, UserPlus, Check } from 'lucide-react';
+import { Volume2, VolumeX, Play, Pause, UserPlus, Check, Heart } from 'lucide-react';
 import type { PulsePost, PublicProfile } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 
@@ -32,6 +32,8 @@ function ShortVideoCard({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(false);
+  const lastTapRef = useRef(0);
 
   useEffect(() => {
     const card = cardRef.current;
@@ -77,6 +79,12 @@ function ShortVideoCard({
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={() => {
+          const now = Date.now();
+          if (now - lastTapRef.current < 320) {
+            setHeartBurst(true);
+            window.setTimeout(() => setHeartBurst(false), 850);
+          }
+          lastTapRef.current = now;
           const video = videoRef.current;
           if (!video) return;
           if (video.paused) void video.play().catch(() => setPlaying(false));
@@ -85,6 +93,7 @@ function ShortVideoCard({
         aria-label={post.caption || 'PULSE community video'}
       />
       <div className="pulse-short-video-shade" />
+      {heartBurst && <div className="pulse-short-video-heart-burst" aria-hidden="true"><Heart size={76} fill="currentColor" /></div>}
       <div className="pulse-short-video-topline">
         <span> PULSE VIDEO </span>
         <span className="pulse-short-video-live-dot" />
