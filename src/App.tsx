@@ -1600,10 +1600,10 @@ function App() {
     try {
       if (wasFollowing) {
         await unfollowMember(user.uid, person.uid);
-        setToastMessage('You unfollowed @' + person.username + '.');
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'You unfollowed @' + person.username + '.' }));
       } else {
         await followMember(user.uid, person.uid);
-        setToastMessage('You are now following @' + person.username + '.');
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'You are now following @' + person.username + '.' }));
       }
     } catch (err) {
       setFollowingUids(current => wasFollowing
