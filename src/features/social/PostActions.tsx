@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  collection, deleteDoc, doc, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, writeBatch, type Unsubscribe,
+  collection, doc, onSnapshot, orderBy, query,
+  serverTimestamp, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
 import { db } from '../../lib/firebase';
