@@ -122,6 +122,51 @@ async function createFollowNotificationAsAlice(notificationId = 'follow-notifica
   return notificationRef;
 }
 
+
+test('signed-in members can read public follow lists for other profiles', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('followRelationships/alice_bob').set({
+      followerUid: 'alice',
+      followingUid: 'bob',
+      createdAt: new Date(),
+    });
+  });
+
+  await assertSucceeds(bobDb.collection('followRelationships')
+    .where('followerUid', '==', 'alice').get());
+  await assertSucceeds(outsiderDb.collection('followRelationships')
+    .where('followingUid', '==', 'bob').get());
+});
+
+test('signed-out visitors cannot read the follow graph', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('followRelationships/alice_bob').set({
+      followerUid: 'alice',
+      followingUid: 'bob',
+      createdAt: new Date(),
+    });
+  });
+
+  const anonymousDb = env.unauthenticatedContext().firestore();
+  await assertFails(anonymousDb.collection('followRelationships')
+    .where('followerUid', '==', 'alice').get());
+});
+
+test('only the follower can create or remove their relationship', async () => {
+  await assertSucceeds(aliceDb.doc('followRelationships/alice_bob').set({
+    followerUid: 'alice',
+    followingUid: 'bob',
+    createdAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('followRelationships/bob_alice').set({
+    followerUid: 'alice',
+    followingUid: 'alice',
+    createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('followRelationships/alice_bob').delete());
+  await assertFails(bobDb.doc('followRelationships/alice_bob').delete());
+});
+
 test('a follow and matching notification can be created atomically', async () => {
   const notificationRef = await createFollowNotificationAsAlice();
   await assertFails(notificationRef.get());

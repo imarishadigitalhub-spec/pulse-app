@@ -237,14 +237,12 @@ service cloud.firestore {
       }
     }
 
-    // Follow relationships are visible only to their two participants.
-    // The follower can create or remove their own relationship.
+    // Follow edges are public social-graph metadata for signed-in members.
+    // They contain only member UIDs and a timestamp, never private account data.
+    // Public graph reads allow profile follower/following lists and feed filters
+    // to work consistently; only the follower may create or remove an edge.
     match /followRelationships/{relationshipId} {
-      allow read: if signedIn()
-        && (
-          request.auth.uid == resource.data.followerUid
-          || request.auth.uid == resource.data.followingUid
-        );
+      allow read: if signedIn();
 
       allow create: if signedIn()
         && request.resource.data.followerUid == request.auth.uid
