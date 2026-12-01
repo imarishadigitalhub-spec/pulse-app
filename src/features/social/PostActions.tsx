@@ -1,22 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query,
-  serverTimestamp, setDoc, type Unsubscribe,
+  serverTimestamp, setDoc, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
 import { db } from '../../lib/firebase';
 
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; createdAt?: { toDate?: () => Date } };
+type PostActionProps = { postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string };
 
-export default function PostActions({ postId, uid, authorName, authorUsername }: {
-  postId: string; uid: string; authorName: string; authorUsername: string;
-}) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
   const [showComments, setShowComments] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
   const [bookmarked, setBookmarked] = useState(false);
   const [repostMenuOpen, setRepostMenuOpen] = useState(false);
@@ -40,42 +39,89 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
   }, [postId]);
 
   async function toggleLike() {
-    if (!db || busy) return;
-    setBusy(true);
+    if (!db || pending) return;
+    const wasLiked = likes.includes(uid);
+    const likeRef = doc(db, 'posts', postId, 'likes', uid);
+    const notificationRef = doc(collection(db, 'notifications'));
+    setPending(true);
+    setLikes(current => wasLiked ? current.filter(id => id !== uid) : [...current, uid]);
+    setNotice('');
     try {
-      const ref = doc(db, 'posts', postId, 'likes', uid);
-      if (likes.includes(uid)) await deleteDoc(ref);
-      else await setDoc(ref, { uid, createdAt: serverTimestamp() });
-    } catch { setNotice('Could not update your like. Try again.'); }
-    finally { setBusy(false); }
+      const batch = writeBatch(db);
+      if (wasLiked) batch.delete(likeRef);
+      else {
+        batch.set(likeRef, { uid, createdAt: serverTimestamp() });
+        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
+          recipientUid: ownerUid, actorUid: uid, type: 'like', postId,
+          relationshipId: postId + '_' + uid + '_like',
+          createdAt: serverTimestamp(), readAt: null,
+        });
+      }
+      await batch.commit();
+    } catch {
+      setLikes(current => wasLiked ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
+      setNotice('Your like could not be saved. Please try again.');
+    } finally { setPending(false); }
   }
 
   async function toggleRepost(quote = false) {
-    if (!db || busy) return;
+    if (!db || pending) return;
     setRepostMenuOpen(false);
     if (quote) { setNotice('Quote posts are coming in a future publishing update.'); return; }
-    setBusy(true);
+    const wasReposted = reposts.includes(uid);
+    const repostRef = doc(db, 'posts', postId, 'reposts', uid);
+    const notificationRef = doc(collection(db, 'notifications'));
+    setPending(true);
+    setReposts(current => wasReposted ? current.filter(id => id !== uid) : [...current, uid]);
+    setNotice('');
     try {
-      const ref = doc(db, 'posts', postId, 'reposts', uid);
-      if (reposts.includes(uid)) await deleteDoc(ref);
-      else await setDoc(ref, { uid, createdAt: serverTimestamp() });
-    } catch { setNotice('Could not repost this update.'); }
-    finally { setBusy(false); }
+      const batch = writeBatch(db);
+      if (wasReposted) batch.delete(repostRef);
+      else {
+        batch.set(repostRef, { uid, createdAt: serverTimestamp() });
+        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
+          recipientUid: ownerUid, actorUid: uid, type: 'repost', postId,
+          relationshipId: postId + '_' + uid + '_repost',
+          createdAt: serverTimestamp(), readAt: null,
+        });
+      }
+      await batch.commit();
+    } catch {
+      setReposts(current => wasReposted ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
+      setNotice('Your repost could not be saved. Please try again.');
+    } finally { setPending(false); }
   }
 
   async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
-    if (!db || !text || busy) return;
-    setBusy(true);
+    if (!db || !text || pending) return;
+    if (!db || pending) return;
+    setPending(true);
+    const commentRef = doc(collection(db, 'posts', postId, 'comments'));
+    const notificationRef = doc(collection(db, 'notifications'));
+    const optimistic: CommentItem = {
+      id: commentRef.id, authorUid: uid, authorName, authorUsername, text,
+      createdAt: { toDate: () => new Date() },
+    };
+    setComments(current => [...current, optimistic]);
+    setDraft('');
+    setShowComments(true);
+    setNotice('');
     try {
-      await addDoc(collection(db, 'posts', postId, 'comments'), {
-        authorUid: uid, authorName, authorUsername, text, createdAt: serverTimestamp(),
+      const batch = writeBatch(db);
+      batch.set(commentRef, { authorUid: uid, authorName, authorUsername, text, createdAt: serverTimestamp() });
+      if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
+        recipientUid: ownerUid, actorUid: uid, type: 'comment', postId,
+        relationshipId: commentRef.id,
+        createdAt: serverTimestamp(), readAt: null,
       });
-      setDraft('');
-      setShowComments(true);
-    } catch { setNotice('Your comment could not be published.'); }
-    finally { setBusy(false); }
+      await batch.commit();
+    } catch {
+      setComments(current => current.filter(comment => comment.id !== commentRef.id));
+      setDraft(text);
+      setNotice('Your comment could not be published. Please try again.');
+    } finally { setPending(false); }
   }
 
   async function sharePost() {
@@ -108,7 +154,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
         </button>
         <div className="pulse-post-repost-wrap">
           <button type="button" className={reposts.includes(uid) ? 'is-active' : ''} onClick={() => setRepostMenuOpen(value => !value)}
-            disabled={busy} aria-label={'Repost, ' + reposts.length} title="Repost">
+            disabled={pending} aria-pressed={reposts.includes(uid)} aria-label={'Repost, ' + reposts.length} title="Repost">
             <Repeat2 size={18} />{reposts.length > 0 && <span>{reposts.length}</span>}
           </button>
           {repostMenuOpen && <div className="pulse-post-repost-menu">
@@ -117,7 +163,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
           </div>}
         </div>
         <button type="button" className={likes.includes(uid) ? 'is-active pulse-like-active' : ''} onClick={() => void toggleLike()}
-          disabled={busy} aria-pressed={likes.includes(uid)} aria-label={'Like, ' + likes.length} title="Like">
+          disabled={pending} aria-pressed={likes.includes(uid)} aria-label={'Like, ' + likes.length} title="Like">
           <Heart size={18} fill={likes.includes(uid) ? 'currentColor' : 'none'} />{likes.length > 0 && <span>{likes.length}</span>}
         </button>
         <button type="button" onClick={() => void sharePost()} aria-label="Send or share post" title="Send or share"><Send size={18} /></button>
@@ -134,7 +180,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
         <form onSubmit={addComment}>
           <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000}
             placeholder="Write a comment…" aria-label="Write a comment" />
-          <button type="submit" disabled={!draft.trim() || busy}>Post</button>
+          <button type="submit" disabled={!draft.trim() || pending}>Post</button>
         </form>
       </div>}
     </div>
