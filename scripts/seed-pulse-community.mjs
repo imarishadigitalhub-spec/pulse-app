@@ -8,14 +8,14 @@ const projectId = process.env.PULSE_FIREBASE_PROJECT_ID || process.env.GCLOUD_PR
 if (!projectId) {
   throw new Error('Set PULSE_FIREBASE_PROJECT_ID to the Firebase project ID before running this script.');
 }
-if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-  throw new Error('Set GOOGLE_APPLICATION_CREDENTIALS to a service-account JSON file. Never commit that file.');
-}
+// Use Google Cloud Application Default Credentials (ADC). In Cloud Shell, run
+// "gcloud auth application-default login". Never create, commit, or share a key.
+const executeSeed = process.argv.includes('--execute');
 if (projectId !== 'pulse-app-a5cd3') {
   throw new Error('Refusing to seed an unexpected Firebase project. Expected pulse-app-a5cd3.');
 }
-if (process.env.PULSE_ALLOW_PRODUCTION_SEED !== 'YES') {
-  throw new Error('Production seeding is disabled. Set PULSE_ALLOW_PRODUCTION_SEED=YES only after explicit approval.');
+if (executeSeed && process.env.PULSE_ALLOW_PRODUCTION_SEED !== 'YES') {
+  throw new Error('Execution is disabled. Set PULSE_ALLOW_PRODUCTION_SEED=YES and pass --execute only after production approval.');
 }
 
 initializeApp({ credential: applicationDefault(), projectId });
@@ -133,6 +133,13 @@ if (postConflicts.length) {
   throw new Error(
     'Seed aborted before writes. Deterministic post IDs already exist: ' + postConflicts.join(', '),
   );
+}
+
+if (!executeSeed) {
+  console.log('PREFLIGHT PASSED — DRY RUN ONLY. No Auth accounts or Firestore documents were created or changed.');
+  console.log(`Would create ${profiles.length} preview accounts and ${posts.length} labelled launch-preview posts in ${projectId}.`);
+  console.log('To execute after explicit production approval, set PULSE_ALLOW_PRODUCTION_SEED=YES and pass --execute.');
+  process.exit(0);
 }
 
 const accountRows = [];
