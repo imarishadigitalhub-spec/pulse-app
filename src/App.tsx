@@ -65,6 +65,7 @@ import {
   sendTextMessage,
   uploadConversationAttachment,
   publishPost,
+  publishImageGallery,
   publishInteractivePost,
   watchExplorePosts,
   fetchLatestExplorePosts,
@@ -97,6 +98,7 @@ import {
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
+import ImageCarousel from './features/social/ImageCarousel';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 
@@ -627,6 +629,13 @@ function App() {
   const [createCaption, setCreateCaption] = useState('');
   const [createFile, setCreateFile] = useState<File | null>(null);
   const [createFilePreview, setCreateFilePreview] = useState<string | null>(null);
+  const [createImageFiles, setCreateImageFiles] = useState<File[]>([]);
+  const [createImagePreviews, setCreateImagePreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = createImageFiles.map(file => URL.createObjectURL(file));
+    setCreateImagePreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [createImageFiles]);
   const [createTemporary, setCreateTemporary] = useState(false);
 
   useEffect(() => {
@@ -1849,15 +1858,23 @@ function App() {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
         }
-        await publishPost(
-          user.uid, author, createCaption, createFile,
-          createMode === 'story' || createTemporary,
-          setPublishProgress,
-        );
+        if (createMode === 'post' && createImageFiles.length >= 2) {
+          await publishImageGallery(
+            user.uid, author, createCaption, createImageFiles,
+            createTemporary, setPublishProgress,
+          );
+        } else {
+          await publishPost(
+            user.uid, author, createCaption, createFile,
+            createMode === 'story' || createTemporary,
+            setPublishProgress,
+          );
+        }
       }
 
       setCreateCaption('');
       setCreateFile(null);
+      setCreateImageFiles([]);
       setCreateTemporary(false);
       setCreateMode('post');
       setPollOptions(['', '', '', '']);
@@ -3470,13 +3487,39 @@ function App() {
                   <div className="pulse-create-media">
                     <label className="pulse-create-file">
                       {createMode === 'video' ? <Film size={18} /> : <Camera size={18} />}
-                      {createMode === 'video' ? 'Choose vertical video' : 'Choose photo or video'}
+                      {createMode === 'video' ? 'Choose vertical video' : createMode === 'post' ? 'Choose up to 10 photos' : 'Choose photo or video'}
                       <input
                         type="file"
-                        accept={createMode === 'video' ? 'video/*' : 'image/*,video/*'}
-                        onChange={event => setCreateFile(event.target.files?.[0] || null)}
+                        multiple={createMode === 'post'}
+                        accept={createMode === 'video' ? 'video/*' : createMode === 'post' ? 'image/*' : 'image/*,video/*'}
+                        onChange={event => {
+                          const selected = Array.from(event.target.files || []);
+                          event.currentTarget.value = '';
+                          if (createMode === 'post' && selected.length) {
+                            if (selected.length > 10) { setError('Choose no more than 10 photos.'); return; }
+                            if (selected.some(file => !isImageUpload(file))) { setError('Photo carousels accept images only.'); return; }
+                            if (selected.some(file => file.size > 20 * 1024 * 1024)) { setError('Each photo must be 20 MB or smaller.'); return; }
+                            setCreateImageFiles(selected);
+                            setCreateFile(null);
+                            setError('');
+                          } else {
+                            setCreateImageFiles([]);
+                            setCreateFile(selected[0] || null);
+                          }
+                        }}
                       />
                     </label>
+                    {createImageFiles.length > 0 && (
+                      <div className="pulse-create-gallery-preview">
+                        {createImageFiles.map((file, index) => (
+                          <div className="pulse-create-gallery-thumb" key={file.name + file.size + index}>
+                            <img src={createImagePreviews[index]} alt={`Selected photo ${index + 1}`} />
+                            <span>{index + 1}</span>
+                          </div>
+                        ))}
+                        <button type="button" onClick={() => setCreateImageFiles([])}>Remove all photos</button>
+                      </div>
+                    )}
                     {createFile && (
                       <div className="pulse-selected-file pulse-create-file-preview">
                         {createFilePreview && isImageUpload(createFile) && (
@@ -3727,14 +3770,16 @@ function App() {
                           <p>{post.quotedCaption || 'Original post'}</p>
                         </div>
                       )}
-                      {post.postType === 'image' && post.mediaURL && (
+                      {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
+                        <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={url => setViewingPostImage({ url, caption: post.caption })} />
+                      ) : post.postType === 'image' && post.mediaURL ? (
                         <button type="button" className="pulse-post-image-open"
                           onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })}
                           aria-label="Expand photo">
                           <img className="pulse-post-media" src={post.mediaURL}
                             alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
                         </button>
-                      )}
+                      ) : null}
                       {post.postType === 'video' && post.mediaURL && (
                         <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL}
                           controls playsInline preload="metadata" />

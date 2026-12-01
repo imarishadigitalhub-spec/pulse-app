@@ -570,6 +570,41 @@ service cloud.firestore {
           )
           || (
             request.resource.data.postType == 'image'
+            && request.resource.data.mediaItems is list
+            && request.resource.data.mediaItems.size() >= 2
+            && request.resource.data.mediaItems.size() <= 10
+            && request.resource.data.mediaItems[0] is map
+            && request.resource.data.mediaItems[0].url is string
+            && request.resource.data.mediaItems[0].path.matches('postMedia/' + request.auth.uid + '/.*')
+            && request.resource.data.mediaItems[0].type.matches('image/.*')
+            && request.resource.data.mediaItems[1] is map
+            && request.resource.data.mediaItems[1].url is string
+            && request.resource.data.mediaItems[1].path.matches('postMedia/' + request.auth.uid + '/.*')
+            && request.resource.data.mediaItems[1].type.matches('image/.*')
+            && (
+              request.resource.data.mediaItems.size() < 3
+              || (
+                request.resource.data.mediaItems[2] is map
+                && request.resource.data.mediaItems[2].url is string
+                && request.resource.data.mediaItems[2].path.matches('postMedia/' + request.auth.uid + '/.*')
+                && request.resource.data.mediaItems[2].type.matches('image/.*')
+              )
+            )
+            && (
+              request.resource.data.mediaItems.size() < 4
+              || (
+                request.resource.data.mediaItems[3] is map
+                && request.resource.data.mediaItems[3].url is string
+                && request.resource.data.mediaItems[3].path.matches('postMedia/' + request.auth.uid + '/.*')
+                && request.resource.data.mediaItems[3].type.matches('image/.*')
+              )
+            )
+            && request.resource.data.mediaURL == null
+            && request.resource.data.mediaPath == null
+            && request.resource.data.mediaType == null
+          )
+          || (
+            request.resource.data.postType == 'image'
             && request.resource.data.mediaURL is string
             && request.resource.data.mediaURL.size() > 0
             && request.resource.data.mediaPath is string
@@ -631,7 +666,7 @@ service cloud.firestore {
         )
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
-          'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
+          'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType', 'mediaItems',
           'pollOptions', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
           'quotedCaption', 'createdAt', 'expiresAt'

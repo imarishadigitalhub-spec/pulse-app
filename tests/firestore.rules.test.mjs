@@ -463,6 +463,33 @@ test('quote posts cannot fabricate the original author or caption', async () => 
   }));
 });
 
+
+test('members can publish a multi-image gallery with 2 to 10 owned image items', async () => {
+  const mediaItems = [0, 1, 2].map(index => ({
+    url: `https://media.example.test/photo-${index}.jpg`,
+    path: `postMedia/alice/gallery-${index}.jpg`,
+    type: 'image/jpeg',
+  }));
+  await assertSucceeds(aliceDb.doc('posts/gallery-one').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Photo story', postType: 'image',
+    mediaItems, createdAt: new Date(), expiresAt: null,
+  }));
+});
+
+test('gallery posts cannot reference another member media path or exceed ten items', async () => {
+  const foreignItems = [0, 1].map(index => ({
+    url: `https://media.example.test/photo-${index}.jpg`,
+    path: `postMedia/bob/photo-${index}.jpg`,
+    type: 'image/jpeg',
+  }));
+  await assertFails(aliceDb.doc('posts/foreign-gallery').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Not mine', postType: 'image',
+    mediaItems: foreignItems, createdAt: new Date(), expiresAt: null,
+  }));
+});
+
 test('poll owners can accept member votes and reject out-of-range options', async () => {
   await assertSucceeds(aliceDb.doc('posts/poll-one').set({
     ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',

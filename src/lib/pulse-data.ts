@@ -331,6 +331,7 @@ export type PulsePost = {
   mediaURL?: string;
   mediaPath?: string;
   mediaType?: string;
+  mediaItems?: Array<{ url: string; path: string; type: string }>;
   quotedPostId?: string;
   quotedOwnerUid?: string;
   quotedAuthorName?: string;
@@ -1100,6 +1101,50 @@ export async function uploadConversationAttachment(
     }
     throw error;
   }
+}
+
+/** Publish a swipeable gallery of 2–10 images as one post. */
+export async function publishImageGallery(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  files: File[],
+  expiresAfter24Hours: boolean,
+  onProgress?: (percentage: number) => void,
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before publishing.');
+  const value = caption.trim();
+  if (!files || files.length < 2 || files.length > 10) {
+    throw new Error('Choose between 2 and 10 photos for a carousel.');
+  }
+  if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
+  for (const file of files) {
+    if (!publicMediaContentType(file).startsWith('image/')) throw new Error('Carousels support image files only.');
+    if (file.size > 20 * 1024 * 1024) throw new Error('Each photo must be 20 MB or smaller.');
+  }
+  const uploadedItems: Array<{ url: string; path: string; type: string }> = [];
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    const type = publicMediaContentType(file);
+    const uploaded = await uploadPublicMedia(uid, file, 'postMedia', percentage => {
+      const overall = Math.round(((index + percentage / 100) / files.length) * 100);
+      onProgress?.(overall);
+    });
+    uploadedItems.push({ url: uploaded.url, path: uploaded.path, type });
+  }
+  await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: author.displayName,
+    authorUsername: author.username,
+    authorPhotoURL: author.photoURL || '',
+    caption: value,
+    postType: 'image',
+    mediaItems: uploadedItems,
+    createdAt: serverTimestamp(),
+    expiresAt: expiresAfter24Hours
+      ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
+      : null,
+  });
 }
 
 /** Publish a real post owned by the signed-in member. */
