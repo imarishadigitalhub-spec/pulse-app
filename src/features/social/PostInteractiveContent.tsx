@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Check } from 'lucide-react';
 import { collection, deleteDoc, doc, onSnapshot, setDoc, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
@@ -37,14 +38,21 @@ export default function PostInteractiveContent({
 
   async function vote(optionIndex: number) {
     if (!db || busy) return;
+    const previousVotes = votes;
+    const currentVote = votes.find(item => item.uid === uid);
+    setVotes(current => currentVote
+      ? current.map(item => item.uid === uid ? { ...item, optionIndex } : item)
+      : [...current, { uid, optionIndex }]);
     setBusy(true);
     setNotice('');
     try {
       await setDoc(doc(db, 'posts', postId, 'votes', uid), {
         uid, optionIndex, createdAt: serverTimestamp(),
       });
-    } catch { setNotice('Your vote could not be saved.'); }
-    finally { setBusy(false); }
+    } catch {
+      setVotes(previousVotes);
+      setNotice('Your vote could not be saved. Please try again.');
+    } finally { setBusy(false); }
   }
 
   async function respond(status: 'going' | 'interested') {
@@ -74,8 +82,18 @@ export default function PostInteractiveContent({
             const count = votes.filter(item => item.optionIndex === index).length;
             const percent = votes.length ? Math.round(count / votes.length * 100) : 0;
             return (
-              <button type="button" key={index} disabled={busy} onClick={() => void vote(index)} className={mine?.optionIndex === index ? 'is-selected' : ''}>
-                <span className="pulse-poll-option-label">{option}</span>
+              <button
+                type="button"
+                key={index}
+                disabled={busy}
+                onClick={() => void vote(index)}
+                className={mine?.optionIndex === index ? 'is-selected' : ''}
+                aria-pressed={mine?.optionIndex === index}
+              >
+                <span className="pulse-poll-option-label">
+                  {mine?.optionIndex === index && <Check size={14} aria-hidden="true" />}
+                  {option}
+                </span>
                 <span className="pulse-poll-track"><span style={{ width: percent + '%' }} /></span>
                 <strong>{percent}%</strong>
               </button>
