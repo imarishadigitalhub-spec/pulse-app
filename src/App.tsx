@@ -712,6 +712,23 @@ function App() {
   const [sending, setSending] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [error, setError] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const handlePulseToast = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      if (typeof message !== 'string' || !message.trim()) return;
+      setToastMessage(message);
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setToastMessage(''), 2800);
+    };
+    window.addEventListener('pulse:toast', handlePulseToast);
+    return () => {
+      window.removeEventListener('pulse:toast', handlePulseToast);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
   // Keep conversation navigation in browser history so Android Back,
   // browser Back and installed-PWA Back return to the previous chat state.
   useEffect(() => {
@@ -1575,14 +1592,23 @@ function App() {
     if (!user || followBusyRef.current.has(person.uid)) return;
 
     followBusyRef.current.add(person.uid);
+    const wasFollowing = followingUids.includes(person.uid);
+    setFollowingUids(current => wasFollowing
+      ? current.filter(uid => uid !== person.uid)
+      : [...current, person.uid]);
     setError('');
     try {
-      if (followingUids.includes(person.uid)) {
+      if (wasFollowing) {
         await unfollowMember(user.uid, person.uid);
+        setToastMessage('You unfollowed @' + person.username + '.');
       } else {
         await followMember(user.uid, person.uid);
+        setToastMessage('You are now following @' + person.username + '.');
       }
     } catch (err) {
+      setFollowingUids(current => wasFollowing
+        ? [...new Set([...current, person.uid])]
+        : current.filter(uid => uid !== person.uid));
       setError(err instanceof Error ? err.message : 'Follow action failed.');
     } finally {
       followBusyRef.current.delete(person.uid);
@@ -1941,7 +1967,7 @@ function App() {
   const handleExploreTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
     const startY = exploreTouchStartY.current;
     exploreTouchStartY.current = null;
-    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
     if (startY === null || !content || content.scrollTop > 2 || !event.changedTouches.length) return;
     if (event.changedTouches[0].clientY - startY > 76) void refreshExploreFeed();
   };
@@ -2031,6 +2057,7 @@ function App() {
             <button onClick={() => setError('')} aria-label="Dismiss error">×</button>
           </div>
         )}
+        {toastMessage && <div className="pulse-global-toast" role="status" aria-live="polite">{toastMessage}</div>}
 
         {activeTab === 'Chats' && (
           <section className={`pulse-chat-layout ${selectedId ? 'conversation-open' : ''}`}>
@@ -3505,9 +3532,8 @@ function App() {
                 people={people}
                 ownProfile={profile}
                 onFollow={uid => {
-                  void followMember(user.uid, uid).catch(err =>
-                    setError(err instanceof Error ? err.message : 'Could not follow this creator.')
-                  );
+                  const target = people.find(person => person.uid === uid);
+                  if (target) void toggleFollow(target);
                 }}
                 onOpenProfile={openMemberProfile}
               />
