@@ -483,7 +483,7 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
-    const content = document.querySelector('.pulse-content');
+    const content = document.querySelector('.pulse-explore-scroll');
     if (!content) return;
     let previousTop = content.scrollTop;
     const onScroll = () => {
@@ -1932,7 +1932,7 @@ function App() {
   };
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
-    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1
       ? event.touches[0].clientY
       : null;
@@ -2023,7 +2023,7 @@ function App() {
       </header>
       )}
 
-      <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : ''}`}>
+      <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : '' } ${activeTab === 'Explore' ? 'pulse-content-explore' : ''}`}>
 
         {error && (
           <div className="pulse-error" role="alert">
@@ -3467,7 +3467,6 @@ function App() {
           >
             <header className="pulse-explore-heading">
               <div>
-                <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
                 <h1>Explore</h1>
               </div>
               <span className="pulse-explore-heading-note">Discover what’s happening</span>
@@ -3495,6 +3494,7 @@ function App() {
               )}
             </div>
 
+            <div className="pulse-explore-scroll">
             {exploreType === 'Videos' ? (
               <ShortVideoFeed
                 posts={explorePosts}
@@ -3545,6 +3545,16 @@ function App() {
                           <span>@{post.authorUsername || 'member'}</span>
                         </button>
                         <span className="pulse-post-dot">·</span><time>{timestampLabel(post.createdAt) || 'Recently'}</time>
+                        {author && author.uid !== user.uid && !followingUids.includes(author.uid) && (
+                          <button
+                            type="button"
+                            className="pulse-post-follow"
+                            onClick={() => void toggleFollow(author)}
+                            aria-label={`Follow ${author.displayName}`}
+                          >
+                            <UserPlus size={13} aria-hidden="true" /> Follow
+                          </button>
+                        )}
                         {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
                         <button type="button" className="pulse-post-more" aria-label="More post options"
                           onClick={() => setError('More post options will be available in a future update.')}>···</button>
@@ -3604,6 +3614,7 @@ function App() {
                 {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
               </div>
             )}
+            </div>
           </section>
         )}
 
