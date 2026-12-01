@@ -47,7 +47,9 @@ function safeTarget(value) {
   const host = url.hostname.toLowerCase();
   if (url.protocol !== 'https:' || url.username || url.password) return null;
   if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost')
-    || host.endsWith('.local') || host.endsWith('.internal')
+    || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.onion')
+    || host.endsWith('.arpa') || host.endsWith('.nip.io') || host.endsWith('.sslip.io')
+    || host.endsWith('.xip.io') || host.endsWith('.localtest.me')
     || host === 'metadata.google.internal' || /^[0-9.]+$/.test(host)
     || host.includes(':') || host === '0.0.0.0') return null;
   url.hash = '';
@@ -80,8 +82,14 @@ async function readLimited(response, maxBytes) {
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    if (total + value.byteLength > maxBytes) {
+      const remaining = maxBytes - total;
+      if (remaining > 0) chunks.push(value.slice(0, remaining));
+      total = maxBytes;
+      await reader.cancel();
+      break;
+    }
     total += value.byteLength;
-    if (total > maxBytes) { await reader.cancel(); break; }
     chunks.push(value);
   }
   const bytes = new Uint8Array(total);
@@ -95,7 +103,9 @@ export async function onRequestGet({ request, env }) {
   const uid = await verifyFirebaseUser(request, env);
   if (!uid) return json({ error: 'Sign in to load link previews.' }, 401);
   const requestUrl = new URL(request.url);
-  const target = safeTarget(requestUrl.searchParams.get('url') || '');
+  const rawTarget = requestUrl.searchParams.get('url') || '';
+  if (rawTarget.length > 2048) return json({ error: 'The link is too long to preview.' }, 400);
+  const target = safeTarget(rawTarget);
   if (!target) return json({ error: 'Only public HTTPS links can be previewed.' }, 400);
 
   const controller = new AbortController();
@@ -128,8 +138,8 @@ export async function onRequestGet({ request, env }) {
     let image = meta(html, 'og:image');
     if (image) {
       try {
-        const imageUrl = new URL(image, current);
-        image = imageUrl.protocol === 'https:' ? imageUrl.toString() : '';
+        const imageUrl = safeTarget(new URL(image, current).toString());
+        image = imageUrl ? imageUrl.toString() : '';
       } catch { image = ''; }
     }
     return json({ url: current.toString(), title: decodeEntities(title).slice(0, 180), description, siteName: siteName.slice(0, 80), image },
