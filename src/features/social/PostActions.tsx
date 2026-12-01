@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query,
+  collection, deleteDoc, doc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
@@ -96,7 +96,6 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     event.preventDefault();
     const text = draft.trim();
     if (!db || !text || pending) return;
-    if (!db || pending) return;
     setPending(true);
     const commentRef = doc(collection(db, 'posts', postId, 'comments'));
     const notificationRef = doc(collection(db, 'notifications'));
