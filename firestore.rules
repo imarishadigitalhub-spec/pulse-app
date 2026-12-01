@@ -413,14 +413,7 @@ service cloud.firestore {
           && (
             request.resource.data.type == 'text'
             || (
-              request.resource.data.attachmentURL is string
-              && request.resource.data.attachmentURL.size() > 0
-              && request.resource.data.attachmentURL.size() <= 2048
-              && request.resource.data.attachmentURL.matches(
-                '^https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/conversationAttachments%2F'
-                + conversationId + '%2F' + request.auth.uid
-                + '%2F[0-9]+_[A-Za-z0-9._%-]+[?]alt=media&token=.+$'
-              )
+              !request.resource.data.keys().hasAny(['attachmentURL'])
               && request.resource.data.attachmentName is string
               && request.resource.data.attachmentName.size() <= 255
               && request.resource.data.attachmentPath is string
