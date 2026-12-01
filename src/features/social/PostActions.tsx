@@ -70,7 +70,6 @@ remove local bookmark state  async function toggleLike() {
     const notificationRef = doc(collection(db, 'notifications'));
     setPending(true);
     setReposts(current => wasReposted ? current.filter(id => id !== uid) : [...current, uid]);
-    setNotice('');
     try {
       const batch = writeBatch(db);
       if (wasReposted) batch.delete(repostRef);
@@ -103,7 +102,6 @@ remove local bookmark state  async function toggleLike() {
     setComments(current => [...current, optimistic]);
     setDraft('');
     setShowComments(true);
-    setNotice('');
     try {
       const batch = writeBatch(db);
       batch.set(commentRef, { authorUid: uid, authorName, authorUsername, text, createdAt: serverTimestamp() });
