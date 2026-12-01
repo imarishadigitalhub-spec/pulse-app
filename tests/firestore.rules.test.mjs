@@ -671,3 +671,72 @@ test('a comment and its owner notification must be committed together', async ()
   });
   await assertSucceeds(batch.commit());
 });
+
+test('direct conversations require two distinct string participants and timestamps', async () => {
+  await assertSucceeds(aliceDb.doc('conversations/new-direct').set({
+    participants: ['alice', 'outsider'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc('conversations/duplicate-participant').set({
+    participants: ['alice', 'alice'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc('conversations/missing-created-at').set({
+    participants: ['alice', 'outsider'],
+    type: 'direct',
+    updatedAt: new Date(),
+  }));
+});
+
+test('messages must include a server-compatible creation timestamp', async () => {
+  await assertFails(bobDb.doc(
+    `conversations/${conversationId}/messages/missing-created-at`,
+  ).set({
+    senderId: 'bob',
+    text: 'No timestamp',
+    type: 'text',
+  }));
+});
+
+test('text messages cannot smuggle attachment metadata', async () => {
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/text-with-attachment`,
+  ).set({
+    senderId: 'alice',
+    text: 'Not a text-only message',
+    type: 'text',
+    attachmentURL: 'https://example.com/file.png',
+    createdAt: new Date(),
+  }));
+});
+
+test('attachment messages require a Firebase Storage URL scoped to the sender and conversation', async () => {
+  const validMessage = {
+    senderId: 'alice',
+    text: 'photo.png',
+    type: 'image',
+    attachmentURL: 'https://firebasestorage.googleapis.com/v0/b/pulse-app-a5cd3.appspot.com/o/conversationAttachments%2Fconversation-test%2Falice%2F1730000000000_photo.png?alt=media&token=test-token',
+    attachmentName: 'photo.png',
+    attachmentPath: 'conversationAttachments/conversation-test/alice/1730000000000_photo.png',
+    attachmentContentType: 'image/png',
+    attachmentSize: 123,
+    createdAt: new Date(),
+  };
+
+  await assertSucceeds(aliceDb.doc(
+    `conversations/${conversationId}/messages/valid-attachment`,
+  ).set(validMessage));
+
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/foreign-attachment-url`,
+  ).set({
+    ...validMessage,
+    attachmentURL: 'https://example.com/conversationAttachments/file.png',
+  }));
+});
