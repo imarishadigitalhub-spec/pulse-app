@@ -373,6 +373,8 @@ function App() {
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
   const [exploreRefreshing, setExploreRefreshing] = useState(false);
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
+  const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
+  const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
@@ -478,6 +480,22 @@ function App() {
     const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
+    const content = document.querySelector('.pulse-content');
+    if (!content) return;
+    let previousTop = content.scrollTop;
+    const onScroll = () => {
+      const nextTop = content.scrollTop;
+      const delta = nextTop - previousTop;
+      if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
+      else if (delta > 5) setExploreHeaderHidden(true);
+      previousTop = nextTop;
+    };
+    content.addEventListener('scroll', onScroll, { passive: true });
+    return () => content.removeEventListener('scroll', onScroll);
+  }, [activeTab]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const conversationHistoryRef = useRef<string | null>(null);
@@ -3455,7 +3473,7 @@ function App() {
               <span className="pulse-explore-heading-note">Discover what’s happening</span>
             </header>
 
-            <div className="pulse-explore-controls" aria-label="Explore feeds">
+            <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
                   <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
