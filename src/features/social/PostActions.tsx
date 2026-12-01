@@ -35,11 +35,24 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
 
   useEffect(() => {
     if (!db || !postId) return;
+    const publishCount = (metric: 'likes' | 'comments' | 'reposts', count: number) => {
+      window.dispatchEvent(new CustomEvent('pulse:post-engagement', { detail: { postId, metric, count } }));
+    };
     const unsubs: Unsubscribe[] = [
-      onSnapshot(collection(db, 'posts', postId, 'likes'), snap => setLikes(snap.docs.map(item => item.id))),
-      onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => setReposts(snap.docs.map(item => item.id))),
+      onSnapshot(collection(db, 'posts', postId, 'likes'), snap => {
+        setLikes(snap.docs.map(item => item.id));
+        publishCount('likes', snap.size);
+      }),
+      onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => {
+        setReposts(snap.docs.map(item => item.id));
+        publishCount('reposts', snap.size);
+      }),
       onSnapshot(query(collection(db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc')),
-        snap => setComments(snap.docs.map(item => ({ id: item.id, ...item.data() } as CommentItem)))),
+        snap => {
+          const values = snap.docs.map(item => ({ id: item.id, ...item.data() } as CommentItem));
+          setComments(values);
+          publishCount('comments', values.length);
+        }),
       onSnapshot(doc(db, 'users', uid, 'savedPosts', postId), snap => setBookmarked(snap.exists())),
     ];
     return () => unsubs.forEach(unsub => unsub());

@@ -624,6 +624,7 @@ function App() {
     void cleanUnsavedWallpaper(unsavedWallpaperPath);
   };
   const [posts, setPosts] = useState<PulsePost[]>([]);
+  const [postEngagement, setPostEngagement] = useState<Record<string, { likes: number; comments: number; reposts: number }>>({});
   const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentProgress, setAttachmentProgress] = useState(0);
@@ -1510,6 +1511,24 @@ function App() {
     ).slice(0, 8);
   }, [people, exploreSearchQuery]);
 
+  useEffect(() => {
+    const handleEngagement = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId: string; metric: 'likes' | 'comments' | 'reposts'; count: number }>).detail;
+      if (!detail?.postId || !['likes', 'comments', 'reposts'].includes(detail.metric)) return;
+      setPostEngagement(current => ({
+        ...current,
+        [detail.postId]: {
+          likes: current[detail.postId]?.likes ?? 0,
+          comments: current[detail.postId]?.comments ?? 0,
+          reposts: current[detail.postId]?.reposts ?? 0,
+          [detail.metric]: Math.max(0, detail.count),
+        },
+      }));
+    };
+    window.addEventListener('pulse:post-engagement', handleEngagement);
+    return () => window.removeEventListener('pulse:post-engagement', handleEngagement);
+  }, []);
+
   const exploreTrendingTopics = useMemo(() => {
     const topics = new Map<string, { posts: number; score: number }>();
     const now = Date.now();
@@ -1517,9 +1536,12 @@ function App() {
       const matches = post.caption.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? [];
       const uniqueTags = new Set(matches.map(tag => tag.toLowerCase()));
       const metrics = post as PulsePost & { likesCount?: number; commentsCount?: number; repostsCount?: number };
-      const engagement = Math.max(0, Number(metrics.likesCount || 0))
-        + Math.max(0, Number(metrics.commentsCount || 0)) * 2
-        + Math.max(0, Number(metrics.repostsCount || 0)) * 3;
+      const live = postEngagement[post.id];
+      const engagement = live
+        ? live.likes + live.comments * 2 + live.reposts * 3
+        : Math.max(0, Number(metrics.likesCount || 0))
+          + Math.max(0, Number(metrics.commentsCount || 0)) * 2
+          + Math.max(0, Number(metrics.repostsCount || 0)) * 3;
       const created = post.createdAt && typeof post.createdAt === 'object' && 'toDate' in post.createdAt
         ? (post.createdAt as { toDate: () => Date }).toDate().getTime()
         : post.createdAt instanceof Date ? post.createdAt.getTime() : now;
@@ -1535,7 +1557,7 @@ function App() {
       .sort((a, b) => b[1].score - a[1].score || b[1].posts - a[1].posts || a[0].localeCompare(b[0]))
       .slice(0, 6)
       .map(([tag, value]) => [tag, value.posts] as [string, number]);
-  }, [activePosts]);
+  }, [activePosts, postEngagement]);
 
   const visibleProfilePosts = useMemo(() => {
     if (profileContentTab === 'Reposts') return [];
