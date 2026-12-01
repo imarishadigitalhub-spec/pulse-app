@@ -7250,3 +7250,140 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
     margin: 0 -14px;
   }
 }
+
+
+/* PULSE Explore hybrid refresh — dark, compact and mobile-first */
+.pulse-explore-page .pulse-explore-controls {
+  background: rgba(7,10,18,.92) !important;
+  border-bottom: 1px solid rgba(148,163,184,.16) !important;
+  border-radius: 0 !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  transition: transform .22s ease, opacity .22s ease, margin .22s ease;
+  will-change: transform;
+}
+.pulse-explore-page .pulse-explore-controls.is-hidden {
+  transform: translateY(-110%);
+  opacity: 0;
+  pointer-events: none;
+  margin-bottom: -58px !important;
+}
+.pulse-explore-page .pulse-explore-feed-tabs { background: transparent !important; }
+.pulse-explore-page .pulse-explore-feed-tabs button { color: #93a0b5 !important; }
+.pulse-explore-page .pulse-explore-feed-tabs button.is-active { color: #f8fbff !important; }
+.pulse-explore-page .pulse-explore-type-tabs {
+  padding: 10px 12px 11px;
+  gap: 8px;
+  background: rgba(7,10,18,.92);
+}
+.pulse-explore-page .pulse-explore-type-tabs button {
+  min-height: 38px;
+  padding: 8px 18px;
+  border: 1px solid #263247;
+  background: #111827;
+  color: #aebbd0;
+}
+.pulse-explore-page .pulse-explore-type-tabs button.is-active {
+  background: #173d78;
+  border-color: #347fe7;
+  color: #fff;
+}
+.pulse-post-feed { gap: 0 !important; margin: 0 !important; }
+.pulse-post-card-x {
+  display: grid;
+  grid-template-columns: 40px minmax(0,1fr);
+  gap: 11px;
+  max-width: 760px;
+  padding: 17px 2px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(148,163,184,.16) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.pulse-post-avatar-trigger {
+  width: 40px; height: 40px; padding: 0;
+  border: 0; border-radius: 50%; background: transparent;
+}
+.pulse-post-avatar-trigger .pulse-avatar { width: 40px; height: 40px; }
+.pulse-post-main { min-width: 0; }
+.pulse-post-x-header {
+  display: flex; min-width: 0; align-items: center; gap: 6px;
+  color: #8290a6; font-size: 12px;
+}
+.pulse-post-author-button {
+  min-width: 0; display: inline-flex; align-items: baseline; gap: 6px;
+  padding: 0; border: 0; background: transparent; color: inherit; text-align: left;
+}
+.pulse-post-author-button strong {
+  max-width: 44vw; overflow: hidden; color: #f5f7fb;
+  font-size: 14px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap;
+}
+.pulse-post-author-button span {
+  max-width: 26vw; overflow: hidden; color: #8290a6; font-size: 12px;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.pulse-post-dot { flex: 0 0 auto; color: #65738a; }
+.pulse-post-x-header time { flex: 0 0 auto; color: #8290a6; }
+.pulse-post-temporary { margin-left: 2px; color: #65a9ff; font-size: 10px; }
+.pulse-post-more { margin-left: auto; border: 0; background: transparent; color: #8290a6; font-size: 22px; line-height: 1; }
+.pulse-post-card-x .pulse-post-caption {
+  margin: 5px 0 0; color: #e8edf6; font-size: 15px; line-height: 1.52;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.pulse-post-image-open {
+  display: block; width: 100%; margin-top: 10px; padding: 0; overflow: hidden;
+  border: 1px solid rgba(148,163,184,.2); border-radius: 16px;
+  background: #080d17; text-align: left;
+}
+.pulse-post-card-x .pulse-post-media {
+  width: 100%; max-height: 620px; margin-top: 0;
+  border-radius: 0; object-fit: cover;
+}
+.pulse-post-inline-video { margin-top: 10px !important; border: 1px solid rgba(148,163,184,.2); border-radius: 16px; }
+.pulse-post-lightbox { z-index: 100; cursor: zoom-out; }
+.pulse-post-lightbox img { max-width: 96vw; max-height: 84dvh; object-fit: contain; }
+.pulse-post-lightbox-close {
+  position: absolute; top: max(18px,env(safe-area-inset-top)); right: 18px;
+  display: grid; place-items: center; width: 42px; height: 42px;
+  border: 1px solid #ffffff40; border-radius: 50%; background: #111827d9; color: white;
+}
+.pulse-post-actions { margin-top: 8px !important; padding-top: 0 !important; border-top: 0 !important; }
+.pulse-post-action-row {
+  display: flex !important; flex-wrap: nowrap !important; align-items: center;
+  justify-content: space-between; gap: 6px; max-width: 420px;
+}
+.pulse-post-action-row button {
+  min-width: 34px; min-height: 34px; gap: 5px !important; padding: 6px 3px !important;
+  color: #8996aa; font-size: 11px !important;
+}
+.pulse-post-action-row button svg { width: 18px; height: 18px; }
+.pulse-post-action-row button span { margin-left: 1px; font-size: 11px; }
+.pulse-post-action-row button.is-active { color: #62a4ff; }
+.pulse-post-action-row button.pulse-like-active { color: #fb7185; animation: pulse-like-pop .28s ease; }
+.pulse-post-repost-wrap { position: relative; }
+.pulse-post-repost-menu {
+  position: absolute; z-index: 12; left: 0; bottom: calc(100% + 7px);
+  min-width: 142px; padding: 5px; border: 1px solid #2b3850; border-radius: 12px;
+  background: #111827; box-shadow: 0 12px 32px #0008;
+}
+.pulse-post-repost-menu button {
+  width: 100%; justify-content: flex-start; padding: 9px 10px !important;
+  color: #e2e8f0; font-size: 12px !important;
+}
+@keyframes pulse-like-pop { 0%{transform:scale(1)} 45%{transform:scale(1.25)} 100%{transform:scale(1)} }
+.pulse-short-video-feed {
+  width: 100% !important; max-width: none !important;
+  height: calc(100dvh - 110px) !important; min-height: 0 !important;
+  margin: 0 auto !important; border-radius: 0 !important;
+}
+.pulse-short-video-card { min-height: 100% !important; }
+@media(max-width:600px) {
+  .pulse-explore-page { padding-top: 12px; }
+  .pulse-explore-page .pulse-explore-heading { margin-bottom: 9px; }
+  .pulse-explore-page .pulse-explore-heading-note { display:none; }
+  .pulse-post-card-x { padding: 14px 0 12px !important; gap: 9px; }
+  .pulse-post-author-button strong { max-width: 39vw; font-size: 13px; }
+  .pulse-post-author-button span { max-width: 25vw; font-size: 11px; }
+  .pulse-post-action-row { max-width: 100%; }
+  .pulse-post-action-row button { min-width: 30px; }
+}
