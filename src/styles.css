@@ -7387,3 +7387,15 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-post-action-row { max-width: 100%; }
   .pulse-post-action-row button { min-width: 30px; }
 }
+
+.pulse-short-video-heart-burst {
+  position: absolute; z-index: 4; inset: 0; display: grid; place-items: center;
+  color: #fb7185; pointer-events: none; filter: drop-shadow(0 5px 24px #0008);
+  animation: pulse-heart-burst .82s ease both;
+}
+@keyframes pulse-heart-burst {
+  0% { opacity: 0; transform: scale(.3); }
+  28% { opacity: 1; transform: scale(1.16); }
+  65% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.35); }
+}
