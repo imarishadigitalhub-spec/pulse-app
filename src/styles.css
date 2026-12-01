@@ -7557,3 +7557,31 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 @media (prefers-reduced-motion: reduce) {
   .pulse-global-toast { animation: none; }
 }
+
+
+/* Explore discovery, live hashtag trends, skeletons and feed controls */
+.pulse-explore-heading-actions{display:flex;align-items:center;gap:12px}
+.pulse-explore-search-trigger{width:40px;height:40px;display:grid;place-items:center;border:1px solid #27344a;border-radius:50%;background:transparent;color:#dce6f7;cursor:pointer}
+.pulse-explore-search-panel{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 8px;border-bottom:1px solid #283348;background:#0b1220;color:#a9b8cf}
+.pulse-explore-search-panel input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#f7f9ff;font:inherit;font-size:14px}
+.pulse-explore-search-panel input::placeholder{color:#8290a6}
+.pulse-explore-search-panel button{display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;color:#a9b8cf;cursor:pointer}
+.pulse-explore-trending{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:7px 0 11px;scrollbar-width:none}
+.pulse-explore-trending::-webkit-scrollbar{display:none}
+.pulse-explore-trending>span{flex:0 0 auto;color:#8290a6;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.pulse-explore-trending button{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;padding:6px 10px;border:1px solid #29364c;border-radius:999px;background:#111b2b;color:#dce8fb;font-size:12px;font-weight:700;cursor:pointer}
+.pulse-explore-trending button small{color:#7f91ad;font-size:10px}
+.pulse-explore-skeleton{display:grid;grid-template-columns:40px minmax(0,1fr);gap:11px;padding:17px 2px 19px;border-bottom:1px solid rgba(148,163,184,.12)}
+.pulse-explore-skeleton-avatar,.pulse-explore-skeleton div span{display:block;background:linear-gradient(90deg,#172235 20%,#26344a 45%,#172235 70%);background-size:220% 100%;animation:pulse-explore-shimmer 1.35s ease-in-out infinite}
+.pulse-explore-skeleton-avatar{width:40px;height:40px;border-radius:50%}
+.pulse-explore-skeleton div{display:grid;align-content:start;gap:10px;padding-top:4px}
+.pulse-explore-skeleton div span{height:10px;border-radius:8px}
+.pulse-explore-skeleton div span:first-child{width:42%}
+.pulse-explore-skeleton div span:nth-child(2){width:91%}
+.pulse-explore-skeleton div span:last-child{width:68%}
+@keyframes pulse-explore-shimmer{to{background-position:-220% 0}}
+.pulse-explore-floating-actions{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(94px + env(safe-area-inset-bottom));z-index:45;display:flex;flex-direction:column;gap:10px}
+.pulse-explore-floating-actions button{width:46px;height:46px;display:grid;place-items:center;border:1px solid #34445d;border-radius:50%;background:#17243a;color:#eaf2ff;box-shadow:0 8px 24px rgba(0,0,0,.32);cursor:pointer}
+.pulse-explore-floating-actions .pulse-explore-compose-fab{width:52px;height:52px;border-color:#3688ff;background:#2675e8;color:white}
+@media(prefers-reduced-motion:reduce){.pulse-explore-skeleton-avatar,.pulse-explore-skeleton div span{animation:none}}
+@media(max-width:520px){.pulse-explore-heading-actions{gap:8px}.pulse-explore-floating-actions{right:14px;bottom:calc(88px + env(safe-area-inset-bottom))}}

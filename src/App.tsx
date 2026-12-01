@@ -372,6 +372,10 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>('Chats');
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
   const [exploreRefreshing, setExploreRefreshing] = useState(false);
+  const [exploreSearchOpen, setExploreSearchOpen] = useState(false);
+  const [exploreSearchQuery, setExploreSearchQuery] = useState('');
+  const [exploreShowTop, setExploreShowTop] = useState(false);
+  const [postsLoaded, setPostsLoaded] = useState(false);
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
@@ -489,6 +493,7 @@ function App() {
     const onScroll = () => {
       const nextTop = content.scrollTop;
       const delta = nextTop - previousTop;
+      setExploreShowTop(nextTop > 420);
       if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
       else if (delta > 5) setExploreHeaderHidden(true);
       previousTop = nextTop;
@@ -1127,12 +1132,13 @@ function App() {
   useEffect(() => {
     if (!user) {
       setPosts([]);
+      setPostsLoaded(true);
       return;
     }
-
+    setPostsLoaded(false);
     return watchExplorePosts(
-      setPosts,
-      err => setError('Explore posts: ' + err.message),
+      items => { setPosts(items); setPostsLoaded(true); },
+      err => { setError('Explore posts: ' + err.message); setPostsLoaded(true); },
     );
   }, [user]);
 
@@ -1473,6 +1479,30 @@ function App() {
     const offset = (exploreRefreshCount * Math.max(1, Math.floor(filteredPosts.length / 4))) % filteredPosts.length;
     return [...filteredPosts.slice(offset), ...filteredPosts.slice(0, offset)];
   }, [activePosts, exploreFeed, exploreType, followingUids, followerUids, exploreRefreshCount]);
+
+  const exploreDisplayPosts = useMemo(() => {
+    const term = exploreSearchQuery.trim().toLowerCase().replace(/^#/, '');
+    if (!term) return explorePosts;
+    return explorePosts.filter(post => {
+      const caption = post.caption || '';
+      return [caption, post.authorName, post.authorUsername].join(' ').toLowerCase().includes(term)
+        || caption.toLowerCase().includes('#' + term);
+    });
+  }, [explorePosts, exploreSearchQuery]);
+
+  // Trending is derived only from real Firestore posts currently loaded.
+  const exploreTrendingTopics = useMemo(() => {
+    const counts = new Map<string, number>();
+    activePosts.forEach(post => {
+      const matches = post.caption.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? [];
+      new Set(matches.map(tag => tag.toLowerCase())).forEach(tag => {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      });
+    });
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 6);
+  }, [activePosts]);
 
   const visibleProfilePosts = useMemo(() => {
     if (profileContentTab === 'Reposts') return [];
@@ -3496,7 +3526,12 @@ function App() {
               <div>
                 <h1>Explore</h1>
               </div>
-              <span className="pulse-explore-heading-note">Discover what’s happening</span>
+              <div className="pulse-explore-heading-actions">
+                <span className="pulse-explore-heading-note">Discover what’s happening</span>
+                <button type="button" className="pulse-explore-search-trigger"
+                  aria-label="Search Explore" aria-expanded={exploreSearchOpen}
+                  onClick={() => setExploreSearchOpen(value => !value)}><Search size={18} /></button>
+              </div>
             </header>
 
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
@@ -3514,6 +3549,28 @@ function App() {
                     onClick={() => setExploreType(type)}>{type}</button>
                 ))}
               </div>
+              {exploreSearchOpen && (
+                <div className="pulse-explore-search-panel">
+                  <Search size={17} aria-hidden="true" />
+                  <input autoFocus value={exploreSearchQuery}
+                    onChange={event => setExploreSearchQuery(event.target.value)}
+                    onKeyDown={event => { if (event.key === 'Escape') { setExploreSearchOpen(false); setExploreSearchQuery(''); } }}
+                    placeholder="Search posts, people or hashtags" aria-label="Search posts, people or hashtags" />
+                  {exploreSearchQuery && <button type="button" aria-label="Clear search" onClick={() => setExploreSearchQuery('')}><X size={16} /></button>}
+                  <button type="button" aria-label="Close search" onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); }}><X size={17} /></button>
+                </div>
+              )}
+              {!exploreSearchQuery && exploreTrendingTopics.length > 0 && (
+                <div className="pulse-explore-trending" aria-label="Trending hashtags from recent posts">
+                  <span>Trending</span>
+                  {exploreTrendingTopics.map(([tag, count]) => (
+                    <button key={tag} type="button" onClick={() => {
+                      setExploreSearchOpen(true); setExploreSearchQuery(tag);
+                      setExploreFeed('For You'); setExploreType('All');
+                    }}>{tag}<small>{count}</small></button>
+                  ))}
+                </div>
+              )}
               {exploreRefreshing && (
                 <div className="pulse-explore-pull-indicator" role="status" aria-live="polite">
                   <span className="pulse-explore-pull-spinner" /> Updating your feed
@@ -3524,7 +3581,7 @@ function App() {
             <div className="pulse-explore-scroll">
             {exploreType === 'Videos' ? (
               <ShortVideoFeed
-                posts={explorePosts}
+                posts={exploreDisplayPosts}
                 currentUid={user.uid}
                 currentName={displayName}
                 currentUsername={profile?.username || 'member'}
@@ -3556,7 +3613,13 @@ function App() {
             )}
 
             <div className="pulse-post-feed">
-              {explorePosts.map(post => {
+              {!postsLoaded && Array.from({ length: 3 }, (_, index) => (
+                <div className="pulse-explore-skeleton" key={index} aria-hidden="true">
+                  <span className="pulse-explore-skeleton-avatar" />
+                  <div><span /><span /><span /></div>
+                </div>
+              ))}
+              {exploreDisplayPosts.map(post => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
                 return (
                   <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}>
@@ -3608,12 +3671,20 @@ function App() {
                   </article>
                 );
               })}
-              {explorePosts.length === 0 && (
+              {exploreDisplayPosts.length === 0 && postsLoaded && (
                 <div className="pulse-post-empty">
-                  <strong>Nothing here yet</strong>
-                  <span>Try another feed or filter. Posts from the people you follow and your mutual connections will appear here.</span>
+                  <strong>{exploreSearchQuery ? 'No matching posts' : 'You’re all caught up'}</strong>
+                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : 'New posts from your community will appear here as they are shared.'}</span>
                 </div>
               )}
+            </div>
+            <div className="pulse-explore-floating-actions">
+              {exploreShowTop && <button type="button" onClick={() => {
+                document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+              }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
+              <button type="button" className="pulse-explore-compose-fab"
+                onClick={() => { setActiveTab('Create'); setCreateMode('post'); }}
+                aria-label="Create a post"><Plus size={20} /></button>
             </div>
             {viewingPostImage && (
               <div className="pulse-story-viewer pulse-post-lightbox" role="dialog" aria-modal="true"
