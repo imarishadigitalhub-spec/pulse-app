@@ -3,7 +3,7 @@ import {
   addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query,
   serverTimestamp, setDoc, type Unsubscribe,
 } from 'firebase/firestore';
-import { Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
+import { Bookmark, Heart, MessageCircle, Repeat2, Send } from 'lucide-react';
 import { db } from '../../lib/firebase';
 
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; createdAt?: { toDate?: () => Date } };
@@ -18,18 +18,25 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
   const [showComments, setShowComments] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [bookmarked, setBookmarked] = useState(false);
+  const [repostMenuOpen, setRepostMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!db || !postId) return;
-    const base = collection(db, 'posts', postId, 'likes');
-    const repostBase = collection(db, 'posts', postId, 'reposts');
-    const commentBase = query(collection(db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc'));
     const unsubs: Unsubscribe[] = [
-      onSnapshot(base, snap => setLikes(snap.docs.map(item => item.id))),
-      onSnapshot(repostBase, snap => setReposts(snap.docs.map(item => item.id))),
-      onSnapshot(commentBase, snap => setComments(snap.docs.map(item => ({ id: item.id, ...item.data() } as CommentItem)))),
+      onSnapshot(collection(db, 'posts', postId, 'likes'), snap => setLikes(snap.docs.map(item => item.id))),
+      onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => setReposts(snap.docs.map(item => item.id))),
+      onSnapshot(query(collection(db, 'posts', postId, 'comments'), orderBy('createdAt', 'asc')),
+        snap => setComments(snap.docs.map(item => ({ id: item.id, ...item.data() } as CommentItem)))),
     ];
     return () => unsubs.forEach(unsub => unsub());
+  }, [postId]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem('pulse:saved-posts') || '[]') as string[];
+      setBookmarked(saved.includes(postId));
+    } catch { setBookmarked(false); }
   }, [postId]);
 
   async function toggleLike() {
@@ -39,12 +46,14 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
       const ref = doc(db, 'posts', postId, 'likes', uid);
       if (likes.includes(uid)) await deleteDoc(ref);
       else await setDoc(ref, { uid, createdAt: serverTimestamp() });
-    } catch { setNotice('Could not update your like. Check your connection and try again.'); }
+    } catch { setNotice('Could not update your like. Try again.'); }
     finally { setBusy(false); }
   }
 
-  async function toggleRepost() {
+  async function toggleRepost(quote = false) {
     if (!db || busy) return;
+    setRepostMenuOpen(false);
+    if (quote) { setNotice('Quote posts are coming in a future publishing update.'); return; }
     setBusy(true);
     try {
       const ref = doc(db, 'posts', postId, 'reposts', uid);
@@ -74,44 +83,60 @@ export default function PostActions({ postId, uid, authorName, authorUsername }:
     url.searchParams.set('post', postId);
     try {
       if (navigator.share) await navigator.share({ title: 'PULSE post', url: url.toString() });
-      else {
-        await navigator.clipboard.writeText(url.toString());
-        setNotice('Post link copied.');
-      }
+      else { await navigator.clipboard.writeText(url.toString()); setNotice('Post link copied.'); }
     } catch (error) {
       if ((error as Error)?.name !== 'AbortError') setNotice('Sharing is not available on this device.');
     }
   }
 
+  function toggleBookmark() {
+    try {
+      const saved = new Set(JSON.parse(window.localStorage.getItem('pulse:saved-posts') || '[]') as string[]);
+      if (saved.has(postId)) saved.delete(postId); else saved.add(postId);
+      window.localStorage.setItem('pulse:saved-posts', JSON.stringify([...saved]));
+      setBookmarked(saved.has(postId));
+      setNotice(saved.has(postId) ? 'Saved on this device.' : 'Removed from saved posts.');
+    } catch { setNotice('Could not save this post on this device.'); }
+  }
+
   return (
     <div className="pulse-post-actions">
-      <div className="pulse-post-action-row">
-        <button type="button" className={likes.includes(uid) ? 'is-active' : ''} onClick={() => void toggleLike()} disabled={busy} aria-pressed={likes.includes(uid)}>
-          <Heart size={18} fill={likes.includes(uid) ? 'currentColor' : 'none'} /> <span>{likes.length}</span> Like
+      <div className="pulse-post-action-row" aria-label="Post actions">
+        <button type="button" className={showComments ? 'is-active' : ''} onClick={() => setShowComments(value => !value)}
+          aria-label={'Comments, ' + comments.length} title="Comments">
+          <MessageCircle size={18} />{comments.length > 0 && <span>{comments.length}</span>}
         </button>
-        <button type="button" className={showComments ? 'is-active' : ''} onClick={() => setShowComments(value => !value)}>
-          <MessageCircle size={18} /> <span>{comments.length}</span> Comment
+        <div className="pulse-post-repost-wrap">
+          <button type="button" className={reposts.includes(uid) ? 'is-active' : ''} onClick={() => setRepostMenuOpen(value => !value)}
+            disabled={busy} aria-label={'Repost, ' + reposts.length} title="Repost">
+            <Repeat2 size={18} />{reposts.length > 0 && <span>{reposts.length}</span>}
+          </button>
+          {repostMenuOpen && <div className="pulse-post-repost-menu">
+            <button type="button" onClick={() => void toggleRepost(false)}>Repost</button>
+            <button type="button" onClick={() => void toggleRepost(true)}>Quote post</button>
+          </div>}
+        </div>
+        <button type="button" className={likes.includes(uid) ? 'is-active pulse-like-active' : ''} onClick={() => void toggleLike()}
+          disabled={busy} aria-pressed={likes.includes(uid)} aria-label={'Like, ' + likes.length} title="Like">
+          <Heart size={18} fill={likes.includes(uid) ? 'currentColor' : 'none'} />{likes.length > 0 && <span>{likes.length}</span>}
         </button>
-        <button type="button" className={reposts.includes(uid) ? 'is-active' : ''} onClick={() => void toggleRepost()} disabled={busy} aria-pressed={reposts.includes(uid)}>
-          <Repeat2 size={18} /> <span>{reposts.length}</span> Repost
+        <button type="button" onClick={() => void sharePost()} aria-label="Send or share post" title="Send or share"><Send size={18} /></button>
+        <button type="button" className={bookmarked ? 'is-active' : ''} onClick={toggleBookmark}
+          aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove saved post' : 'Save post'} title="Save post">
+          <Bookmark size={18} fill={bookmarked ? 'currentColor' : 'none'} />
         </button>
-        <button type="button" onClick={() => void sharePost()}><Send size={17} /> Share</button>
       </div>
       {notice && <p className="pulse-post-action-notice" role="status">{notice}</p>}
-      {showComments && (
-        <div className="pulse-post-comments">
-          {comments.map(comment => (
-            <div className="pulse-post-comment" key={comment.id}>
-              <strong>@{comment.authorUsername || 'member'}</strong>
-              <span>{comment.text}</span>
-            </div>
-          ))}
-          <form onSubmit={addComment}>
-            <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} placeholder="Write a comment…" aria-label="Write a comment" />
-            <button type="submit" disabled={!draft.trim() || busy}>Post</button>
-          </form>
-        </div>
-      )}
+      {showComments && <div className="pulse-post-comments">
+        {comments.map(comment => <div className="pulse-post-comment" key={comment.id}>
+          <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
+        </div>)}
+        <form onSubmit={addComment}>
+          <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000}
+            placeholder="Write a comment…" aria-label="Write a comment" />
+          <button type="submit" disabled={!draft.trim() || busy}>Post</button>
+        </form>
+      </div>}
     </div>
   );
 }
