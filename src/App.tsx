@@ -3703,8 +3703,8 @@ function App() {
                       </div>
                       {post.caption && (
                         <p className="pulse-post-caption">
-                          {post.caption.split(/(https?:\\/\\/[^\\s]+|#[\\p{L}\\p{N}_]{2,30}|@[a-zA-Z0-9._]{3,30})/gu).map((part, index) => {
-                            if (/^https?:\\/\\//i.test(part)) {
+                          {post.caption.split(/(https?:\/\/[^\s]+|#[\p{L}\p{N}_]{2,30}|@[a-zA-Z0-9._]{3,30})/gu).map((part, index) => {
+                            if (/^https?:\/\//i.test(part)) {
                               return <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a>;
                             }
                             if (part.startsWith('#')) {
