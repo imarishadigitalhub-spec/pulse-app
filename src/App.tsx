@@ -65,6 +65,7 @@ import {
   sendTextMessage,
   uploadConversationAttachment,
   publishPost,
+  publishImageGallery,
   publishInteractivePost,
   watchExplorePosts,
   fetchLatestExplorePosts,
@@ -97,6 +98,8 @@ import {
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
+import ImageCarousel from './features/social/ImageCarousel';
+import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 
@@ -372,6 +375,10 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>('Chats');
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
   const [exploreRefreshing, setExploreRefreshing] = useState(false);
+  const [exploreSearchOpen, setExploreSearchOpen] = useState(false);
+  const [exploreSearchQuery, setExploreSearchQuery] = useState('');
+  const [exploreShowTop, setExploreShowTop] = useState(false);
+  const [postsLoaded, setPostsLoaded] = useState(false);
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
@@ -483,12 +490,13 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
-    const content = document.querySelector('.pulse-content');
+    const content = document.querySelector('.pulse-explore-scroll');
     if (!content) return;
     let previousTop = content.scrollTop;
     const onScroll = () => {
       const nextTop = content.scrollTop;
       const delta = nextTop - previousTop;
+      setExploreShowTop(nextTop > 420);
       if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
       else if (delta > 5) setExploreHeaderHidden(true);
       previousTop = nextTop;
@@ -616,12 +624,20 @@ function App() {
     void cleanUnsavedWallpaper(unsavedWallpaperPath);
   };
   const [posts, setPosts] = useState<PulsePost[]>([]);
+  const [postEngagement, setPostEngagement] = useState<Record<string, { likes: number; comments: number; reposts: number }>>({});
   const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [createCaption, setCreateCaption] = useState('');
   const [createFile, setCreateFile] = useState<File | null>(null);
   const [createFilePreview, setCreateFilePreview] = useState<string | null>(null);
+  const [createImageFiles, setCreateImageFiles] = useState<File[]>([]);
+  const [createImagePreviews, setCreateImagePreviews] = useState<string[]>([]);
+  useEffect(() => {
+    const urls = createImageFiles.map(file => URL.createObjectURL(file));
+    setCreateImagePreviews(urls);
+    return () => urls.forEach(url => URL.revokeObjectURL(url));
+  }, [createImageFiles]);
   const [createTemporary, setCreateTemporary] = useState(false);
 
   useEffect(() => {
@@ -635,6 +651,7 @@ function App() {
   }, [createFile]);
   const [createMode, setCreateMode] = useState<'post' | 'story' | 'video' | 'poll' | 'event' | 'live'>('post');
   const [pollOptions, setPollOptions] = useState(['', '', '', '']);
+  const [pollDurationHours, setPollDurationHours] = useState(24);
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
@@ -712,6 +729,23 @@ function App() {
   const [sending, setSending] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [error, setError] = useState('');
+  const [toastMessage, setToastMessage] = useState('');
+
+  useEffect(() => {
+    let timer: number | undefined;
+    const handlePulseToast = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail;
+      if (typeof message !== 'string' || !message.trim()) return;
+      setToastMessage(message);
+      if (timer !== undefined) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setToastMessage(''), 2800);
+    };
+    window.addEventListener('pulse:toast', handlePulseToast);
+    return () => {
+      window.removeEventListener('pulse:toast', handlePulseToast);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, []);
   // Keep conversation navigation in browser history so Android Back,
   // browser Back and installed-PWA Back return to the previous chat state.
   useEffect(() => {
@@ -1110,12 +1144,13 @@ function App() {
   useEffect(() => {
     if (!user) {
       setPosts([]);
+      setPostsLoaded(true);
       return;
     }
-
+    setPostsLoaded(false);
     return watchExplorePosts(
-      setPosts,
-      err => setError('Explore posts: ' + err.message),
+      items => { setPosts(items); setPostsLoaded(true); },
+      err => { setError('Explore posts: ' + err.message); setPostsLoaded(true); },
     );
   }, [user]);
 
@@ -1457,6 +1492,73 @@ function App() {
     return [...filteredPosts.slice(offset), ...filteredPosts.slice(0, offset)];
   }, [activePosts, exploreFeed, exploreType, followingUids, followerUids, exploreRefreshCount]);
 
+  const exploreDisplayPosts = useMemo(() => {
+    const term = exploreSearchQuery.trim().toLowerCase().replace(/^#/, '');
+    if (!term) return explorePosts;
+    return explorePosts.filter(post => {
+      const caption = post.caption || '';
+      return [caption, post.authorName, post.authorUsername].join(' ').toLowerCase().includes(term)
+        || caption.toLowerCase().includes('#' + term);
+    });
+  }, [explorePosts, exploreSearchQuery]);
+
+  // Trending is derived only from real Firestore posts currently loaded.
+  const exploreSearchPeople = useMemo(() => {
+    const term = exploreSearchQuery.trim().toLowerCase().replace(/^@/, '').replace(/^#/, '');
+    if (!term) return people.slice(0, 8);
+    return people.filter(person =>
+      [person.displayName, person.username].join(' ').toLowerCase().includes(term)
+    ).slice(0, 8);
+  }, [people, exploreSearchQuery]);
+
+  useEffect(() => {
+    const handleEngagement = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId: string; metric: 'likes' | 'comments' | 'reposts'; count: number }>).detail;
+      if (!detail?.postId || !['likes', 'comments', 'reposts'].includes(detail.metric)) return;
+      setPostEngagement(current => ({
+        ...current,
+        [detail.postId]: {
+          likes: current[detail.postId]?.likes ?? 0,
+          comments: current[detail.postId]?.comments ?? 0,
+          reposts: current[detail.postId]?.reposts ?? 0,
+          [detail.metric]: Math.max(0, detail.count),
+        },
+      }));
+    };
+    window.addEventListener('pulse:post-engagement', handleEngagement);
+    return () => window.removeEventListener('pulse:post-engagement', handleEngagement);
+  }, []);
+
+  const exploreTrendingTopics = useMemo(() => {
+    const topics = new Map<string, { posts: number; score: number }>();
+    const now = Date.now();
+    activePosts.forEach(post => {
+      const matches = post.caption.match(/#[\p{L}\p{N}_]{2,30}/gu) ?? [];
+      const uniqueTags = new Set(matches.map(tag => tag.toLowerCase()));
+      const metrics = post as PulsePost & { likesCount?: number; commentsCount?: number; repostsCount?: number };
+      const live = postEngagement[post.id];
+      const engagement = live
+        ? live.likes + live.comments * 2 + live.reposts * 3
+        : Math.max(0, Number(metrics.likesCount || 0))
+          + Math.max(0, Number(metrics.commentsCount || 0)) * 2
+          + Math.max(0, Number(metrics.repostsCount || 0)) * 3;
+      const created = post.createdAt && typeof post.createdAt === 'object' && 'toDate' in post.createdAt
+        ? (post.createdAt as { toDate: () => Date }).toDate().getTime()
+        : post.createdAt instanceof Date ? post.createdAt.getTime() : now;
+      const ageHours = Math.max(0, (now - created) / 3600000);
+      const recency = Math.exp(-ageHours / 72);
+      const score = (1 + Math.log1p(engagement)) * recency;
+      uniqueTags.forEach(tag => {
+        const current = topics.get(tag) || { posts: 0, score: 0 };
+        topics.set(tag, { posts: current.posts + 1, score: current.score + score });
+      });
+    });
+    return [...topics.entries()]
+      .sort((a, b) => b[1].score - a[1].score || b[1].posts - a[1].posts || a[0].localeCompare(b[0]))
+      .slice(0, 6)
+      .map(([tag, value]) => [tag, value.posts] as [string, number]);
+  }, [activePosts, postEngagement]);
+
   const visibleProfilePosts = useMemo(() => {
     if (profileContentTab === 'Reposts') return [];
     if (profileContentTab === 'Media') {
@@ -1575,14 +1677,23 @@ function App() {
     if (!user || followBusyRef.current.has(person.uid)) return;
 
     followBusyRef.current.add(person.uid);
+    const wasFollowing = followingUids.includes(person.uid);
+    setFollowingUids(current => wasFollowing
+      ? current.filter(uid => uid !== person.uid)
+      : [...current, person.uid]);
     setError('');
     try {
-      if (followingUids.includes(person.uid)) {
+      if (wasFollowing) {
         await unfollowMember(user.uid, person.uid);
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'You unfollowed @' + person.username + '.' }));
       } else {
         await followMember(user.uid, person.uid);
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'You are now following @' + person.username + '.' }));
       }
     } catch (err) {
+      setFollowingUids(current => wasFollowing
+        ? [...new Set([...current, person.uid])]
+        : current.filter(uid => uid !== person.uid));
       setError(err instanceof Error ? err.message : 'Follow action failed.');
     } finally {
       followBusyRef.current.delete(person.uid);
@@ -1778,6 +1889,7 @@ function App() {
       if (createMode === 'poll' || createMode === 'event') {
         await publishInteractivePost(user.uid, author, createCaption, createMode, {
           pollOptions,
+          pollDurationHours,
           eventDate,
           eventLocation,
         });
@@ -1785,15 +1897,24 @@ function App() {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
         }
-        await publishPost(
-          user.uid, author, createCaption, createFile,
-          createMode === 'story' || createTemporary,
-          setPublishProgress,
-        );
+        if (createMode === 'post' && createImageFiles.length > 1) {
+          await publishImageGallery(
+            user.uid, author, createCaption, createImageFiles,
+            createTemporary, setPublishProgress,
+          );
+        } else {
+          await publishPost(
+            user.uid, author, createCaption,
+            createMode === 'post' && createImageFiles.length === 1 ? createImageFiles[0] : createFile,
+            createMode === 'story' || createTemporary,
+            setPublishProgress,
+          );
+        }
       }
 
       setCreateCaption('');
       setCreateFile(null);
+      setCreateImageFiles([]);
       setCreateTemporary(false);
       setCreateMode('post');
       setPollOptions(['', '', '', '']);
@@ -1932,7 +2053,7 @@ function App() {
   };
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
-    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1
       ? event.touches[0].clientY
       : null;
@@ -1941,7 +2062,7 @@ function App() {
   const handleExploreTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
     const startY = exploreTouchStartY.current;
     exploreTouchStartY.current = null;
-    const content = event.currentTarget.closest('.pulse-content') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
     if (startY === null || !content || content.scrollTop > 2 || !event.changedTouches.length) return;
     if (event.changedTouches[0].clientY - startY > 76) void refreshExploreFeed();
   };
@@ -2023,7 +2144,7 @@ function App() {
       </header>
       )}
 
-      <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : ''}`}>
+      <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : '' } ${activeTab === 'Explore' ? 'pulse-content-explore' : ''}`}>
 
         {error && (
           <div className="pulse-error" role="alert">
@@ -2031,6 +2152,7 @@ function App() {
             <button onClick={() => setError('')} aria-label="Dismiss error">×</button>
           </div>
         )}
+        {toastMessage && <div className="pulse-global-toast" role="status" aria-live="polite">{toastMessage}</div>}
 
         {activeTab === 'Chats' && (
           <section className={`pulse-chat-layout ${selectedId ? 'conversation-open' : ''}`}>
@@ -3387,6 +3509,13 @@ function App() {
                       ))}
                     </div>
                     <span className="pulse-create-hint">Add at least two different options. Members can vote and change their vote.</span>
+                    <label className="pulse-create-poll-duration">
+                      Poll closes after
+                      <select value={pollDurationHours} onChange={event => setPollDurationHours(Number(event.target.value))}>
+                        <option value={1}>1 hour</option><option value={24}>24 hours</option>
+                        <option value={72}>3 days</option><option value={168}>7 days</option>
+                      </select>
+                    </label>
                   </div>
                 )}
 
@@ -3405,13 +3534,39 @@ function App() {
                   <div className="pulse-create-media">
                     <label className="pulse-create-file">
                       {createMode === 'video' ? <Film size={18} /> : <Camera size={18} />}
-                      {createMode === 'video' ? 'Choose vertical video' : 'Choose photo or video'}
+                      {createMode === 'video' ? 'Choose vertical video' : createMode === 'post' ? 'Choose up to 10 photos' : 'Choose photo or video'}
                       <input
                         type="file"
-                        accept={createMode === 'video' ? 'video/*' : 'image/*,video/*'}
-                        onChange={event => setCreateFile(event.target.files?.[0] || null)}
+                        multiple={createMode === 'post'}
+                        accept={createMode === 'video' ? 'video/*' : createMode === 'post' ? 'image/*' : 'image/*,video/*'}
+                        onChange={event => {
+                          const selected = Array.from(event.target.files || []);
+                          event.currentTarget.value = '';
+                          if (createMode === 'post' && selected.length) {
+                            if (selected.length > 10) { setError('Choose no more than 10 photos.'); return; }
+                            if (selected.some(file => !isImageUpload(file))) { setError('Photo carousels accept images only.'); return; }
+                            if (selected.some(file => file.size > 20 * 1024 * 1024)) { setError('Each photo must be 20 MB or smaller.'); return; }
+                            setCreateImageFiles(selected);
+                            setCreateFile(null);
+                            setError('');
+                          } else {
+                            setCreateImageFiles([]);
+                            setCreateFile(selected[0] || null);
+                          }
+                        }}
                       />
                     </label>
+                    {createImageFiles.length > 0 && (
+                      <div className="pulse-create-gallery-preview">
+                        {createImageFiles.map((file, index) => (
+                          <div className="pulse-create-gallery-thumb" key={file.name + file.size + index}>
+                            <img src={createImagePreviews[index]} alt={`Selected photo ${index + 1}`} />
+                            <span>{index + 1}</span>
+                          </div>
+                        ))}
+                        <button type="button" onClick={() => setCreateImageFiles([])}>Remove all photos</button>
+                      </div>
+                    )}
                     {createFile && (
                       <div className="pulse-selected-file pulse-create-file-preview">
                         {createFilePreview && isImageUpload(createFile) && (
@@ -3467,11 +3622,71 @@ function App() {
           >
             <header className="pulse-explore-heading">
               <div>
-                <span className="pulse-eyebrow">YOUR WORLD ON PULSE</span>
                 <h1>Explore</h1>
               </div>
-              <span className="pulse-explore-heading-note">Discover what’s happening</span>
+              <div className="pulse-explore-heading-actions">
+                <span className="pulse-explore-heading-note">Discover what’s happening</span>
+                <button type="button" className="pulse-explore-search-trigger"
+                  aria-label="Search Explore" aria-expanded={exploreSearchOpen}
+                  onClick={() => setExploreSearchOpen(value => !value)}><Search size={18} /></button>
+              </div>
             </header>
+
+            {exploreSearchOpen && (
+              <div className="pulse-explore-search-overlay" role="dialog" aria-modal="true" aria-label="Search PULSE">
+                <div className="pulse-explore-search-sheet">
+                  <div className="pulse-explore-search-sheet-heading">
+                    <strong>Search PULSE</strong>
+                    <button type="button" aria-label="Close search" onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); }}><X size={21} /></button>
+                  </div>
+                  <label className="pulse-explore-search-field">
+                    <Search size={18} aria-hidden="true" />
+                    <input autoFocus value={exploreSearchQuery}
+                      onChange={event => setExploreSearchQuery(event.target.value)}
+                      placeholder="Search people, posts or hashtags" />
+                    {exploreSearchQuery && <button type="button" aria-label="Clear search" onClick={() => setExploreSearchQuery('')}><X size={16} /></button>}
+                  </label>
+                  {!exploreSearchQuery.trim() && exploreTrendingTopics.length > 0 && (
+                    <section className="pulse-explore-search-section">
+                      <h3>Trending in PULSE</h3>
+                      {exploreTrendingTopics.map(([tag, count]) => (
+                        <button type="button" className="pulse-explore-search-result" key={tag} onClick={() => setExploreSearchQuery(tag)}>
+                          <span><strong>{tag}</strong><small>{count} post{count === 1 ? '' : 's'} mention this topic</small></span><ChevronRight size={17} />
+                        </button>
+                      ))}
+                    </section>
+                  )}
+                  {exploreSearchQuery.trim() && (
+                    <>
+                      <section className="pulse-explore-search-section">
+                        <h3>People</h3>
+                        {exploreSearchPeople.length ? exploreSearchPeople.map(person => (
+                          <button type="button" className="pulse-explore-search-result" key={person.uid}
+                            onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); openMemberProfile(person); }}>
+                            <span className="pulse-explore-search-person">
+                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                              <span><strong>{person.displayName}</strong><small>@{person.username}</small></span>
+                            </span><ChevronRight size={17} />
+                          </button>
+                        )) : <p className="pulse-explore-search-empty">No matching people found.</p>}
+                      </section>
+                      <section className="pulse-explore-search-section">
+                        <h3>Posts</h3>
+                        {exploreDisplayPosts.length ? exploreDisplayPosts.slice(0, 12).map(post => (
+                          <button type="button" className="pulse-explore-search-result" key={post.id}
+                            onClick={() => {
+                              setExploreSearchOpen(false); setExploreFeed('For You'); setExploreType('All');
+                              window.setTimeout(() => document.getElementById('pulse-post-' + post.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+                            }}>
+                            <span><strong>{post.authorName || 'PULSE member'}</strong><small>{post.caption.slice(0, 110) || 'Shared a post'}</small></span><ChevronRight size={17} />
+                          </button>
+                        )) : <p className="pulse-explore-search-empty">No matching posts found.</p>}
+                      </section>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
@@ -3488,6 +3703,17 @@ function App() {
                     onClick={() => setExploreType(type)}>{type}</button>
                 ))}
               </div>
+              {!exploreSearchQuery && exploreTrendingTopics.length > 0 && (
+                <div className="pulse-explore-trending" aria-label="Trending hashtags from recent posts">
+                  <span>Trending</span>
+                  {exploreTrendingTopics.map(([tag, count]) => (
+                    <button key={tag} type="button" onClick={() => {
+                      setExploreSearchOpen(true); setExploreSearchQuery(tag);
+                      setExploreFeed('For You'); setExploreType('All');
+                    }}>{tag}<small>{count}</small></button>
+                  ))}
+                </div>
+              )}
               {exploreRefreshing && (
                 <div className="pulse-explore-pull-indicator" role="status" aria-live="polite">
                   <span className="pulse-explore-pull-spinner" /> Updating your feed
@@ -3495,9 +3721,10 @@ function App() {
               )}
             </div>
 
+            <div className="pulse-explore-scroll">
             {exploreType === 'Videos' ? (
               <ShortVideoFeed
-                posts={explorePosts}
+                posts={exploreDisplayPosts}
                 currentUid={user.uid}
                 currentName={displayName}
                 currentUsername={profile?.username || 'member'}
@@ -3505,9 +3732,8 @@ function App() {
                 people={people}
                 ownProfile={profile}
                 onFollow={uid => {
-                  void followMember(user.uid, uid).catch(err =>
-                    setError(err instanceof Error ? err.message : 'Could not follow this creator.')
-                  );
+                  const target = people.find(person => person.uid === uid);
+                  if (target) void toggleFollow(target);
                 }}
                 onOpenProfile={openMemberProfile}
               />
@@ -3530,7 +3756,13 @@ function App() {
             )}
 
             <div className="pulse-post-feed">
-              {explorePosts.map(post => {
+              {!postsLoaded && Array.from({ length: 3 }, (_, index) => (
+                <div className="pulse-explore-skeleton" key={index} aria-hidden="true">
+                  <span className="pulse-explore-skeleton-avatar" />
+                  <div><span /><span /><span /></div>
+                </div>
+              ))}
+              {exploreDisplayPosts.map(post => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
                 return (
                   <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}>
@@ -3545,39 +3777,90 @@ function App() {
                           <span>@{post.authorUsername || 'member'}</span>
                         </button>
                         <span className="pulse-post-dot">·</span><time>{timestampLabel(post.createdAt) || 'Recently'}</time>
+                        {author && author.uid !== user.uid && !followingUids.includes(author.uid) && (
+                          <button
+                            type="button"
+                            className="pulse-post-follow"
+                            onClick={() => void toggleFollow(author)}
+                            aria-label={`Follow ${author.displayName}`}
+                          >
+                            <UserPlus size={13} aria-hidden="true" /> Follow
+                          </button>
+                        )}
                         {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
                         <button type="button" className="pulse-post-more" aria-label="More post options"
                           onClick={() => setError('More post options will be available in a future update.')}>···</button>
                       </div>
-                      {post.caption && <p className="pulse-post-caption">{post.caption}</p>}
-                      {post.postType === 'image' && post.mediaURL && (
+                      {post.caption && (
+                        <p className="pulse-post-caption">
+                          {post.caption.split(/(https?:\/\/[^\s]+|#[\p{L}\p{N}_]{2,30}|@[a-zA-Z0-9._]{3,30})/gu).map((part, index) => {
+                            if (/^https?:\/\//i.test(part)) {
+                              return <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a>;
+                            }
+                            if (part.startsWith('#')) {
+                              return <button key={index} type="button" className="pulse-inline-tag"
+                                onClick={() => { setExploreSearchOpen(true); setExploreSearchQuery(part); setExploreFeed('For You'); setExploreType('All'); }}>{part}</button>;
+                            }
+                            if (part.startsWith('@')) {
+                              const mentioned = people.find(person => person.username.toLowerCase() === part.slice(1).toLowerCase());
+                              return <button key={index} type="button" className="pulse-inline-mention"
+                                onClick={() => mentioned ? openMemberProfile(mentioned) : (setExploreSearchOpen(true), setExploreSearchQuery(part))}>{part}</button>;
+                            }
+                            return <Fragment key={index}>{part}</Fragment>;
+                          })}
+                        </p>
+                      )}
+                      {(() => {
+                        const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
+                        return firstLink ? <LinkPreview url={firstLink} /> : null;
+                      })()}
+                      {post.quotedPostId && (
+                        <div className="pulse-quoted-post">
+                          <small>Quoted post</small>
+                          <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
+                          <p>{post.quotedCaption || 'Original post'}</p>
+                        </div>
+                      )}
+                      {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
+                        <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={url => setViewingPostImage({ url, caption: post.caption })} />
+                      ) : post.postType === 'image' && post.mediaURL ? (
                         <button type="button" className="pulse-post-image-open"
                           onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })}
                           aria-label="Expand photo">
                           <img className="pulse-post-media" src={post.mediaURL}
                             alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
                         </button>
-                      )}
+                      ) : null}
                       {post.postType === 'video' && post.mediaURL && (
                         <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL}
                           controls playsInline preload="metadata" />
                       )}
                       {(post.postType === 'poll' || post.postType === 'event') && (
                         <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
-                          pollOptions={post.pollOptions} eventDate={post.eventDate} eventLocation={post.eventLocation} />
+                          pollOptions={post.pollOptions} pollEndsAt={post.pollEndsAt} eventDate={post.eventDate} eventLocation={post.eventLocation} />
                       )}
-                      <PostActions postId={post.id} uid={user.uid} authorName={displayName}
-                        authorUsername={profile?.username || 'member'} />
+                      <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
+                        authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
+                        postAuthorUsername={post.authorUsername} postCaption={post.caption}
+                        onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }} />
                     </div>
                   </article>
                 );
               })}
-              {explorePosts.length === 0 && (
+              {exploreDisplayPosts.length === 0 && postsLoaded && (
                 <div className="pulse-post-empty">
-                  <strong>Nothing here yet</strong>
-                  <span>Try another feed or filter. Posts from the people you follow and your mutual connections will appear here.</span>
+                  <strong>{exploreSearchQuery ? 'No matching posts' : exploreFeed === 'Following' ? 'You’re caught up with people you follow' : exploreFeed === 'Friends' ? 'You’re caught up with your friends' : 'You’re all caught up'}</strong>
+                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : exploreFeed === 'Following' ? 'New posts from followed accounts will appear here.' : exploreFeed === 'Friends' ? 'When your friends share something new, it will appear here.' : 'New posts from your community will appear here as they are shared.'}</span>
                 </div>
               )}
+            </div>
+            <div className="pulse-explore-floating-actions">
+              {exploreShowTop && <button type="button" onClick={() => {
+                document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+              }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
+              <button type="button" className="pulse-explore-compose-fab"
+                onClick={() => { setActiveTab('Create'); setCreateMode('post'); }}
+                aria-label="Create a post"><Plus size={20} /></button>
             </div>
             {viewingPostImage && (
               <div className="pulse-story-viewer pulse-post-lightbox" role="dialog" aria-modal="true"
@@ -3604,6 +3887,7 @@ function App() {
                 {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
               </div>
             )}
+            </div>
           </section>
         )}
 
@@ -3733,8 +4017,16 @@ function App() {
                             className="pulse-notification-main"
                             onClick={() => {
                               void markActivityRead(notification);
-                              if (!actor) return;
-                              openMemberProfile(actor);
+                              if (notification.postId) {
+                                setActiveTab('Explore');
+                                window.setTimeout(() => {
+                                  document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({
+                                    behavior: 'smooth', block: 'center',
+                                  });
+                                }, 180);
+                                return;
+                              }
+                              if (actor) openMemberProfile(actor);
                             }}
                           >
                             {actor ? (

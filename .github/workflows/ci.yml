@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Typecheck, build and Firestore rules
+    name: Typecheck, build and Firebase security rules
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -38,8 +38,14 @@ jobs:
       - name: Validate Cloudflare media endpoint syntax
         run: node --check functions/api/media.js
 
+      - name: Validate Cloudflare link preview endpoint syntax
+        run: node --check functions/api/link-preview.js
+
       - name: Build production bundle
         run: npm run build
 
       - name: Test Firestore security rules
         run: npm run test:rules
+
+      - name: Test Firebase Storage security rules
+        run: npx firebase-tools emulators:exec --only firestore,storage --project demo-pulse-storage-rules 'npm run test:storage'

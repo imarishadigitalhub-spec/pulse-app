@@ -6,6 +6,7 @@ import {
   GoogleAuthProvider,
   signInWithRedirect,
   getRedirectResult,
+  signOut,
   sendPasswordResetEmail,
   updateProfile,
   type User
@@ -57,6 +58,8 @@ export default function PhoneAuthGate({ children }: { children: React.ReactNode 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [profileError, setProfileError] = useState('');
+  const [profileSyncing, setProfileSyncing] = useState(false);
 
   useEffect(() => {
     if (!auth) {
@@ -66,39 +69,68 @@ export default function PhoneAuthGate({ children }: { children: React.ReactNode 
 
     let active = true;
 
-    getRedirectResult(auth).catch(err => {
-      if (active) setError(friendlyError(err));
-    });
+    let unsubscribe = () => {};
 
-    const unsubscribe = onAuthStateChanged(auth, async nextUser => {
-      if (active) {
+    // Complete the redirect hand-off before subscribing. The auth-state listener
+    // remains the source of truth for the persisted Firebase session.
+    void (async () => {
+      try {
+        await getRedirectResult(auth);
+      } catch (err) {
+        if (active) setError(friendlyError(err));
+      }
+
+      if (!active) return;
+
+      unsubscribe = onAuthStateChanged(auth, async nextUser => {
+        if (!active) return;
         setChecking(true);
         setError('');
-      }
+        setProfileError('');
+        setUser(nextUser);
 
-      try {
-        // A real account must have its Firestore profile before entering PULSE.
-        if (nextUser) await publishUserProfile(nextUser);
-
-        if (active) setUser(nextUser);
-      } catch (err) {
-        if (active) {
-          setUser(null);
-          setError(
-            'Your account is signed in, but your PULSE profile could not be synchronized. Check your Firestore rules and connection, then sign in again. ' +
-            friendlyError(err)
-          );
+        if (!nextUser) {
+          setProfileSyncing(false);
+          setChecking(false);
+          return;
         }
-      } finally {
-        if (active) setChecking(false);
-      }
-    });
+
+        setProfileSyncing(true);
+        try {
+          await publishUserProfile(nextUser);
+        } catch (err) {
+          if (active) {
+            // Keep the authenticated Firebase user. A Firestore profile failure
+            // must not silently turn a successful sign-in into a signed-out UI.
+            setProfileError(friendlyError(err));
+          }
+        } finally {
+          if (active) {
+            setProfileSyncing(false);
+            setChecking(false);
+          }
+        }
+      });
+    })();
 
     return () => {
       active = false;
       unsubscribe();
     };
   }, []);
+
+  const retryProfileSync = async () => {
+    if (!auth?.currentUser) return;
+    setProfileSyncing(true);
+    setProfileError('');
+    try {
+      await publishUserProfile(auth.currentUser);
+    } catch (err) {
+      setProfileError(friendlyError(err));
+    } finally {
+      setProfileSyncing(false);
+    }
+  };
 
   const changeMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -173,7 +205,31 @@ export default function PhoneAuthGate({ children }: { children: React.ReactNode 
     );
   }
 
-  if (user) return <>{children}</>;
+  if (user && !profileError) return <>{children}</>;
+
+  if (user && profileError) {
+    return (
+      <main className="auth-screen">
+        <section className="auth-card pulse-auth-card">
+          <div className="auth-brand-icon"><MessageCircle size={36} strokeWidth={2.6} /><span>•••</span></div>
+          <div className="auth-brand-name">PULSE</div>
+          <div className="auth-intro">
+            <h1>You're signed in.</h1>
+            <p>Your Google account was authenticated, but PULSE could not finish preparing your profile.</p>
+          </div>
+          <p className="auth-error" role="alert">{profileError}</p>
+          <button type="button" className="auth-submit" onClick={retryProfileSync} disabled={profileSyncing}>
+            {profileSyncing ? <LoaderCircle className="spin" size={18} /> : null}
+            {profileSyncing ? 'Retrying profile setup...' : 'Retry profile setup'}
+          </button>
+          <button type="button" className="pulse-text-button" onClick={() => auth && signOut(auth)} disabled={profileSyncing}>
+            Sign out
+          </button>
+          <div className="auth-privacy"><ShieldCheck size={15} /> Your Firebase account remains signed in while this is resolved.</div>
+        </section>
+      </main>
+    );
+  }
 
   const isRegister = mode === 'register';
   const isReset = mode === 'reset';

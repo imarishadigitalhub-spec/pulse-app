@@ -3,6 +3,18 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function validGalleryItem(item, uid) {
+      return item is map
+        && item.keys().hasOnly(['url', 'path', 'type'])
+        && item.keys().hasAll(['url', 'path', 'type'])
+        && item.url is string
+        && item.url.size() > 0
+        && item.path is string
+        && item.path.matches('postMedia/' + uid + '/.*')
+        && item.type is string
+        && item.type.matches('image/.*');
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -149,6 +161,17 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
 
+      match /savedPosts/{postId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['postId', 'savedAt'])
+          && request.resource.data.postId == postId
+          && request.resource.data.savedAt is timestamp
+          && exists(/databases/$(database)/documents/posts/$(postId));
+        allow delete: if isOwner(uid);
+        allow update: if false;
+      }
+
       match /following/{targetUid} {
         allow read: if isOwner(uid);
 
@@ -249,6 +272,7 @@ service cloud.firestore {
         && request.resource.data.followingUid is string
         && request.resource.data.followingUid != request.auth.uid
         && relationshipId == request.auth.uid + '_' + request.resource.data.followingUid
+        && request.resource.data.createdAt is timestamp
         && request.resource.data.keys().hasOnly([
           'followerUid', 'followingUid', 'createdAt'
         ])
@@ -272,34 +296,58 @@ service cloud.firestore {
         && resource.data.recipientUid == request.auth.uid;
 
       allow create: if signedIn()
-        && request.resource.data.keys().hasAll([
-          'recipientUid', 'actorUid', 'type',
-          'relationshipId', 'createdAt', 'readAt'
-        ])
-        && request.resource.data.keys().hasOnly([
-          'recipientUid', 'actorUid', 'type',
-          'relationshipId', 'createdAt', 'readAt'
-        ])
         && request.resource.data.recipientUid is string
         && request.resource.data.recipientUid != request.auth.uid
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.type == 'follow'
-        && request.resource.data.relationshipId
-          == request.auth.uid + '_' + request.resource.data.recipientUid
+        && request.resource.data.type in ['follow', 'like', 'comment', 'repost']
         && request.resource.data.createdAt is timestamp
         && request.resource.data.readAt == null
-        && !exists(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        )
-        && existsAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        )
-        && getAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        ).data.followerUid == request.auth.uid
-        && getAfter(
-          /databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)
-        ).data.followingUid == request.resource.data.recipientUid;
+        && (
+          (
+            request.resource.data.type == 'follow'
+            && request.resource.data.keys().hasOnly([
+              'recipientUid', 'actorUid', 'type', 'relationshipId', 'createdAt', 'readAt'
+            ])
+            && request.resource.data.relationshipId == request.auth.uid + '_' + request.resource.data.recipientUid
+            && !exists(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
+            && existsAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
+            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followerUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followingUid == request.resource.data.recipientUid
+          )
+          || (
+            request.resource.data.type in ['like', 'comment', 'repost']
+            && request.resource.data.keys().hasOnly([
+              'recipientUid', 'actorUid', 'type', 'postId', 'relationshipId', 'createdAt', 'readAt'
+            ])
+            && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
+            && (
+              get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.resource.data.recipientUid
+              || (
+                getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
+              )
+            )
+            && (
+              (
+                request.resource.data.type == 'like'
+                && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_like'
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid))
+              )
+              || (
+                request.resource.data.type == 'repost'
+                && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_repost'
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/reposts/$(request.auth.uid))
+              )
+              || (
+                request.resource.data.type == 'comment'
+                && request.resource.data.relationshipId is string
+                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
+                && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+              )
+            )
+          )
+        );
 
       allow update: if signedIn()
         && resource.data.recipientUid == request.auth.uid
@@ -329,7 +377,12 @@ service cloud.firestore {
         && request.resource.data.type == 'direct'
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] is string
+        && request.resource.data.participants[1] is string
+        && request.resource.data.participants[0] != request.resource.data.participants[1]
         && request.auth.uid in request.resource.data.participants
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly([
           'participants', 'type', 'createdAt', 'updatedAt'
         ]);
@@ -346,15 +399,28 @@ service cloud.firestore {
           && request.resource.data.type in ['text', 'image', 'video', 'document']
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 5000
+          && request.resource.data.createdAt is timestamp
           && (
             request.resource.data.type != 'text'
-            || request.resource.data.text.size() > 0
+            || (
+              request.resource.data.text.size() > 0
+              && !request.resource.data.keys().hasAny([
+                'attachmentURL', 'attachmentName', 'attachmentPath',
+                'attachmentContentType', 'attachmentSize'
+              ])
+            )
           )
           && (
             request.resource.data.type == 'text'
             || (
               request.resource.data.attachmentURL is string
               && request.resource.data.attachmentURL.size() > 0
+              && request.resource.data.attachmentURL.size() <= 2048
+              && request.resource.data.attachmentURL.matches(
+                '^https://firebasestorage[.]googleapis[.]com/v0/b/[^/]+/o/conversationAttachments%2F'
+                + conversationId + '%2F' + request.auth.uid
+                + '%2F[0-9]+_[A-Za-z0-9._%-]+[?]alt=media&token=.+$'
+              )
               && request.resource.data.attachmentName is string
               && request.resource.data.attachmentName.size() <= 255
               && request.resource.data.attachmentPath is string
@@ -507,7 +573,8 @@ service cloud.firestore {
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
         && request.resource.data.createdAt is timestamp
         && (
-          request.resource.data.expiresAt == null
+          !request.resource.data.keys().hasAny(['expiresAt'])
+          || request.resource.data.expiresAt == null
           || request.resource.data.expiresAt is timestamp
         )
         && (
@@ -516,6 +583,47 @@ service cloud.firestore {
             && !request.resource.data.keys().hasAny([
               'mediaURL', 'mediaPath', 'mediaType'
             ])
+            && (
+              !request.resource.data.keys().hasAny([
+                'quotedPostId', 'quotedOwnerUid', 'quotedAuthorName',
+                'quotedAuthorUsername', 'quotedCaption'
+              ])
+              || (
+                request.resource.data.keys().hasAll([
+                  'quotedPostId', 'quotedOwnerUid', 'quotedAuthorName',
+                  'quotedAuthorUsername', 'quotedCaption'
+                ])
+                && request.resource.data.quotedPostId is string
+                && request.resource.data.quotedOwnerUid is string
+                && request.resource.data.quotedAuthorName is string
+                && request.resource.data.quotedAuthorUsername is string
+                && request.resource.data.quotedCaption is string
+                && request.resource.data.quotedCaption.size() <= 2200
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.ownerUid == request.resource.data.quotedOwnerUid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.authorName == request.resource.data.quotedAuthorName
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.authorUsername == request.resource.data.quotedAuthorUsername
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.quotedPostId)).data.caption == request.resource.data.quotedCaption
+              )
+            )
+          )
+          || (
+            request.resource.data.postType == 'image'
+            && request.resource.data.mediaItems is list
+            && request.resource.data.mediaItems.size() >= 2
+            && request.resource.data.mediaItems.size() <= 10
+            && validGalleryItem(request.resource.data.mediaItems[0], request.auth.uid)
+            && validGalleryItem(request.resource.data.mediaItems[1], request.auth.uid)
+            && (request.resource.data.mediaItems.size() < 3 || validGalleryItem(request.resource.data.mediaItems[2], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 4 || validGalleryItem(request.resource.data.mediaItems[3], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 5 || validGalleryItem(request.resource.data.mediaItems[4], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 6 || validGalleryItem(request.resource.data.mediaItems[5], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 7 || validGalleryItem(request.resource.data.mediaItems[6], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 8 || validGalleryItem(request.resource.data.mediaItems[7], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 9 || validGalleryItem(request.resource.data.mediaItems[8], request.auth.uid))
+            && (request.resource.data.mediaItems.size() < 10 || validGalleryItem(request.resource.data.mediaItems[9], request.auth.uid))
+            && !request.resource.data.keys().hasAny(['mediaURL', 'mediaPath', 'mediaType'])
+
           )
           || (
             request.resource.data.postType == 'image'
@@ -541,6 +649,8 @@ service cloud.firestore {
           )
           || (
             request.resource.data.postType == 'poll'
+            && request.resource.data.pollEndsAt is timestamp
+            && request.resource.data.pollEndsAt > request.time
             && request.resource.data.pollOptions is list
             && request.resource.data.pollOptions.size() >= 2
             && request.resource.data.pollOptions.size() <= 4
@@ -580,8 +690,10 @@ service cloud.firestore {
         )
         && request.resource.data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
-          'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
-          'pollOptions', 'eventDate', 'eventLocation', 'createdAt', 'expiresAt'
+          'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType', 'mediaItems',
+          'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
+          'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
+          'quotedCaption', 'createdAt', 'expiresAt'
         ]);
 
       // Post editing is not implemented yet. Owners may delete their posts.
@@ -616,7 +728,8 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly([
-            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt'
+            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt',
+            'replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'
           ])
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.authorName is string
@@ -629,7 +742,20 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
-          && request.resource.data.createdAt is timestamp;
+          && request.resource.data.createdAt is timestamp
+          && (
+            !request.resource.data.keys().hasAny(['replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'])
+            || (
+              request.resource.data.keys().hasAll(['replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'])
+              && request.resource.data.replyToCommentId is string
+              && request.resource.data.replyToAuthorUid is string
+              && request.resource.data.replyToAuthorUsername is string
+              && exists(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId))
+              && get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.authorUid == request.resource.data.replyToAuthorUid
+              && get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.authorUsername == request.resource.data.replyToAuthorUsername
+              && !get(/databases/$(database)/documents/posts/$(postId)/comments/$(request.resource.data.replyToCommentId)).data.keys().hasAny(['replyToCommentId'])
+            )
+          );
         allow update: if false;
         allow delete: if signedIn()
           && resource.data.authorUid == request.auth.uid;
@@ -640,6 +766,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && request.auth.uid == memberUid
           && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'poll'
+          && get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt is timestamp
+          && request.time < get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt
           && request.resource.data.keys().hasOnly(['uid', 'optionIndex', 'createdAt'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.optionIndex is int
@@ -648,6 +776,9 @@ service cloud.firestore {
           && request.resource.data.createdAt is timestamp;
         allow update: if signedIn()
           && request.auth.uid == memberUid
+          && get(/databases/$(database)/documents/posts/$(postId)).data.postType == 'poll'
+          && get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt is timestamp
+          && request.time < get(/databases/$(database)/documents/posts/$(postId)).data.pollEndsAt
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['optionIndex', 'createdAt'])
           && request.resource.data.optionIndex is int
           && request.resource.data.optionIndex >= 0

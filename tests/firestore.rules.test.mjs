@@ -402,17 +402,151 @@ test('a member can publish a comment using their own public profile identity', a
   }));
 });
 
+
+test('members can publish quote posts with an exact original-post snapshot', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/source-post').set({
+      ownerUid: 'bob',
+      authorName: 'Bob',
+      authorUsername: 'bob',
+      caption: 'Original source text',
+      postType: 'text',
+      createdAt: new Date(),
+      expiresAt: null,
+    });
+  });
+
+  await assertSucceeds(aliceDb.doc('posts/valid-quote').set({
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'My thoughts',
+    postType: 'text',
+    quotedPostId: 'source-post',
+    quotedOwnerUid: 'bob',
+    quotedAuthorName: 'Bob',
+    quotedAuthorUsername: 'bob',
+    quotedCaption: 'Original source text',
+    createdAt: new Date(),
+    expiresAt: null,
+  }));
+});
+
+test('quote posts cannot fabricate the original author or caption', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/source-post').set({
+      ownerUid: 'bob',
+      authorName: 'Bob',
+      authorUsername: 'bob',
+      caption: 'Original source text',
+      postType: 'text',
+      createdAt: new Date(),
+      expiresAt: null,
+    });
+  });
+
+  await assertFails(aliceDb.doc('posts/fake-quote').set({
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'My thoughts',
+    postType: 'text',
+    quotedPostId: 'source-post',
+    quotedOwnerUid: 'bob',
+    quotedAuthorName: 'Someone else',
+    quotedAuthorUsername: 'bob',
+    quotedCaption: 'Fabricated text',
+    createdAt: new Date(),
+    expiresAt: null,
+  }));
+});
+
+
+
+test('members can reply to an existing top-level comment on the same post', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-one/comments/root-comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Original comment', createdAt: new Date(),
+    });
+  });
+  await assertSucceeds(bobDb.doc('posts/post-one/comments/reply-one').set({
+    authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'A useful reply', replyToCommentId: 'root-comment',
+    replyToAuthorUid: 'alice', replyToAuthorUsername: 'alice',
+    createdAt: new Date(),
+  }));
+});
+
+test('comment replies cannot forge the parent author', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-one/comments/root-comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Original comment', createdAt: new Date(),
+    });
+  });
+  await assertFails(bobDb.doc('posts/post-one/comments/fake-reply').set({
+    authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'Forged reply', replyToCommentId: 'root-comment',
+    replyToAuthorUid: 'outsider', replyToAuthorUsername: 'outsider',
+    createdAt: new Date(),
+  }));
+});
+
+test('members can publish a multi-image gallery with 2 to 10 owned image items', async () => {
+  const mediaItems = [0, 1, 2].map(index => ({
+    url: `https://media.example.test/photo-${index}.jpg`,
+    path: `postMedia/alice/gallery-${index}.jpg`,
+    type: 'image/jpeg',
+  }));
+  await assertSucceeds(aliceDb.doc('posts/gallery-one').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Photo story', postType: 'image',
+    mediaItems, createdAt: new Date(), expiresAt: null,
+  }));
+});
+
+test('gallery posts cannot reference another member media path, including later slides', async () => {
+  const foreignItems = Array.from({ length: 5 }, (_, index) => ({
+    url: `https://media.example.test/photo-${index}.jpg`,
+    path: `postMedia/${index === 4 ? 'bob' : 'alice'}/photo-${index}.jpg`,
+    type: 'image/jpeg',
+  }));
+  await assertFails(aliceDb.doc('posts/foreign-gallery').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    authorPhotoURL: '', caption: 'Not mine', postType: 'image',
+    mediaItems: foreignItems, createdAt: new Date(), expiresAt: null,
+  }));
+});
+
 test('poll owners can accept member votes and reject out-of-range options', async () => {
   await assertSucceeds(aliceDb.doc('posts/poll-one').set({
     ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
     authorPhotoURL: '', caption: 'Which feature next?', postType: 'poll',
-    pollOptions: ['Stories', 'Polls'], createdAt: new Date(), expiresAt: null,
+    pollOptions: ['Stories', 'Polls'], pollEndsAt: new Date(Date.now() + 86400000), createdAt: new Date(), expiresAt: null,
   }));
   await assertSucceeds(bobDb.doc('posts/poll-one/votes/bob').set({
     uid: 'bob', optionIndex: 1, createdAt: new Date(),
   }));
   await assertFails(aliceDb.doc('posts/poll-one/votes/outsider').set({
     uid: 'outsider', optionIndex: 4, createdAt: new Date(),
+  }));
+});
+
+
+test('members cannot vote after a poll has closed', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/closed-poll').set({
+      ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      authorPhotoURL: '', caption: 'Closed?', postType: 'poll',
+      pollOptions: ['Yes', 'No'], pollEndsAt: new Date(Date.now() - 1000),
+      createdAt: new Date(), expiresAt: null,
+    });
+  });
+  await assertFails(bobDb.doc('posts/closed-poll/votes/bob').set({
+    uid: 'bob', optionIndex: 0, createdAt: new Date(),
   }));
 });
 
@@ -428,5 +562,181 @@ test('members can RSVP to events with a valid response', async () => {
   }));
   await assertFails(bobDb.doc('posts/event-one/rsvps/bob').set({
     uid: 'bob', status: 'maybe', updatedAt: new Date(),
+  }));
+});
+
+
+test('a member can save and remove a post in their private saved-posts collection', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-saved').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Save this post',
+    });
+  });
+
+  const saved = aliceDb.doc('users/alice/savedPosts/post-saved');
+  await assertSucceeds(saved.set({ postId: 'post-saved', savedAt: new Date() }));
+  await assertSucceeds(saved.get());
+  await assertSucceeds(saved.delete());
+  await assertFails(bobDb.doc('users/alice/savedPosts/post-saved').get());
+  await assertFails(bobDb.doc('users/alice/savedPosts/post-saved').delete());
+});
+
+test('saved posts must reference an existing post and cannot be forged', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-real').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Real post',
+    });
+  });
+
+  await assertFails(aliceDb.doc('users/alice/savedPosts/missing-post').set({
+    postId: 'missing-post', savedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/savedPosts/post-real').set({
+    postId: 'different-post', savedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/savedPosts/post-real').set({
+    postId: 'post-real', savedAt: new Date(), extra: 'not allowed',
+  }));
+});
+
+test('a like and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-liked').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Like this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-liked/likes/alice'), {
+    uid: 'alice', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/like-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'like',
+    postId: 'post-liked', relationshipId: 'post-liked_alice_like',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('a like notification cannot be created without its matching like', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-liked').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Like this post',
+    });
+  });
+
+  await assertFails(aliceDb.doc('notifications/like-without-like').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'like',
+    postId: 'post-liked', relationshipId: 'post-liked_alice_like',
+    createdAt: new Date(), readAt: null,
+  }));
+});
+
+
+test('a repost and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-reposted').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Repost this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-reposted/reposts/alice'), {
+    uid: 'alice', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/repost-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'repost',
+    postId: 'post-reposted', relationshipId: 'post-reposted_alice_repost',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('a comment and its owner notification must be committed together', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc('posts/post-commented').set({
+      ownerUid: 'bob', postType: 'text', caption: 'Comment on this post',
+    });
+  });
+
+  const batch = aliceDb.batch();
+  batch.set(aliceDb.doc('posts/post-commented/comments/comment-atomic'), {
+    authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    text: 'A real comment', createdAt: new Date(),
+  });
+  batch.set(aliceDb.doc('notifications/comment-notification'), {
+    recipientUid: 'bob', actorUid: 'alice', type: 'comment',
+    postId: 'post-commented', relationshipId: 'comment-atomic',
+    createdAt: new Date(), readAt: null,
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test('direct conversations require two distinct string participants and timestamps', async () => {
+  await assertSucceeds(aliceDb.doc('conversations/new-direct').set({
+    participants: ['alice', 'outsider'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc('conversations/duplicate-participant').set({
+    participants: ['alice', 'alice'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc('conversations/missing-created-at').set({
+    participants: ['alice', 'outsider'],
+    type: 'direct',
+    updatedAt: new Date(),
+  }));
+});
+
+test('messages must include a server-compatible creation timestamp', async () => {
+  await assertFails(bobDb.doc(
+    `conversations/${conversationId}/messages/missing-created-at`,
+  ).set({
+    senderId: 'bob',
+    text: 'No timestamp',
+    type: 'text',
+  }));
+});
+
+test('text messages cannot smuggle attachment metadata', async () => {
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/text-with-attachment`,
+  ).set({
+    senderId: 'alice',
+    text: 'Not a text-only message',
+    type: 'text',
+    attachmentURL: 'https://example.com/file.png',
+    createdAt: new Date(),
+  }));
+});
+
+test('attachment messages require a Firebase Storage URL scoped to the sender and conversation', async () => {
+  const validMessage = {
+    senderId: 'alice',
+    text: 'photo.png',
+    type: 'image',
+    attachmentURL: 'https://firebasestorage.googleapis.com/v0/b/pulse-app-a5cd3.appspot.com/o/conversationAttachments%2Fconversation-test%2Falice%2F1730000000000_photo.png?alt=media&token=test-token',
+    attachmentName: 'photo.png',
+    attachmentPath: 'conversationAttachments/conversation-test/alice/1730000000000_photo.png',
+    attachmentContentType: 'image/png',
+    attachmentSize: 123,
+    createdAt: new Date(),
+  };
+
+  await assertSucceeds(aliceDb.doc(
+    `conversations/${conversationId}/messages/valid-attachment`,
+  ).set(validMessage));
+
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/foreign-attachment-url`,
+  ).set({
+    ...validMessage,
+    attachmentURL: 'https://example.com/conversationAttachments/file.png',
   }));
 });

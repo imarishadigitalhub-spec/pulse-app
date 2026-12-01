@@ -66,6 +66,7 @@ export type PulseNotification = {
   actorUid: string;
   type: 'follow' | 'like' | 'comment' | 'mention' | 'repost';
   relationshipId?: string;
+  postId?: string;
   createdAt?: unknown;
   readAt?: unknown | null;
 };
@@ -325,11 +326,18 @@ export type PulsePost = {
   caption: string;
   postType: 'text' | 'image' | 'video' | 'poll' | 'event';
   pollOptions?: string[];
+  pollEndsAt?: unknown;
   eventDate?: unknown;
   eventLocation?: string;
   mediaURL?: string;
   mediaPath?: string;
   mediaType?: string;
+  mediaItems?: Array<{ url: string; path: string; type: string }>;
+  quotedPostId?: string;
+  quotedOwnerUid?: string;
+  quotedAuthorName?: string;
+  quotedAuthorUsername?: string;
+  quotedCaption?: string;
   createdAt?: unknown;
   expiresAt?: unknown;
 };
@@ -1096,6 +1104,50 @@ export async function uploadConversationAttachment(
   }
 }
 
+/** Publish a swipeable gallery of 2–10 images as one post. */
+export async function publishImageGallery(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  files: File[],
+  expiresAfter24Hours: boolean,
+  onProgress?: (percentage: number) => void,
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before publishing.');
+  const value = caption.trim();
+  if (!files || files.length < 2 || files.length > 10) {
+    throw new Error('Choose between 2 and 10 photos for a carousel.');
+  }
+  if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
+  for (const file of files) {
+    if (!publicMediaContentType(file).startsWith('image/')) throw new Error('Carousels support image files only.');
+    if (file.size > 20 * 1024 * 1024) throw new Error('Each photo must be 20 MB or smaller.');
+  }
+  const uploadedItems: Array<{ url: string; path: string; type: string }> = [];
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    const type = publicMediaContentType(file);
+    const uploaded = await uploadPublicMedia(uid, file, 'postMedia', percentage => {
+      const overall = Math.round(((index + percentage / 100) / files.length) * 100);
+      onProgress?.(overall);
+    });
+    uploadedItems.push({ url: uploaded.url, path: uploaded.path, type });
+  }
+  await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: author.displayName,
+    authorUsername: author.username,
+    authorPhotoURL: author.photoURL || '',
+    caption: value,
+    postType: 'image',
+    mediaItems: uploadedItems,
+    createdAt: serverTimestamp(),
+    expiresAt: expiresAfter24Hours
+      ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
+      : null,
+  });
+}
+
 /** Publish a real post owned by the signed-in member. */
 export async function publishPost(
   uid: string,
@@ -1155,7 +1207,7 @@ export async function publishInteractivePost(
   author: { displayName: string; username: string; photoURL?: string },
   caption: string,
   kind: 'poll' | 'event',
-  details: { pollOptions?: string[]; eventDate?: string; eventLocation?: string },
+  details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
 ): Promise<void> {
   if (!uid) throw new Error('Sign in before publishing.');
   const value = caption.trim();
@@ -1179,7 +1231,12 @@ export async function publishInteractivePost(
     if (new Set(options.map(item => item.toLowerCase())).size !== options.length) {
       throw new Error('Poll options must be different.');
     }
-    await addDoc(collection(database(), 'posts'), { ...base, pollOptions: options });
+    const duration = details.pollDurationHours ?? 24;
+    if (![1, 24, 72, 168].includes(duration)) throw new Error('Choose a supported poll duration.');
+    await addDoc(collection(database(), 'posts'), {
+      ...base, pollOptions: options,
+      pollEndsAt: Timestamp.fromDate(new Date(Date.now() + duration * 60 * 60 * 1000)),
+    });
     return;
   }
 
@@ -1194,6 +1251,36 @@ export async function publishInteractivePost(
     ...base,
     eventDate: Timestamp.fromDate(eventDate),
     eventLocation: details.eventLocation.trim().slice(0, 120),
+  });
+}
+
+/** Publish a text quote post linked to an existing post. */
+export async function publishQuotePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  quoteText: string,
+  original: { id: string; ownerUid: string; authorName: string; authorUsername: string; caption: string },
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before quoting a post.');
+  if (!original.id || !original.ownerUid || !original.authorName || !original.authorUsername) {
+    throw new Error('The original post could not be verified.');
+  }
+  const value = quoteText.trim();
+  if (value.length > 2200) throw new Error('Your quote must be 2,200 characters or fewer.');
+  await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: author.displayName,
+    authorUsername: author.username,
+    authorPhotoURL: author.photoURL || '',
+    caption: value,
+    postType: 'text',
+    quotedPostId: original.id,
+    quotedOwnerUid: original.ownerUid,
+    quotedAuthorName: original.authorName,
+    quotedAuthorUsername: original.authorUsername,
+    quotedCaption: original.caption || '',
+    createdAt: serverTimestamp(),
+    expiresAt: null,
   });
 }
 

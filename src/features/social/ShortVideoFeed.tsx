@@ -144,6 +144,7 @@ function ShortVideoCard({
         <PostActions
           postId={post.id}
           uid={currentUid}
+          ownerUid={post.ownerUid}
           authorName={currentName}
           authorUsername={currentUsername}
         />
