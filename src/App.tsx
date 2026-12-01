@@ -3588,6 +3588,8 @@ function App() {
                 {viewingPostImage.caption && <p>{viewingPostImage.caption}</p>}
               </div>
             )}
+              </>
+            )}
             {viewingStory && (
               <div className="pulse-story-viewer" role="dialog" aria-modal="true" aria-label="PULSE Story">
                 <div className="pulse-story-viewer-top">
