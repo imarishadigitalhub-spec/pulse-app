@@ -4683,7 +4683,7 @@ function App() {
                   <OrganizationProfile
                     uid={user.uid}
                     organization={selectedOrganization}
-                    canPublish={['owner', 'admin', 'editor'].includes(selectedOrganization.membershipRole || '')}
+                    canPublish={myOrganizations.some(item => item.id === selectedOrganization.id && ['owner', 'admin', 'editor'].includes(item.membershipRole || ''))}
                     onBack={() => setSelectedOrganization(null)}
                     onPublish={() => {
                       setSelectedPublisherOrganization(selectedOrganization);
