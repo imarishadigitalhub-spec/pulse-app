@@ -4475,11 +4475,17 @@ function App() {
                   </div>
                 ) : (
                   <div className="pulse-empty-card pulse-activity-empty">
-                    {notificationFilter === 'All' ? <Bell size={30} /> :
+                    {hasMoreNotifications && (
+                      <button type="button" className="pulse-notification-load-older-inline" onClick={() => void loadOlderActivityNotifications()} disabled={loadingOlderNotifications}>
+                        {loadingOlderNotifications ? 'Loading older notifications…' : 'Load older notifications'}
+                      </button>
+                    )}
+                    {notificationFilter === 'All' || notificationFilter === 'Unread' ? <Bell size={30} /> :
                       notificationFilter === 'Likes' || notificationFilter === 'Comment likes' ? <Heart size={30} /> :
                       notificationFilter === 'Comments' ? <MessageSquare size={30} /> :
                       notificationFilter === 'Replies' ? <Reply size={30} /> :
                       notificationFilter === 'Follows' ? <UserPlus size={30} /> :
+                      notificationFilter === 'Reposts' ? <Repeat2 size={30} /> :
                       <AtSign size={30} />}
                     <h2>{notificationFilter === 'All' ? 'You’re all caught up' : `No ${notificationFilter.toLowerCase()} yet`}</h2>
                     <p>{notificationFilter === 'All'
