@@ -191,17 +191,19 @@ export async function fetchOlderNotifications(
     return { items: [], hasMore: false };
   }
 
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
   const pageQuery = query(
     collection(dbRef, 'notifications'),
     where('recipientUid', '==', uid),
     orderBy('createdAt', 'desc'),
     startAfter(cursorSnapshot),
-    limit(pageSize),
+    limit(safePageSize + 1),
   );
   const page = await getDocs(pageQuery);
+  const pageDocs = page.docs.slice(0, safePageSize);
   return {
-    items: page.docs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
-    hasMore: page.size === pageSize,
+    items: pageDocs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
+    hasMore: page.docs.length > safePageSize,
   };
 }
 
