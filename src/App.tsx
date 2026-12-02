@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   ArrowUpRight,
+  ArrowLeft,
   PlusSquare,
   Pin,
   Plus,
@@ -381,6 +382,8 @@ function App() {
   const [postsLoaded, setPostsLoaded] = useState(false);
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
+  const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
+  const [showSelectedPostQuotes, setShowSelectedPostQuotes] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
@@ -1479,18 +1482,43 @@ function App() {
 
   const explorePosts = useMemo(() => {
     const mutualUids = new Set(followingUids.filter(uid => followerUids.includes(uid)));
+    const chatContactUids = new Set(conversations.flatMap(conversation => conversation.participants.filter(uid => uid !== user?.uid)));
     const filteredPosts = activePosts.filter(post => {
       if (exploreFeed === 'Following' && !followingUids.includes(post.ownerUid)) return false;
-      if (exploreFeed === 'Friends' && !mutualUids.has(post.ownerUid)) return false;
+      if (exploreFeed === 'Friends' && !mutualUids.has(post.ownerUid) && !chatContactUids.has(post.ownerUid)) return false;
       if (exploreType === 'Photos' && post.postType !== 'image') return false;
       if (exploreType === 'Videos' && post.postType !== 'video') return false;
       if (exploreType === 'Posts' && (post.postType === 'image' || post.postType === 'video')) return false;
       return true;
     });
-    if (exploreFeed !== 'For You' || filteredPosts.length < 2 || exploreRefreshCount === 0) return filteredPosts;
-    const offset = (exploreRefreshCount * Math.max(1, Math.floor(filteredPosts.length / 4))) % filteredPosts.length;
-    return [...filteredPosts.slice(offset), ...filteredPosts.slice(0, offset)];
-  }, [activePosts, exploreFeed, exploreType, followingUids, followerUids, exploreRefreshCount]);
+    const newestFirst = [...filteredPosts].sort((a,b) => timestampMillis(b.createdAt)-timestampMillis(a.createdAt));
+    if (exploreFeed === 'Following' || exploreFeed === 'Friends') return newestFirst;
+    const now = Date.now();
+    const ranked = filteredPosts.map(post => {
+      const live = postEngagement[post.id];
+      const metrics = post as PulsePost & { likesCount?: number; commentsCount?: number; repostsCount?: number };
+      const likes = live?.likes ?? Number(metrics.likesCount || 0);
+      const comments = live?.comments ?? Number(metrics.commentsCount || 0);
+      const reposts = live?.reposts ?? Number(metrics.repostsCount || 0);
+      const createdAt = timestampMillis(post.createdAt) || now;
+      const ageHours = Math.max(0,(now-createdAt)/3600000);
+      const score = (likes*2+comments*3+reposts*2)/Math.pow(ageHours+2,1.5) + (ageHours<2 ? (2-ageHours)*0.35 : 0);
+      return {post,score,createdAt};
+    }).sort((a,b)=>b.score-a.score || b.createdAt-a.createdAt);
+    const interleaved: typeof ranked = [];
+    const remaining = [...ranked];
+    while(remaining.length){
+      const previousAuthor=interleaved[interleaved.length-1]?.post.ownerUid;
+      let index=remaining.findIndex(item=>item.post.ownerUid!==previousAuthor);
+      if(index<0)index=0;
+      interleaved.push(remaining.splice(index,1)[0]);
+    }
+    if(exploreRefreshCount>0 && interleaved.length>1){
+      const offset=(exploreRefreshCount*Math.max(1,Math.floor(interleaved.length/4)))%interleaved.length;
+      return [...interleaved.slice(offset),...interleaved.slice(0,offset)].map(item=>item.post);
+    }
+    return interleaved.map(item=>item.post);
+  },[activePosts,exploreFeed,exploreType,followingUids,followerUids,conversations,user?.uid,exploreRefreshCount,postEngagement]);
 
   const exploreDisplayPosts = useMemo(() => {
     const term = exploreSearchQuery.trim().toLowerCase().replace(/^#/, '');
@@ -3620,7 +3648,7 @@ function App() {
             onTouchStart={handleExploreTouchStart}
             onTouchEnd={handleExploreTouchEnd}
           >
-            <header className="pulse-explore-heading">
+            <header className={`pulse-explore-heading ${exploreHeaderHidden ? "is-hidden" : ""}`}>
               <div>
                 <h1>Explore</h1>
               </div>
@@ -3688,7 +3716,7 @@ function App() {
               </div>
             )}
 
-            <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
+            <div className="pulse-explore-controls" aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
                   <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
@@ -3765,7 +3793,10 @@ function App() {
               {exploreDisplayPosts.map(post => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
                 return (
-                  <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}>
+                  <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}
+                    role="group" tabIndex={0} aria-label={'Open post by ' + (post.authorName || 'PULSE member')}
+                    onClick={event => { if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return; setSelectedExplorePost(post); }}
+                    onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setSelectedExplorePost(post); } }}>
                     <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile"
                       onClick={() => { if (author) openMemberProfile(author); }}>
                       <Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />
@@ -3842,7 +3873,7 @@ function App() {
                       <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
                         authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
                         postAuthorUsername={post.authorUsername} postCaption={post.caption}
-                        onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }} />
+                        onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }} onOpenDetail={() => setSelectedExplorePost(post)} />
                     </div>
                   </article>
                 );
@@ -3854,14 +3885,9 @@ function App() {
                 </div>
               )}
             </div>
-            <div className="pulse-explore-floating-actions">
-              {exploreShowTop && <button type="button" onClick={() => {
-                document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
-              }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
-              <button type="button" className="pulse-explore-compose-fab"
-                onClick={() => { setActiveTab('Create'); setCreateMode('post'); }}
-                aria-label="Create a post"><Plus size={20} /></button>
-            </div>
+            {exploreShowTop && <button type="button" className="pulse-explore-back-top" onClick={() => {
+              document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+            }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
             {viewingPostImage && (
               <div className="pulse-story-viewer pulse-post-lightbox" role="dialog" aria-modal="true"
                 aria-label="Expanded post photo" onClick={() => setViewingPostImage(null)}>
@@ -3885,6 +3911,54 @@ function App() {
                   {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
                 </div>
                 {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
+              </div>
+            )}
+            {selectedExplorePost && (
+              <div className="pulse-post-detail-overlay" role="dialog" aria-modal="true" aria-label="Post conversation">
+                <section className="pulse-post-detail">
+                  <header className="pulse-post-detail-header">
+                    <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Back to Explore"><ArrowLeft size={21} /></button>
+                    <strong>Post</strong>
+                    <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Close post"><X size={20} /></button>
+                  </header>
+                  <div className="pulse-post-detail-scroll">
+                    <article className="pulse-post-detail-original">
+                      <div className="pulse-post-detail-author">
+                        <Avatar name={selectedExplorePost.authorName || 'PULSE member'} photoURL={selectedExplorePost.authorPhotoURL} />
+                        <div><strong>{selectedExplorePost.authorName || 'PULSE member'}</strong><span>@{selectedExplorePost.authorUsername || 'member'}</span></div>
+                        {selectedExplorePost.ownerUid !== user.uid && !followingUids.includes(selectedExplorePost.ownerUid) && (
+                          <button type="button" className="pulse-post-follow" onClick={() => {
+                            const target = peopleByUid.get(selectedExplorePost.ownerUid);
+                            if (target) void toggleFollow(target);
+                          }}>Follow</button>
+                        )}
+                      </div>
+                      <p className="pulse-post-detail-caption">{selectedExplorePost.caption}</p>
+                      {selectedExplorePost.postType === 'image' && selectedExplorePost.mediaURL && <img className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} alt={selectedExplorePost.caption || 'Post image'} />}
+                      {selectedExplorePost.postType === 'video' && selectedExplorePost.mediaURL && <video className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} controls playsInline />}
+                      {(selectedExplorePost.postType === 'poll' || selectedExplorePost.postType === 'event') && (
+                        <PostInteractiveContent postId={selectedExplorePost.id} uid={user.uid} postType={selectedExplorePost.postType}
+                          pollOptions={selectedExplorePost.pollOptions} pollEndsAt={selectedExplorePost.pollEndsAt}
+                          eventDate={selectedExplorePost.eventDate} eventLocation={selectedExplorePost.eventLocation} />
+                      )}
+                      <div className="pulse-post-detail-meta">{timestampLabel(selectedExplorePost.createdAt) || 'Recently'} · {new Date(timestampMillis(selectedExplorePost.createdAt) || Date.now()).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'2-digit'})}</div>
+                      <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
+                        authorName={displayName} authorUsername={profile?.username || 'member'}
+                        postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} detailMode
+                        onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
+                    </article>
+                    <div className="pulse-post-detail-reply-sort"><span>Conversation</span><button type="button" onClick={() => setShowSelectedPostQuotes(value => !value)}>{showSelectedPostQuotes ? 'Hide quotes' : 'View quotes'} ›</button></div>
+                    {showSelectedPostQuotes && (
+                      <div className="pulse-post-detail-quotes">
+                        {activePosts.filter(item => item.quotedPostId === selectedExplorePost.id).map(quote => (
+                          <article key={quote.id}><strong>{quote.authorName || 'PULSE member'} · @{quote.authorUsername || 'member'}</strong><p>{quote.caption || 'Quoted this post'}</p></article>
+                        ))}
+                        {activePosts.every(item => item.quotedPostId !== selectedExplorePost.id) && <p>No quote posts yet.</p>}
+                      </div>
+                    )}
+                  </div>
+                </section>
               </div>
             )}
             </div>
