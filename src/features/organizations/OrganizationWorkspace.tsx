@@ -1,11 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, Building2, Plus } from 'lucide-react';
-import {
-  PulseOrganization,
-  PulseOrganizationType,
-  createOrganization,
-  watchMyOrganizations,
-} from '../../lib/pulse-data';
+import { createOrganization, watchMyOrganizations } from '../../lib/pulse-data';
+import type { PulseOrganization, PulseOrganizationType } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
