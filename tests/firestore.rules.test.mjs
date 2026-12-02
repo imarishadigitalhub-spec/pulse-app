@@ -17,6 +17,7 @@ let env;
 let aliceDb;
 let bobDb;
 let outsiderDb;
+let superAdminDb;
 
 const originalMessage = {
   senderId: 'alice',
@@ -84,6 +85,7 @@ before(async () => {
   aliceDb = env.authenticatedContext('alice').firestore();
   bobDb = env.authenticatedContext('bob').firestore();
   outsiderDb = env.authenticatedContext('outsider').firestore();
+  superAdminDb = env.authenticatedContext('superadmin', { platformSuperAdmin: true }).firestore();
 });
 
 beforeEach(async () => {
@@ -999,5 +1001,44 @@ test('organization publishing requires an active publisher membership and exact 
   await assertFails(bobDb.doc('posts/forged-organization-name').set({
     ...organizationPost,
     authorName: 'Impersonated Organization',
+  }));
+});
+
+
+test('organization verification applications are private and only platform administrators can decide them', async () => {
+  await seedOrganizationForTest('org-verification', 'verification-pbo');
+  const applicationRef = aliceDb.doc('organizationApplications/application-verification');
+  await assertSucceeds(applicationRef.set({
+    organizationId: 'org-verification',
+    submittedByUid: 'alice',
+    status: 'pending',
+    evidencePaths: ['organizationVerification/org-verification/alice/certificate.pdf'],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(applicationRef.get());
+  await assertFails(outsiderDb.doc('organizationApplications/application-verification').get());
+  await assertFails(applicationRef.update({ status: 'approved', updatedAt: new Date() }));
+
+  const batch = writeBatch(superAdminDb);
+  batch.update(doc(superAdminDb, 'organizationApplications', 'application-verification'), {
+    status: 'approved',
+    reviewerUid: 'superadmin',
+    reviewNotes: 'Registration evidence checked.',
+    reviewedAt: new Date(),
+    updatedAt: new Date(),
+  });
+  batch.update(doc(superAdminDb, 'organizations', 'org-verification'), {
+    verificationStatus: 'verified',
+    updatedAt: new Date(),
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(aliceDb.doc('organizations/org-verification').get());
+});
+
+test('clients cannot grant themselves platform administrator access', async () => {
+  await assertFails(aliceDb.doc('platformAdmins/alice').set({
+    active: true,
+    createdAt: new Date(),
   }));
 });
