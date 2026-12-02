@@ -350,27 +350,6 @@ function formatPresenceLastSeen(timestamp: number | null, now: number): string {
   })} at ${time}`;
 }
 
-function notificationDate(value: unknown): string {
-  let date: Date | null = null;
-
-  if (value instanceof Date) {
-    date = value;
-  } else if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    date = (value as { toDate: () => Date }).toDate();
-  }
-
-  if (!date || Number.isNaN(date.getTime())) return 'Just now';
-
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
-}
 function notificationTimeAgo(value: unknown): string {
   const milliseconds = timestampMillis(value);
   if (!milliseconds) return 'now';
@@ -389,7 +368,6 @@ function notificationTimeGroup(notification: PulseNotification, now = new Date()
   if (notification.readAt == null) return 'New';
   const milliseconds = timestampMillis(notification.createdAt);
   if (!milliseconds) return 'Earlier';
-  const created = new Date(milliseconds);
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   if (milliseconds >= todayStart) return 'Today';
   if (milliseconds >= todayStart - 6 * 86400000) return 'This Week';
