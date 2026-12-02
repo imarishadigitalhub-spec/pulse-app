@@ -390,11 +390,21 @@ test('a signed-in member can comment when public profile metadata is missing or 
     await context.firestore().doc('posts/post-one').set({
       ownerUid: 'bob', postType: 'text', caption: 'Hello',
     });
-    await context.firestore().doc('publicProfiles/alice').delete();
+    await context.firestore().doc('publicProfiles/alice').update({
+      displayName: 'Old Display Name',
+      username: 'old_username',
+    });
   });
-  await assertSucceeds(aliceDb.doc('posts/post-one/comments/comment-one').set({
+  await assertSucceeds(aliceDb.doc('posts/post-one/comments/comment-stale-profile').set({
     authorUid: 'alice', authorName: 'Alice M.', authorUsername: 'alice_new',
     text: 'Great update', createdAt: new Date(),
+  }));
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('publicProfiles/alice').delete();
+  });
+  await assertSucceeds(aliceDb.doc('posts/post-one/comments/comment-missing-profile').set({
+    authorUid: 'alice', authorName: 'Alice M.', authorUsername: 'alice_new',
+    text: 'Another comment', createdAt: new Date(),
   }));
   await assertFails(aliceDb.doc('posts/post-one/comments/comment-forged').set({
     authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
