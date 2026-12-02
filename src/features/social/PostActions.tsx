@@ -160,7 +160,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   function beginReply(comment: CommentItem) {
     setReplyingTo(comment);
     composerInputRef.current?.focus();
-  }\n\n  async function addComment(event: FormEvent) {
+  }
+
+  async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
     if (!db || !text || pending) return;
