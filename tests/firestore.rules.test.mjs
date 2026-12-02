@@ -919,7 +919,7 @@ test('organization creation is atomic, public profiles are readable, and verific
     uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
   });
   batch.set(doc(aliceDb, 'organizationSlugs', 'harbor-community'), {
-    organizationId: 'org-publishing', createdAt: new Date(),
+    organizationId: 'org-harbor', createdAt: new Date(),
   });
   await assertSucceeds(batch.commit());
 
@@ -948,7 +948,6 @@ test('organization invitations require manager authority and cannot self-promote
       uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
     });
   });
-  await seedOrganizationForTest();
   await assertFails(bobDb.doc('organizations/org-invites/members/bob').set({
     uid: 'bob', role: 'admin', status: 'active', createdAt: new Date(),
   }));
@@ -966,40 +965,27 @@ test('organization invitations require manager authority and cannot self-promote
 });
 
 test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
+  await seedOrganizationForTest('org-publishing', 'publishing-test');
   await env.withSecurityRulesDisabled(async context => {
-    const firestore = context.firestore();
-    await firestore.doc('organizations/org-publishing').set({
-      name: 'Publishing Test Organization', slug: 'publishing-test', type: 'publisher',
-      ownerUid: 'alice', visibility: 'public', status: 'active',
-      verificationStatus: 'unverified', createdAt: new Date(), updatedAt: new Date(),
-    });
-    await firestore.doc('organizations/org-publishing/members/bob').set({
+    await context.firestore().doc('organizations/org-publishing/members/bob').set({
       uid: 'bob', role: 'editor', status: 'active', createdAt: new Date(),
     });
   });
-  await seedOrganizationForTest();
-  await assertSucceeds(aliceDb.doc('organizations/org-invites/members/bob').set({
-    uid: 'bob', role: 'editor', status: 'invited',
-    invitedByUid: 'alice', createdAt: new Date(),
-  }));
-  await assertSucceeds(bobDb.doc('organizations/org-invites/members/bob').update({
-    status: 'active', acceptedAt: new Date(),
-  }));
 
   const organizationPost = {
     ownerUid: 'bob',
     publishedByUid: 'bob',
-    organizationId: 'org-harbor',
+    organizationId: 'org-publishing',
     publisherType: 'organization',
-    authorName: 'Publishing Test Organization',
+    authorName: 'Harbor Community Foundation',
     authorUsername: 'publishing-test',
     authorPhotoURL: '',
     caption: 'Community awareness update.',
     postType: 'text',
     createdAt: new Date(),
   };
-  await assertSucceeds(bobDb.doc('posts/org-harbor-update').set(organizationPost));
-  await assertFails(outsiderDb.doc('posts/forged-org-harbor-update').set({
+  await assertSucceeds(bobDb.doc('posts/org-publishing-update').set(organizationPost));
+  await assertFails(outsiderDb.doc('posts/forged-org-publishing-update').set({
     ...organizationPost,
     ownerUid: 'outsider',
     publishedByUid: 'outsider',
