@@ -1,6 +1,7 @@
 import {
   addDoc,
   collection,
+  collectionGroup,
   deleteDoc,
   doc,
   getDoc,
@@ -9,6 +10,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   runTransaction,
   serverTimestamp,
   Timestamp,
@@ -22,10 +24,85 @@ import type { User } from 'firebase/auth';
 import { auth, db, storage } from './firebase';
 import {
   deleteObject,
+  getBlob,
   getDownloadURL,
   ref,
   uploadBytesResumable,
 } from 'firebase/storage';
+
+
+export type PulseOrganizationType =
+  | 'pbo_ngo'
+  | 'cbo'
+  | 'business'
+  | 'publisher'
+  | 'community_group'
+  | 'institution';
+
+export type PulseOrganizationRole = 'owner' | 'admin' | 'editor' | 'analyst' | 'moderator';
+export type PulseOrganizationStatus = 'draft' | 'active' | 'suspended';
+export type PulseOrganizationVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended';
+
+export type PulseOrganization = {
+  id: string;
+  name: string;
+  slug: string;
+  type: PulseOrganizationType;
+  description?: string;
+  mission?: string;
+  website?: string;
+  county?: string;
+  town?: string;
+  area?: string;
+  logoURL?: string;
+  coverURL?: string;
+  ownerUid: string;
+  visibility: 'public' | 'private';
+  status: PulseOrganizationStatus;
+  verificationStatus: PulseOrganizationVerificationStatus;
+  membershipRole?: PulseOrganizationRole;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+};
+
+export type PulseOrganizationMember = {
+  uid: string;
+  role: PulseOrganizationRole;
+  status: 'invited' | 'active' | 'suspended';
+  invitedByUid?: string;
+  createdAt?: unknown;
+  acceptedAt?: unknown;
+  updatedAt?: unknown;
+  displayName?: string;
+  username?: string;
+  photoURL?: string;
+};
+
+export type PulseOrganizationApplication = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationType: PulseOrganizationType;
+  submittedByUid: string;
+  status: 'pending' | 'approved' | 'rejected' | 'needs_information';
+  evidencePaths: string[];
+  reviewNotes?: string;
+  createdAt?: unknown;
+};
+
+export type PulseOrganizationInvitation = PulseOrganizationMember & {
+  organizationId: string;
+  organizationName: string;
+  organizationType: PulseOrganizationType;
+};
+
+export type PulseOrganizationMembership = {
+  organizationId: string;
+  uid: string;
+  role: PulseOrganizationRole;
+  status: 'invited' | 'active' | 'suspended';
+  createdAt?: unknown;
+};
 
 export type PublicProfile = {
   uid: string;
@@ -67,6 +144,10 @@ export type PulseNotification = {
   type: 'follow' | 'like' | 'comment' | 'reply' | 'comment_like' | 'mention' | 'repost';
   relationshipId?: string;
   postId?: string;
+  commentId?: string;
+  parentCommentId?: string;
+  mentionUsername?: string;
+  previewText?: string;
   createdAt?: unknown;
   readAt?: unknown | null;
 };
@@ -97,6 +178,35 @@ export function watchNotifications(
   );
 }
 
+export async function fetchOlderNotifications(
+  uid: string,
+  cursorId: string,
+  pageSize = 50,
+): Promise<{ items: PulseNotification[]; hasMore: boolean }> {
+  if (!uid || !cursorId) return { items: [], hasMore: false };
+
+  const dbRef = database();
+  const cursorSnapshot = await getDoc(doc(dbRef, 'notifications', cursorId));
+  if (!cursorSnapshot.exists() || cursorSnapshot.data().recipientUid !== uid) {
+    return { items: [], hasMore: false };
+  }
+
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const pageQuery = query(
+    collection(dbRef, 'notifications'),
+    where('recipientUid', '==', uid),
+    orderBy('createdAt', 'desc'),
+    startAfter(cursorSnapshot),
+    limit(safePageSize + 1),
+  );
+  const page = await getDocs(pageQuery);
+  const pageDocs = page.docs.slice(0, safePageSize);
+  return {
+    items: pageDocs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
+    hasMore: page.docs.length > safePageSize,
+  };
+}
+
 export async function markNotificationRead(
   uid: string,
   notificationId: string,
@@ -111,26 +221,516 @@ export async function markNotificationRead(
   );
 }
 
-export async function markAllNotificationsRead(
+export function watchUnreadNotificationCount(
   uid: string,
-  notifications: PulseNotification[],
-): Promise<void> {
+  callback: (count: number) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  return onSnapshot(
+    unreadQuery,
+    snapshot => callback(snapshot.size),
+    error => onError?.(error),
+  );
+}
+
+export async function markAllNotificationsRead(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in to update notifications.');
 
-  const unread = notifications
-    .filter(item => item.recipientUid === uid && item.readAt == null)
-    .slice(0, 100);
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  const unreadSnapshot = await getDocs(unreadQuery);
 
-  if (unread.length === 0) return;
+  // Firestore batches are limited to 500 writes. Process 450 at a time so
+  // every unread alert is marked, not just the latest 100 loaded in the UI.
+  for (let offset = 0; offset < unreadSnapshot.docs.length; offset += 450) {
+    const batch = writeBatch(database());
+    unreadSnapshot.docs.slice(offset, offset + 450).forEach(item => {
+      batch.update(item.ref, { readAt: serverTimestamp() });
+    });
+    await batch.commit();
+  }
+}
 
-  const batch = writeBatch(database());
-  unread.forEach(item => {
-    batch.update(doc(database(), 'notifications', item.id), {
-      readAt: serverTimestamp(),
+
+export function watchPublicOrganizations(
+  callback: (organizations: PulseOrganization[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const organizationsQuery = query(
+    collection(database(), 'organizations'),
+    where('status', '==', 'active'),
+    where('visibility', '==', 'public'),
+    orderBy('updatedAt', 'desc'),
+    limit(50),
+  );
+  return onSnapshot(
+    organizationsQuery,
+    snapshot => callback(snapshot.docs.map(item => ({
+      id: item.id,
+      ...item.data(),
+    }) as PulseOrganization)),
+    error => onError?.(error),
+  );
+}
+
+export async function fetchOrganizationById(organizationId: string): Promise<PulseOrganization | null> {
+  if (!organizationId) return null;
+  const snapshot = await getDoc(doc(database(), 'organizations', organizationId));
+  return snapshot.exists()
+    ? ({ id: snapshot.id, ...snapshot.data() } as PulseOrganization)
+    : null;
+}
+
+export function watchOrganization(
+  organizationId: string,
+  callback: (organization: PulseOrganization | null) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'organizations', organizationId),
+    snapshot => callback(snapshot.exists()
+      ? ({ id: snapshot.id, ...snapshot.data() } as PulseOrganization)
+      : null),
+    error => onError?.(error),
+  );
+}
+
+export function watchMyOrganizations(
+  uid: string,
+  callback: (organizations: PulseOrganization[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const membershipsQuery = query(
+    collectionGroup(database(), 'members'),
+    where('uid', '==', uid),
+    where('status', '==', 'active'),
+  );
+  return onSnapshot(
+    membershipsQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async membership => {
+        const organizationId = membership.ref.parent.parent?.id;
+        if (!organizationId) return null;
+        const organizationSnapshot = await getDoc(doc(database(), 'organizations', organizationId));
+        return organizationSnapshot.exists()
+          ? ({
+              id: organizationSnapshot.id,
+              ...organizationSnapshot.data(),
+              membershipRole: membership.data().role,
+            } as PulseOrganization)
+          : null;
+      })).then(values => callback(values.filter((item): item is PulseOrganization => Boolean(item))))
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization workspaces.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export function watchOrganizationMembers(
+  organizationId: string,
+  callback: (members: PulseOrganizationMember[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const membersQuery = query(
+    collection(database(), 'organizations', organizationId, 'members'),
+    orderBy('createdAt', 'asc'),
+  );
+  return onSnapshot(
+    membersQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const member = item.data() as PulseOrganizationMember;
+        const profile = await getDoc(doc(database(), 'publicProfiles', member.uid));
+        const profileData = profile.exists() ? profile.data() : {};
+        return {
+          ...member,
+          displayName: profileData.displayName || 'PULSE member',
+          username: profileData.username || '',
+          photoURL: profileData.photoURL || '',
+        };
+      })).then(callback)
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization team members.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export function watchMyOrganizationInvitations(
+  uid: string,
+  callback: (invitations: PulseOrganizationInvitation[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const invitationsQuery = query(
+    collectionGroup(database(), 'members'),
+    where('uid', '==', uid),
+    where('status', '==', 'invited'),
+  );
+  return onSnapshot(
+    invitationsQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const organizationId = item.ref.parent.parent?.id;
+        if (!organizationId) return null;
+        const organization = await getDoc(doc(database(), 'organizations', organizationId));
+        if (!organization.exists()) return null;
+        return {
+          organizationId,
+          organizationName: organization.data().name || 'PULSE organization',
+          organizationType: organization.data().type || 'institution',
+          ...item.data(),
+        } as PulseOrganizationInvitation;
+      })).then(items => callback(items.filter((item): item is PulseOrganizationInvitation => Boolean(item))))
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization invitations.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
+  const normalized = username.trim().replace(/^@/, '').toLowerCase();
+  if (!normalized) return null;
+  const profileQuery = query(
+    collection(database(), 'publicProfiles'),
+    where('username', '==', normalized),
+    limit(1),
+  );
+  const result = await getDocs(profileQuery);
+  return result.empty ? null : (result.docs[0].data() as PublicProfile);
+}
+
+export async function inviteOrganizationMember(
+  uid: string,
+  organizationId: string,
+  targetUid: string,
+  role: Exclude<PulseOrganizationRole, 'owner'>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before inviting a team member.');
+  }
+  if (!targetUid || targetUid === uid) throw new Error('Choose another PULSE member.');
+  const memberRef = doc(database(), 'organizations', organizationId, 'members', targetUid);
+  const existing = await getDoc(memberRef);
+  if (existing.exists()) throw new Error('This member already has an organization membership or invitation.');
+  await setDoc(memberRef, {
+    uid: targetUid,
+    role,
+    status: 'invited',
+    invitedByUid: uid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function acceptOrganizationInvitation(uid: string, organizationId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before accepting this invitation.');
+  }
+  await updateDoc(doc(database(), 'organizations', organizationId, 'members', uid), {
+    status: 'active',
+    acceptedAt: serverTimestamp(),
+  });
+}
+
+export async function updateOrganizationMemberRole(
+  uid: string,
+  organizationId: string,
+  memberUid: string,
+  role: Exclude<PulseOrganizationRole, 'owner'>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before changing team access.');
+  }
+  await updateDoc(doc(database(), 'organizations', organizationId, 'members', memberUid), {
+    role,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeOrganizationMember(
+  uid: string,
+  organizationId: string,
+  memberUid: string,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before removing a team member.');
+  }
+  await deleteDoc(doc(database(), 'organizations', organizationId, 'members', memberUid));
+}
+
+export function watchPlatformAdminStatus(
+  uid: string,
+  callback: (isAdmin: boolean) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'platformAdmins', uid),
+    snapshot => callback(snapshot.exists() && snapshot.data().active === true),
+    error => onError?.(error),
+  );
+}
+
+export async function uploadOrganizationVerificationDocument(
+  uid: string,
+  organizationId: string,
+  file: File,
+  onProgress?: (percentage: number) => void,
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before uploading verification evidence.');
+  }
+  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+    throw new Error('Choose a PDF, JPG or PNG verification document.');
+  }
+  if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+    throw new Error('Verification documents must be smaller than 10 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-90) || 'evidence';
+  const path = `organizationVerification/${organizationId}/${uid}/${crypto.randomUUID()}-${safeName}`;
+  const storageInstance = storage;
+  if (!storageInstance) throw new Error('Firebase Storage is not configured for private verification uploads.');
+  const task = uploadBytesResumable(ref(storageInstance, path), file, { contentType: file.type });
+  await new Promise<void>((resolve, reject) => {
+    task.on(
+      'state_changed',
+      snapshot => onProgress?.(Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)),
+      reject,
+      () => resolve(),
+    );
+  });
+  return task.snapshot.ref.fullPath;
+}
+
+export async function submitOrganizationVerification(
+  uid: string,
+  organizationId: string,
+  evidencePaths: string[],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before submitting verification.');
+  }
+  const safePaths = [...new Set(evidencePaths)].filter(path =>
+    path.startsWith(`organizationVerification/${organizationId}/${uid}/`),
+  );
+  if (safePaths.length < 1 || safePaths.length > 10) {
+    throw new Error('Upload between one and ten verification documents.');
+  }
+  const result = await addDoc(collection(database(), 'organizationApplications'), {
+    organizationId,
+    submittedByUid: uid,
+    status: 'pending',
+    evidencePaths: safePaths,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return result.id;
+}
+
+export function watchOrganizationApplications(
+  organizationId: string,
+  callback: (applications: PulseOrganizationApplication[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const applicationsQuery = query(
+    collection(database(), 'organizationApplications'),
+    where('organizationId', '==', organizationId),
+    orderBy('createdAt', 'desc'),
+    limit(5),
+  );
+  return onSnapshot(
+    applicationsQuery,
+    snapshot => callback(snapshot.docs.map(item => ({
+      id: item.id,
+      organizationName: '',
+      organizationType: 'institution',
+      ...item.data(),
+    }) as PulseOrganizationApplication)),
+    error => onError?.(error),
+  );
+}
+
+export function watchPendingOrganizationApplications(
+  callback: (applications: PulseOrganizationApplication[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const applicationsQuery = query(
+    collection(database(), 'organizationApplications'),
+    where('status', '==', 'pending'),
+    orderBy('createdAt', 'asc'),
+    limit(50),
+  );
+  return onSnapshot(
+    applicationsQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const application = item.data();
+        const organizationId = application.organizationId as string;
+        const organization = await getDoc(doc(database(), 'organizations', organizationId));
+        const organizationData = organization.exists() ? organization.data() : {};
+        return {
+          id: item.id,
+          organizationId,
+          organizationName: organizationData.name || 'Unknown organization',
+          organizationType: organizationData.type || 'institution',
+          ...application,
+        } as PulseOrganizationApplication;
+      })).then(callback)
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load verification applications.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export async function reviewOrganizationApplication(
+  uid: string,
+  application: Pick<PulseOrganizationApplication, 'id' | 'organizationId'>,
+  decision: 'approved' | 'rejected' | 'needs_information',
+  reviewNotes: string,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before reviewing applications.');
+  }
+  const dbRef = database();
+  const batch = writeBatch(dbRef);
+  batch.update(doc(dbRef, 'organizationApplications', application.id), {
+    status: decision,
+    reviewerUid: uid,
+    reviewNotes: reviewNotes.trim().slice(0, 2000),
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(dbRef, 'organizations', application.organizationId), {
+    verificationStatus: decision === 'approved'
+      ? 'verified'
+      : decision === 'rejected'
+        ? 'rejected'
+        : 'pending',
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
+export async function fetchPrivateVerificationDocument(path: string): Promise<Blob> {
+  if (!path.startsWith('organizationVerification/')) {
+    throw new Error('Invalid verification document path.');
+  }
+  const storageInstance = storage;
+  if (!storageInstance) throw new Error('Firebase Storage is not configured for private verification review.');
+  return getBlob(ref(storageInstance, path));
+}
+
+export async function createOrganization(
+  uid: string,
+  input: {
+    name: string;
+    slug: string;
+    type: PulseOrganizationType;
+    description?: string;
+    mission?: string;
+    website?: string;
+    county?: string;
+    town?: string;
+    area?: string;
+  },
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before creating an organization.');
+  }
+  const name = input.name.trim();
+  const slug = input.slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (name.length < 2 || name.length > 100) throw new Error('Organization names must be 2–100 characters.');
+  if (!/^[a-z0-9][a-z0-9-]{2,39}$/.test(slug)) throw new Error('Choose a unique handle with 3–40 lowercase letters, numbers or hyphens.');
+
+  const dbRef = database();
+  const organizationRef = doc(collection(dbRef, 'organizations'));
+  const slugRef = doc(dbRef, 'organizationSlugs', slug);
+  await runTransaction(dbRef, async transaction => {
+    const existingSlug = await transaction.get(slugRef);
+    if (existingSlug.exists()) throw new Error('That organization handle is already in use.');
+    transaction.set(organizationRef, {
+      name,
+      slug,
+      type: input.type,
+      description: input.description?.trim() || '',
+      mission: input.mission?.trim() || '',
+      website: input.website?.trim() || '',
+      county: input.county?.trim() || '',
+      town: input.town?.trim() || '',
+      area: input.area?.trim() || '',
+      ownerUid: uid,
+      visibility: 'private',
+      status: 'draft',
+      verificationStatus: 'unverified',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    transaction.set(doc(organizationRef, 'members', uid), {
+      uid,
+      role: 'owner',
+      status: 'active',
+      createdAt: serverTimestamp(),
+    });
+    transaction.set(slugRef, {
+      organizationId: organizationRef.id,
+      createdAt: serverTimestamp(),
     });
   });
+  await updateDoc(organizationRef, {
+    status: 'active',
+    visibility: 'public',
+    updatedAt: serverTimestamp(),
+  });
+  return organizationRef.id;
+}
 
-  await batch.commit();
+export async function updateOrganizationProfile(
+  uid: string,
+  organizationId: string,
+  updates: Partial<Pick<PulseOrganization, 'name' | 'description' | 'mission' | 'website' | 'county' | 'town' | 'area' | 'logoURL' | 'coverURL' | 'visibility'>>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before updating this organization.');
+  }
+  await updateDoc(doc(database(), 'organizations', organizationId), {
+    ...updates,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function followOrganization(uid: string, organizationId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before following an organization.');
+  }
+  await setDoc(doc(database(), 'organizations', organizationId, 'followers', uid), {
+    uid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function unfollowOrganization(uid: string, organizationId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before unfollowing an organization.');
+  }
+  await deleteDoc(doc(database(), 'organizations', organizationId, 'followers', uid));
+}
+
+export function watchOrganizationFollowState(
+  uid: string,
+  organizationId: string,
+  callback: (following: boolean) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'organizations', organizationId, 'followers', uid),
+    snapshot => callback(snapshot.exists()),
+    error => onError?.(error),
+  );
 }
 
 export function watchFollowing(
@@ -165,6 +765,33 @@ export function watchFollowers(
     snapshot => callback(snapshot.docs.map(item => String(item.data().followerUid))),
     error => onError?.(error),
   );
+}
+
+export function watchBlockedMembers(
+  uid: string,
+  callback: (blockedUids: string[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(database(), 'users', uid, 'blockedUsers'),
+    snapshot => callback(snapshot.docs.map(item => item.id)),
+    error => onError?.(error),
+  );
+}
+
+export async function blockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) {
+    throw new Error('Choose another member to block.');
+  }
+  await setDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid), {
+    blockedUid: targetUid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function unblockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) return;
+  await deleteDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid));
 }
 
 export async function followMember(
@@ -342,6 +969,9 @@ export type PulsePost = {
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
+  organizationId?: string;
+  publisherType?: 'organization';
+  publishedByUid?: string;
 };
 
 function database() {
@@ -529,6 +1159,47 @@ export async function setDiscoverability(
     discoverable,
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function fetchDiscoverablePeoplePage(
+  currentUid: string,
+  cursorId?: string | null,
+  pageSize = 50,
+): Promise<{ items: PublicProfile[]; nextCursorId: string | null; hasMore: boolean }> {
+  if (!currentUid) return { items: [], nextCursorId: null, hasMore: false };
+
+  const dbRef = database();
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const cursorSnapshot = cursorId
+    ? await getDoc(doc(dbRef, 'publicProfiles', cursorId))
+    : null;
+
+  if (cursorId && !cursorSnapshot?.exists()) {
+    return { items: [], nextCursorId: null, hasMore: false };
+  }
+
+  const peopleQuery = cursorSnapshot
+    ? query(
+        collection(dbRef, 'publicProfiles'),
+        where('discoverable', '==', true),
+        startAfter(cursorSnapshot),
+        limit(safePageSize + 1),
+      )
+    : query(
+        collection(dbRef, 'publicProfiles'),
+        where('discoverable', '==', true),
+        limit(safePageSize + 1),
+      );
+
+  const snapshot = await getDocs(peopleQuery);
+  const pageDocs = snapshot.docs.slice(0, safePageSize);
+  return {
+    items: pageDocs
+      .map(item => item.data() as PublicProfile)
+      .filter(person => person.uid !== currentUid),
+    nextCursorId: pageDocs.length ? pageDocs[pageDocs.length - 1].id : null,
+    hasMore: snapshot.docs.length > safePageSize,
+  };
 }
 
 export function watchDiscoverablePeople(
@@ -1114,6 +1785,7 @@ export async function publishImageGallery(
   files: File[],
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
+  organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
@@ -1137,9 +1809,14 @@ export async function publishImageGallery(
   }
   await addDoc(collection(database(), 'posts'), {
     ownerUid: uid,
-    authorName: author.displayName,
-    authorUsername: author.username,
-    authorPhotoURL: author.photoURL || '',
+    authorName: organization?.name || author.displayName,
+    authorUsername: organization?.slug || author.username,
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
+    ...(organization ? {
+      organizationId: organization.id,
+      publisherType: 'organization' as const,
+      publishedByUid: uid,
+    } : {}),
     caption: value,
     postType: 'image',
     mediaItems: uploadedItems,
@@ -1159,6 +1836,7 @@ export async function publishPost(
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
   presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string } = {},
+  organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
@@ -1190,9 +1868,14 @@ export async function publishPost(
 
   await addDoc(collection(database(), 'posts'), {
     ownerUid: uid,
-    authorName: author.displayName,
-    authorUsername: author.username,
-    authorPhotoURL: author.photoURL || '',
+    authorName: organization?.name || author.displayName,
+    authorUsername: organization?.slug || author.username,
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
+    ...(organization ? {
+      organizationId: organization.id,
+      publisherType: 'organization' as const,
+      publishedByUid: uid,
+    } : {}),
     caption: value,
     postType,
     ...(mediaURL ? { mediaURL, mediaPath, mediaType } : {}),
@@ -1213,15 +1896,21 @@ export async function publishInteractivePost(
   caption: string,
   kind: 'poll' | 'event',
   details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
+  organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
   if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
   const base = {
     ownerUid: uid,
-    authorName: author.displayName,
-    authorUsername: author.username,
-    authorPhotoURL: author.photoURL || '',
+    authorName: organization?.name || author.displayName,
+    authorUsername: organization?.slug || author.username,
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
+    ...(organization ? {
+      organizationId: organization.id,
+      publisherType: 'organization' as const,
+      publishedByUid: uid,
+    } : {}),
     caption: value,
     postType: kind,
     createdAt: serverTimestamp(),
@@ -1312,6 +2001,15 @@ export function watchExplorePosts(
   );
 }
 
+
+/** Fetch one post for a notification deep link even when it is outside the current Explore page. */
+export async function fetchPostById(postId: string): Promise<PulsePost | null> {
+  if (!postId) return null;
+  const snapshot = await getDoc(doc(database(), 'posts', postId));
+  return snapshot.exists()
+    ? ({ id: snapshot.id, ...snapshot.data() } as PulsePost)
+    : null;
+}
 
 /** Fetches the newest Explore posts directly from the server for pull-to-refresh. */
 export async function fetchLatestExplorePosts(): Promise<PulsePost[]> {

@@ -11,7 +11,7 @@ import PostRichText from './PostRichText';
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; authorPhotoURL?: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
-  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void;
+  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void; focusCommentId?: string;
   onOpenDetail?: () => void; onViewQuotes?: () => void; onWhisper?: (comment: CommentItem) => void; profiles?: Map<string, PublicProfile>; detailMode?: boolean; authorPhotoURL?: string | null;
 };
 
@@ -26,7 +26,7 @@ function hasActiveSession(uid: string): boolean {
   return false;
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -45,6 +45,18 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const commentLikePendingRef = useRef<Set<string>>(new Set());
   const composerInputRef = useRef<HTMLInputElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!focusCommentId) return;
+    setShowComments(true);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`pulse-comment-${focusCommentId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }, 280);
+    return () => window.clearTimeout(timer);
+  }, [focusCommentId, comments.length, postId]);
 
   useEffect(() => {
     if (!db || !postId) return;
@@ -233,6 +245,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
             actorUid: uid,
             type: replyingTo ? 'reply' : 'comment',
             postId,
+            commentId: commentRef.id,
+            previewText: text,
             ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
             relationshipId: commentRef.id,
             createdAt: serverTimestamp(),
@@ -240,6 +254,33 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           });
         } catch {
           notify('Your comment was published, but its Activity alert could not be delivered.');
+        }
+      }
+      // Deliver a separate, verifiable Activity alert for each @handle in the comment.
+      // Handles containing dots are skipped until the rules support escaped-handle matching.
+      const mentionedHandles = [...new Set(
+        [...text.matchAll(/@([a-z0-9_]{3,30})(?=$|[^a-z0-9._])/gi)]
+          .map(match => match[1].toLowerCase()),
+      )];
+      for (const handle of mentionedHandles) {
+        const mentionedProfile = [...(profiles?.values() ?? [])]
+          .find(person => person.username.toLowerCase() === handle);
+        if (!mentionedProfile || mentionedProfile.uid === uid || mentionedProfile.uid === notificationRecipient) continue;
+        try {
+          await setDoc(doc(collection(db, 'notifications')), {
+            recipientUid: mentionedProfile.uid,
+            actorUid: uid,
+            type: 'mention',
+            postId,
+            commentId: commentRef.id,
+            mentionUsername: handle,
+            previewText: text,
+            relationshipId: commentRef.id,
+            createdAt: serverTimestamp(),
+            readAt: null,
+          });
+        } catch {
+          notify('Your comment was published, but one or more mention alerts could not be delivered.');
         }
       }
       setReplyingTo(null);
@@ -365,7 +406,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
               const age = date ? Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000)) : null;
               const timeLabel = age === null ? 'now' : age < 1 ? 'now' : age < 60 ? age + 'm' : age < 1440 ? Math.floor(age / 60) + 'h' : Math.floor(age / 1440) + 'd';
               return (
-                <article className={item.replyToCommentId ? 'pulse-post-comment pulse-post-comment-reply' : 'pulse-post-comment'} key={item.id}>
+                <article id={`pulse-comment-${item.id}`} className={item.replyToCommentId ? 'pulse-post-comment pulse-post-comment-reply' : 'pulse-post-comment'} key={item.id}>
                   <div className="pulse-comment-avatar">
                     {(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) ? <img src={(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
                   </div>

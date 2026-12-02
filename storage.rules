@@ -104,6 +104,36 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    function isOrganizationManager(orgId) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active'
+        && firestore.get(/databases/(default)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role in ['owner', 'admin'];
+    }
+
+    function isPlatformSuperAdmin() {
+      return request.auth != null && (
+        request.auth.token.platformSuperAdmin == true
+        || (
+          firestore.exists(/databases/(default)/documents/platformAdmins/$(request.auth.uid))
+          && firestore.get(/databases/(default)/documents/platformAdmins/$(request.auth.uid)).data.active == true
+        )
+      );
+    }
+
+    // Private organization verification evidence; never place these files in public media.
+    match /organizationVerification/{orgId}/{uploaderUid}/{fileName} {
+      allow read: if isOrganizationManager(orgId) || isPlatformSuperAdmin();
+
+      allow create: if resource == null
+        && isOrganizationManager(orgId)
+        && request.auth.uid == uploaderUid
+        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
+
+      allow update, delete: if false;
+    }
+
     // All other storage locations remain denied.
     match /{allPaths=**} {
       allow read, write: if false;

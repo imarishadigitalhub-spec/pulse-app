@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { doc, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -16,6 +17,7 @@ let env;
 let aliceDb;
 let bobDb;
 let outsiderDb;
+let superAdminDb;
 
 const originalMessage = {
   senderId: 'alice',
@@ -41,6 +43,30 @@ function replyMessage(overrides = {}) {
   };
 }
 
+async function seedOrganizationForTest(orgId = 'org-harbor', slug = 'harbor-community') {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc(`organizations/${orgId}`).set({
+      name: 'Harbor Community Foundation',
+      slug,
+      type: 'pbo_ngo',
+      description: 'Community development and awareness.',
+      ownerUid: 'alice',
+      visibility: 'public',
+      status: 'active',
+      verificationStatus: 'unverified',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await firestore.doc(`organizations/${orgId}/members/alice`).set({
+      uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+    });
+    await firestore.doc(`organizationSlugs/${slug}`).set({
+      organizationId: orgId, createdAt: new Date(),
+    });
+  });
+}
+
 before(async () => {
   const rules = await readFile(
     new URL('../firestore.rules', import.meta.url),
@@ -59,6 +85,7 @@ before(async () => {
   aliceDb = env.authenticatedContext('alice').firestore();
   bobDb = env.authenticatedContext('bob').firestore();
   outsiderDb = env.authenticatedContext('outsider').firestore();
+  superAdminDb = env.authenticatedContext('superadmin', { platformSuperAdmin: true }).firestore();
 });
 
 beforeEach(async () => {
@@ -700,6 +727,43 @@ test('a reply notifies the parent comment author, not an arbitrary member', asyn
   }));
 });
 
+test('a comment mention notifies only the public profile whose handle is mentioned', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-mention').set({
+      ownerUid: 'outsider', postType: 'text', caption: 'Mention test',
+    });
+    await context.firestore().doc('posts/post-mention/comments/comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Hello @bob_2, see you soon', createdAt: new Date(),
+    });
+    await context.firestore().doc('publicProfiles/bob').set({
+      uid: 'bob', displayName: 'Bob', username: 'bob_2', discoverable: true,
+    });
+  });
+  await assertSucceeds(aliceDb.doc('notifications/valid-mention').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'Hello @bob_2, see you soon',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-mention').set({
+    recipientUid: 'outsider', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/unmentioned-member').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_3',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-preview').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'This is not the comment text',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+});
+
 test('a comment like notifies only the author of the liked comment', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-comment-like').set({
@@ -725,6 +789,47 @@ test('a comment like notifies only the author of the liked comment', async () =>
     relationshipId: 'comment_alice_comment_like',
     createdAt: new Date(), readAt: null,
   }));
+});
+
+test('members can create, read and remove only their own block records', async () => {
+  const ownBlock = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(ownBlock.set({ blockedUid: 'bob', createdAt: new Date() }));
+  await assertSucceeds(ownBlock.get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/bob').get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/outsider').set({
+    blockedUid: 'outsider', createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/blockedUsers/alice').set({
+    blockedUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(ownBlock.delete());
+});
+
+test('a block in either direction prevents new direct conversations and messages', async () => {
+  const aliceBlocksBob = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(aliceBlocksBob.set({ blockedUid: 'bob', createdAt: new Date() }));
+
+  await assertFails(aliceDb.doc('conversations/blocked-new-direct').set({
+    participants: ['alice', 'bob'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-alice`,
+  ).set({
+    senderId: 'alice', text: 'This must not be delivered', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceBlocksBob.delete());
+
+  const bobBlocksAlice = bobDb.doc('users/bob/blockedUsers/alice');
+  await assertSucceeds(bobBlocksAlice.set({ blockedUid: 'alice', createdAt: new Date() }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-bob`,
+  ).set({
+    senderId: 'alice', text: 'This must also be rejected', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobBlocksAlice.delete());
 });
 
 test('direct conversations require two distinct string participants and timestamps', async () => {
@@ -793,5 +898,147 @@ test('attachment messages require a Firebase Storage URL scoped to the sender an
   ).set({
     ...validMessage,
     attachmentURL: 'https://example.com/conversationAttachments/file.png',
+  }));
+});
+
+
+test('organization creation is atomic, public profiles are readable, and verification is server-controlled', async () => {
+  const organization = {
+    name: 'Harbor Community Foundation',
+    slug: 'harbor-community',
+    type: 'pbo_ngo',
+    description: 'Community development and awareness.',
+    ownerUid: 'alice',
+    visibility: 'private',
+    status: 'draft',
+    verificationStatus: 'unverified',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'organizations', 'org-harbor'), organization);
+  batch.set(doc(aliceDb, 'organizations', 'org-harbor', 'members', 'alice'), {
+    uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+  });
+  batch.set(doc(aliceDb, 'organizationSlugs', 'harbor-community'), {
+    organizationId: 'org-harbor', createdAt: new Date(),
+  });
+  await assertSucceeds(batch.commit());
+  await assertFails(bobDb.doc('organizations/org-harbor').get());
+  await assertSucceeds(aliceDb.doc('organizations/org-harbor').update({
+    status: 'active', visibility: 'public', updatedAt: new Date(),
+  }));
+
+  await assertSucceeds(bobDb.doc('organizations/org-harbor').get());
+  await assertFails(outsiderDb.doc('organizations/org-harbor').update({
+    description: 'Unauthorized edit', updatedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('organizations/org-harbor').update({
+    verificationStatus: 'verified', updatedAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('organizations/org-harbor').update({
+    description: 'Updated community development information.',
+    updatedAt: new Date(),
+  }));
+});
+
+test('organization invitations require manager authority and cannot self-promote', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('organizations/org-invites').set({
+      name: 'Invitation Test Organization', slug: 'invitation-test', type: 'cbo',
+      ownerUid: 'alice', visibility: 'public', status: 'active',
+      verificationStatus: 'unverified', createdAt: new Date(), updatedAt: new Date(),
+    });
+    await firestore.doc('organizations/org-invites/members/alice').set({
+      uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+    });
+  });
+  await assertFails(bobDb.doc('organizations/org-invites/members/bob').set({
+    uid: 'bob', role: 'admin', status: 'active', createdAt: new Date(),
+  }));
+
+  await assertSucceeds(aliceDb.doc('organizations/org-invites/members/bob').set({
+    uid: 'bob', role: 'editor', status: 'invited',
+    invitedByUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobDb.doc('organizations/org-invites/members/bob').update({
+    status: 'active', acceptedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('organizations/org-invites/members/bob').update({
+    role: 'owner', updatedAt: new Date(),
+  }));
+});
+
+test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
+  await seedOrganizationForTest('org-publishing', 'publishing-test');
+  await assertSucceeds(aliceDb.doc('organizations/org-publishing/members/bob').set({
+    uid: 'bob', role: 'editor', status: 'invited',
+    invitedByUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobDb.doc('organizations/org-publishing/members/bob').update({
+    status: 'active', acceptedAt: new Date(),
+  }));
+
+  const organizationPost = {
+    ownerUid: 'bob',
+    publishedByUid: 'bob',
+    organizationId: 'org-publishing',
+    publisherType: 'organization',
+    authorName: 'Harbor Community Foundation',
+    authorUsername: 'publishing-test',
+    authorPhotoURL: '',
+    caption: 'Community awareness update.',
+    postType: 'text',
+    createdAt: new Date(),
+  };
+  await assertSucceeds(bobDb.doc('posts/org-publishing-update').set(organizationPost));
+  await assertFails(outsiderDb.doc('posts/forged-org-publishing-update').set({
+    ...organizationPost,
+    ownerUid: 'outsider',
+    publishedByUid: 'outsider',
+  }));
+  await assertFails(bobDb.doc('posts/forged-organization-name').set({
+    ...organizationPost,
+    authorName: 'Impersonated Organization',
+  }));
+});
+
+
+test('organization verification applications are private and only platform administrators can decide them', async () => {
+  await seedOrganizationForTest('org-verification', 'verification-pbo');
+  const applicationRef = aliceDb.doc('organizationApplications/application-verification');
+  await assertSucceeds(applicationRef.set({
+    organizationId: 'org-verification',
+    submittedByUid: 'alice',
+    status: 'pending',
+    evidencePaths: ['organizationVerification/org-verification/alice/certificate.pdf'],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(applicationRef.get());
+  await assertFails(outsiderDb.doc('organizationApplications/application-verification').get());
+  await assertFails(applicationRef.update({ status: 'approved', updatedAt: new Date() }));
+
+  const batch = writeBatch(superAdminDb);
+  batch.update(doc(superAdminDb, 'organizationApplications', 'application-verification'), {
+    status: 'approved',
+    reviewerUid: 'superadmin',
+    reviewNotes: 'Registration evidence checked.',
+    reviewedAt: new Date(),
+    updatedAt: new Date(),
+  });
+  batch.update(doc(superAdminDb, 'organizations', 'org-verification'), {
+    verificationStatus: 'verified',
+    updatedAt: new Date(),
+  });
+  await assertSucceeds(batch.commit());
+  await assertSucceeds(aliceDb.doc('organizations/org-verification').get());
+});
+
+test('clients cannot grant themselves platform administrator access', async () => {
+  await assertFails(aliceDb.doc('platformAdmins/alice').set({
+    active: true,
+    createdAt: new Date(),
   }));
 });
