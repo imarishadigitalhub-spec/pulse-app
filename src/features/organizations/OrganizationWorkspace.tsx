@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, Building2, Plus } from 'lucide-react';
-import { createOrganization, watchMyOrganizations } from '../../lib/pulse-data';
-import type { PulseOrganization, PulseOrganizationType } from '../../lib/pulse-data';
+import {
+  acceptOrganizationInvitation,
+  createOrganization,
+  watchMyOrganizationInvitations,
+  watchMyOrganizations,
+} from '../../lib/pulse-data';
+import type { PulseOrganization, PulseOrganizationInvitation, PulseOrganizationType } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
@@ -26,6 +31,8 @@ function slugify(value: string) {
 
 export default function OrganizationWorkspace({ uid, onBack, onSelect, onCreated }: Props) {
   const [organizations, setOrganizations] = useState<PulseOrganization[]>([]);
+  const [invitations, setInvitations] = useState<PulseOrganizationInvitation[]>([]);
+  const [acceptingInvitationId, setAcceptingInvitationId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
@@ -40,6 +47,18 @@ export default function OrganizationWorkspace({ uid, onBack, onSelect, onCreated
   const [error, setError] = useState('');
 
   useEffect(() => watchMyOrganizations(uid, setOrganizations, err => setError(err.message)), [uid]);
+  useEffect(() => watchMyOrganizationInvitations(uid, setInvitations, err => setError(err.message)), [uid]);
+
+  async function acceptInvitation(organizationId: string) {
+    if (acceptingInvitationId) return;
+    setAcceptingInvitationId(organizationId);
+    setError('');
+    try {
+      await acceptOrganizationInvitation(uid, organizationId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The organization invitation could not be accepted.');
+    } finally { setAcceptingInvitationId(null); }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +94,20 @@ export default function OrganizationWorkspace({ uid, onBack, onSelect, onCreated
         <h2>Your organization workspaces</h2>
         <p>Create a dedicated identity for your PBO, CBO, business, institution or publisher. Your personal account remains separate.</p>
       </header>
+
+      {invitations.length > 0 && (
+        <section className="pulse-org-invitations">
+          <div className="pulse-org-team-heading"><div><strong>Organization invitations</strong><small>Accept an invitation to join an organization workspace.</small></div><span>{invitations.length} pending</span></div>
+          {invitations.map(invitation => (
+            <div className="pulse-org-invitation" key={invitation.organizationId}>
+              <span><strong>{invitation.organizationName}</strong><small>{invitation.organizationType.replaceAll('_', ' ')} · invited as {invitation.role}</small></span>
+              <button type="button" disabled={acceptingInvitationId !== null} onClick={() => void acceptInvitation(invitation.organizationId)}>
+                {acceptingInvitationId === invitation.organizationId ? 'Joining…' : 'Accept'}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       {organizations.length > 0 && (
         <div className="pulse-org-owned-list">
