@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin } from 'lucide-react';
-import { followOrganization, unfollowOrganization, watchOrganizationFollowState } from '../../lib/pulse-data';
+import { followOrganization, unfollowOrganization, updateOrganizationProfile, watchOrganizationFollowState } from '../../lib/pulse-data';
 import type { PulseOrganization } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
   organization: PulseOrganization;
   canPublish: boolean;
+  canManage: boolean;
   onBack: () => void;
   onPublish: () => void;
 };
@@ -20,10 +21,20 @@ const typeLabels: Record<PulseOrganization['type'], string> = {
   institution: 'Institution',
 };
 
-export default function OrganizationProfile({ uid, organization, canPublish, onBack, onPublish }: Props) {
+export default function OrganizationProfile({ uid, organization, canPublish, canManage, onBack, onPublish }: Props) {
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editName, setEditName] = useState(organization.name);
+  const [editDescription, setEditDescription] = useState(organization.description || '');
+  const [editMission, setEditMission] = useState(organization.mission || '');
+  const [editWebsite, setEditWebsite] = useState(organization.website || '');
+  const [editCounty, setEditCounty] = useState(organization.county || '');
+  const [editTown, setEditTown] = useState(organization.town || '');
+  const [editArea, setEditArea] = useState(organization.area || '');
+  const [editVisibility, setEditVisibility] = useState(organization.visibility);
 
   useEffect(() => watchOrganizationFollowState(
     uid,
@@ -31,6 +42,23 @@ export default function OrganizationProfile({ uid, organization, canPublish, onB
     setFollowing,
     err => setError(err.message),
   ), [uid, organization.id]);
+
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage || savingProfile) return;
+    setSavingProfile(true);
+    setError('');
+    try {
+      await updateOrganizationProfile(uid, organization.id, {
+        name: editName.trim(), description: editDescription.trim(), mission: editMission.trim(),
+        website: editWebsite.trim(), county: editCounty.trim(), town: editTown.trim(),
+        area: editArea.trim(), visibility: editVisibility,
+      });
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Organization profile could not be saved.');
+    } finally { setSavingProfile(false); }
+  }
 
   async function toggleFollow() {
     if (busy) return;
@@ -62,9 +90,27 @@ export default function OrganizationProfile({ uid, organization, canPublish, onB
         </div>
         <div className="pulse-org-profile-actions">
           <button type="button" onClick={() => void toggleFollow()} disabled={busy}>{busy ? 'Please wait…' : following ? 'Following' : 'Follow'}</button>
+          {canManage && <button type="button" className="secondary" onClick={() => setEditing(value => !value)}>{editing ? 'Close settings' : 'Edit profile'}</button>}
           {canPublish && <button type="button" className="secondary" onClick={onPublish}>Publish as organization</button>}
         </div>
       </div>
+      {editing && canManage && (
+        <form className="pulse-org-edit-form" onSubmit={saveProfile}>
+          <strong>Organization profile settings</strong>
+          <label>Public name<input required minLength={2} maxLength={100} value={editName} onChange={event => setEditName(event.target.value)} /></label>
+          <label>Description<textarea maxLength={1200} rows={3} value={editDescription} onChange={event => setEditDescription(event.target.value)} /></label>
+          <label>Mission<textarea maxLength={1200} rows={2} value={editMission} onChange={event => setEditMission(event.target.value)} /></label>
+          <label>Website<input type="url" maxLength={240} value={editWebsite} onChange={event => setEditWebsite(event.target.value)} placeholder="https://example.org" /></label>
+          <div className="pulse-org-form-grid">
+            <label>County<input maxLength={100} value={editCounty} onChange={event => setEditCounty(event.target.value)} /></label>
+            <label>Town<input maxLength={100} value={editTown} onChange={event => setEditTown(event.target.value)} /></label>
+            <label>Area<input maxLength={100} value={editArea} onChange={event => setEditArea(event.target.value)} /></label>
+            <label>Visibility<select value={editVisibility} onChange={event => setEditVisibility(event.target.value as 'public' | 'private')}><option value="public">Public directory</option><option value="private">Private</option></select></label>
+          </div>
+          <p className="pulse-org-form-note">Handle, organization type, ownership and verification status cannot be changed here.</p>
+          <button type="submit" disabled={savingProfile}>{savingProfile ? 'Saving…' : 'Save organization profile'}</button>
+        </form>
+      )}
       {organization.verificationStatus !== 'verified' && <p className="pulse-org-unverified">Not verified yet. PULSE has not independently confirmed this organization.</p>}
       {organization.description && <p className="pulse-org-profile-description">{organization.description}</p>}
       {organization.mission && <div className="pulse-org-mission"><strong>Our mission</strong><p>{organization.mission}</p></div>}
