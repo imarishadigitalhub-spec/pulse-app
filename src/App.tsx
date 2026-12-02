@@ -459,7 +459,7 @@ function App() {
       permissionStatus?.removeEventListener('change', syncNotificationPermission);
     };
   }, []);
-  const [notificationFilter, setNotificationFilter] = useState<'All' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Follows' | 'Mentions'>('All');
+  const [notificationFilter, setNotificationFilter] = useState<'All' | 'Unread' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Reposts' | 'Follows' | 'Mentions'>('All');
   const [notifications, setNotifications] = useState<PulseNotification[]>([]);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -538,7 +538,7 @@ function App() {
     activitySection: 'Notifications' | 'Discover';
     discoverShowAll: boolean;
     discoverSearch: string;
-    notificationFilter: 'All' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Follows' | 'Mentions';
+    notificationFilter: 'All' | 'Unread' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Reposts' | 'Follows' | 'Mentions';
   } | null>(null);
   const profileTargetRef = useRef<PublicProfile | null>(null);
   const followBusyRef = useRef<Set<string>>(new Set());
@@ -1387,18 +1387,32 @@ function App() {
       .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt));
   }, [people, peopleYouMayKnow]);
 
+  const discoverResults = useMemo(() => {
+    const term = discoverSearch.trim().toLowerCase();
+    return people.filter(person =>
+      !term
+      || person.displayName.toLowerCase().includes(term)
+      || person.username.toLowerCase().includes(term)
+      || (person.bio || '').toLowerCase().includes(term),
+    );
+  }, [people, discoverSearch]);
+
   const unreadNotificationCount = notifications.filter(
     notification => notification.readAt == null,
   ).length;
 
   const visibleNotifications = useMemo(() => {
     if (notificationFilter === 'All') return notifications;
+    if (notificationFilter === 'Unread') {
+      return notifications.filter(notification => notification.readAt == null);
+    }
 
-    const typesByFilter: Record<Exclude<typeof notificationFilter, 'All'>, PulseNotification['type'][]> = {
+    const typesByFilter: Record<Exclude<typeof notificationFilter, 'All' | 'Unread'>, PulseNotification['type'][]> = {
       Likes: ['like'],
       Comments: ['comment'],
       Replies: ['reply'],
       'Comment likes': ['comment_like'],
+      Reposts: ['repost'],
       Follows: ['follow'],
       Mentions: ['mention'],
     };
@@ -1805,22 +1819,6 @@ function App() {
     setRelationshipView(null);
     setEditingProfile(false);
     setActiveTab('Profile');
-  }
-
-  function openDiscoverDirectory() {
-    window.history.pushState(
-      {
-        ...(window.history.state && typeof window.history.state === 'object'
-          ? window.history.state
-          : {}),
-        pulseDiscoverDirectory: true,
-      },
-      '',
-      window.location.href,
-    );
-
-    setDiscoverSearch('');
-    setDiscoverShowAll(true);
   }
 
   async function markAllActivityRead() {
@@ -4122,7 +4120,7 @@ function App() {
               <>
                 <div className="pulse-notification-toolbar">
                   <div className="pulse-notification-filters" aria-label="Filter notifications">
-                    {(['All', 'Likes', 'Comments', 'Replies', 'Comment likes', 'Follows', 'Mentions'] as const).map(filter => (
+                    {(['All', 'Unread', 'Likes', 'Comments', 'Replies', 'Comment likes', 'Reposts', 'Follows', 'Mentions'] as const).map(filter => (
                       <button
                         type="button"
                         key={filter}
@@ -4271,33 +4269,36 @@ function App() {
                   />
                   {discoverSearch && <button type="button" onClick={() => setDiscoverSearch('')} aria-label="Clear search"><X size={16} /></button>}
                 </label>
-                {discoverShowAll || discoverSearch.trim() ? (
-                  <section className="pulse-discover-directory-section">
-                    <div className="pulse-discover-section-heading">
-                      <div><h3>All Members</h3><p>Follow or message people without leaving Discover.</p></div>
-                      <span>{people.filter(person => {
-                        const term = discoverSearch.trim().toLowerCase();
-                        return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
-                      }).length}</span>
+                <section className="pulse-discover-directory-section">
+                  <div className="pulse-discover-section-heading">
+                    <div>
+                      <h3>{discoverSearch.trim() ? 'Search results' : 'People to discover'}</h3>
+                      <p>{discoverSearch.trim() ? 'Members matching your search.' : 'Find people, creators and community members on PULSE.'}</p>
                     </div>
-                    <div className="pulse-discover-directory">
-                      {people.filter(person => {
-                        const term = discoverSearch.trim().toLowerCase();
-                        return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
-                      }).map(person => {
+                    <span>{discoverResults.length}</span>
+                  </div>
+                  {discoverResults.length > 0 ? (
+                    <div className="pulse-discover-card-grid">
+                      {discoverResults.map(person => {
                         const isFollowing = followingUids.includes(person.uid);
                         const followsYou = followerUids.includes(person.uid);
+                        const isNew = newOnPulse.some(member => member.uid === person.uid);
+                        const cover = person.bannerURL || person.coverPhotoURL;
                         return (
-                          <article className="pulse-discover-directory-item" key={person.uid}>
-                            <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
-                              <Avatar name={person.displayName} photoURL={person.photoURL} />
-                              <span className="pulse-discover-person-copy">
-                                <strong>{person.displayName}</strong><span>@{person.username}</span>
-                                {followsYou && <small>Follows you</small>}
-                                {person.bio && <em>{person.bio}</em>}
-                              </span>
+                          <article className="pulse-discover-card" key={person.uid}>
+                            <button type="button" className="pulse-discover-card-cover" onClick={() => openMemberProfile(person)} aria-label={`View ${person.displayName}'s profile`}>
+                              {cover ? <img src={cover} alt="" loading="lazy" /> : <span />}
                             </button>
-                            <div className="pulse-discover-row-actions">
+                            <button type="button" className="pulse-discover-card-identity" onClick={() => openMemberProfile(person)}>
+                              <span className="pulse-discover-card-avatar"><Avatar name={person.displayName} photoURL={person.photoURL} /></span>
+                              <strong>{person.displayName}</strong>
+                              <small>@{person.username}</small>
+                            </button>
+                            <div className="pulse-discover-card-context">
+                              {followsYou ? <span className="is-following-you">Follows you</span> : isNew ? <span>New on PULSE</span> : <span>On PULSE</span>}
+                            </div>
+                            {person.bio && <p className="pulse-discover-card-bio">{person.bio}</p>}
+                            <div className="pulse-discover-card-actions">
                               <button type="button" className={`pulse-profile-action${isFollowing ? '' : ' primary'}`} onClick={() => void toggleFollow(person)}>
                                 {isFollowing ? 'Following' : followsYou ? 'Follow back' : 'Follow'}
                               </button>
@@ -4309,59 +4310,10 @@ function App() {
                         );
                       })}
                     </div>
-                    {people.length === 0 && <div className="pulse-discover-section-empty">No discoverable members are available yet.</div>}
-                  </section>
-                ) : (
-                  <>
-                    <section className="pulse-discover-directory-section">
-                      <div className="pulse-discover-section-heading">
-                        <div><h3>Follow Back</h3><p>People who already follow you.</p></div>
-                        <span>{peopleYouMayKnow.length}</span>
-                      </div>
-                      {peopleYouMayKnow.length > 0 ? (
-                        <div className="pulse-discover-directory">
-                          {peopleYouMayKnow.slice(0, 8).map(person => (
-                            <article className="pulse-discover-directory-item" key={person.uid}>
-                              <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
-                                <Avatar name={person.displayName} photoURL={person.photoURL} />
-                                <span className="pulse-discover-person-copy"><strong>{person.displayName}</strong><span>@{person.username}</span><small>Follows you</small></span>
-                              </button>
-                              <div className="pulse-discover-row-actions">
-                                <button type="button" className="pulse-profile-action primary" onClick={() => void toggleFollow(person)}>Follow back</button>
-                                <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}><Send size={15} /></button>
-                              </div>
-                            </article>
-                          ))}
-                        </div>
-                      ) : <div className="pulse-discover-section-empty">No new follow-back suggestions right now.</div>}
-                    </section>
-                    <section className="pulse-discover-directory-section">
-                      <div className="pulse-discover-section-heading">
-                        <div><h3>New on PULSE</h3><p>Recently joined discoverable members.</p></div>
-                        <button type="button" className="pulse-discover-text-action" onClick={openDiscoverDirectory}>See all <ArrowUpRight size={15} /></button>
-                      </div>
-                      {newOnPulse.length > 0 ? (
-                        <div className="pulse-discover-directory">
-                          {newOnPulse.slice(0, 5).map(person => {
-                            const isFollowing = followingUids.includes(person.uid);
-                            return (
-                              <article className="pulse-discover-directory-item" key={person.uid}>
-                                <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
-                                  <Avatar name={person.displayName} photoURL={person.photoURL} />
-                                  <span className="pulse-discover-person-copy"><strong>{person.displayName}</strong><span>@{person.username}</span></span>
-                                </button>
-                                <div className="pulse-discover-row-actions">
-                                  <button type="button" className={`pulse-profile-action${isFollowing ? '' : ' primary'}`} onClick={() => void toggleFollow(person)}>{isFollowing ? 'Following' : 'Follow'}</button>
-                                  <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}><Send size={15} /></button>
-                                </div>
-                              </article>
-                            );
-                          })}
-                        </div>
-                      ) : <div className="pulse-discover-section-empty">New member profiles will appear here when people join PULSE.</div>}
-                    </section>
-                  </>
-                )}
+                  ) : discoverSearch.trim() ? (
+                    <p className="pulse-discover-no-results">No members match “{discoverSearch.trim()}”. Try another name or handle.</p>
+                  ) : null}
+                </section>
               </div>
             )}
           </section>
