@@ -83,6 +83,7 @@ import {
   watchConversations,
   watchDiscoverablePeople,
   watchMyOrganizations,
+  watchPlatformAdminStatus,
   fetchOrganizationById,
   watchMessages,
   watchLatestMessage,
@@ -119,6 +120,7 @@ import ShortVideoFeed from './features/social/ShortVideoFeed';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
+import OrganizationReviewQueue from './features/organizations/OrganizationReviewQueue';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -412,6 +414,8 @@ function App() {
   const [discoverKind, setDiscoverKind] = useState<'People' | 'Organizations'>('People');
   const [discoverSearch, setDiscoverSearch] = useState('');
   const [myOrganizations, setMyOrganizations] = useState<PulseOrganization[]>([]);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [organizationReviewOpen, setOrganizationReviewOpen] = useState(false);
   const [selectedOrganization, setSelectedOrganization] = useState<PulseOrganization | null>(null);
   const [organizationWorkspaceOpen, setOrganizationWorkspaceOpen] = useState(false);
   const [selectedPublisherOrganization, setSelectedPublisherOrganization] = useState<PulseOrganization | null>(null);
@@ -1006,6 +1010,8 @@ function App() {
       setFollowerUids([]);
       setBlockedUids([]);
       setMyOrganizations([]);
+      setIsPlatformAdmin(false);
+      setOrganizationReviewOpen(false);
       setSelectedOrganization(null);
       setOrganizationWorkspaceOpen(false);
       setSelectedPublisherOrganization(null);
@@ -1121,6 +1127,13 @@ function App() {
             user.uid,
             value => { if (active) setMyOrganizations(value); },
             err => { if (active) setError('Organizations: ' + err.message); },
+          ),
+        );
+        subscriptions.push(
+          watchPlatformAdminStatus(
+            user.uid,
+            value => { if (active) setIsPlatformAdmin(value); },
+            err => { if (active) setError('Platform access: ' + err.message); },
           ),
         );
 
@@ -4739,6 +4752,15 @@ function App() {
                 </button>
                 {profileSettingsOpen && (
                   <div className="pulse-profile-settings-content">
+                    {isPlatformAdmin && organizationReviewOpen && (
+                      <OrganizationReviewQueue uid={user.uid} onBack={() => setOrganizationReviewOpen(false)} />
+                    )}
+                    {isPlatformAdmin && (
+                      <div className="pulse-settings-card pulse-org-settings-card">
+                        <div className="pulse-settings-heading"><div><strong>Organization verification</strong><p>Review registration evidence and approve legitimate organization identities.</p></div></div>
+                        <button type="button" onClick={() => setOrganizationReviewOpen(true)}>Open verification queue</button>
+                      </div>
+                    )}
                     <div className="pulse-settings-card pulse-org-settings-card">
                       <div className="pulse-settings-heading"><div><strong>Organization pages</strong><p>Manage your PBO, community, business or publisher identity.</p></div></div>
                       <button type="button" onClick={openOrganizationWorkspace}>Open organization workspace</button>
