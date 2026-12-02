@@ -266,6 +266,7 @@ Append new entries here. Each entry records the date, decision, status and evide
 | 2026-12-02 | Continue deeper Explore, Profile and Chats polish after the current reliability/integration milestone. | Planned |
 | 2026-12-03 | PR #24 is five commits behind PR #23 by ancestry, but code review confirmed equivalent Activity history filtering, bounded Discover pagination, cursor continuation, and loaded-page search disclosure are present in PR #24. No blind cherry-pick required. | Functionally reconciled; final CI pending |
 | 2026-12-03 | Storage emulator exposed an overwrite gap for private organization verification evidence; added `resource == null` to the create rule in commit `c4a4779` so existing evidence cannot be replaced through the create path. | Fix committed; rerun on exact SHA pending |
+| 2026-12-03 | Integration commit `5457961` deployed successfully to Cloudflare Preview `https://fbb8cecf.pulse-app-e4t.pages.dev`; Cloudflare check passed. Latest recorded CI still reports the earlier Storage overwrite test failure on `f38da3e`; no CI run has yet reported against `5457961`. | Preview pass; Storage emulator re-run required before merge |
 
 ### Change-control rule
 
