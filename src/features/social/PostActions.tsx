@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type TouchEvent } from 'react';
 import {
   collection, deleteDoc, doc, onSnapshot, orderBy, query, setDoc,
   serverTimestamp, writeBatch, type Unsubscribe,
@@ -25,6 +25,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentItem | null>(null);
   const [showComments, setShowComments] = useState(detailMode);
+  const [commentSort, setCommentSort] = useState<'Relevant' | 'Newest' | 'Most replied'>('Relevant');
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -179,6 +180,17 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     }
   }
 
+  const sortedRootComments = useMemo(() => {
+    const roots = comments.filter(comment => !comment.replyToCommentId);
+    const time = (comment: CommentItem) => comment.createdAt?.toDate?.().getTime() || 0;
+    if (commentSort === 'Newest') return [...roots].sort((a, b) => time(b) - time(a));
+    if (commentSort === 'Most replied') {
+      const replyCount = (id: string) => comments.filter(comment => comment.replyToCommentId === id).length;
+      return [...roots].sort((a, b) => replyCount(b.id) - replyCount(a.id) || time(b) - time(a));
+    }
+    return [...roots].sort((a, b) => time(a) - time(b));
+  }, [comments, commentSort]);
+
   async function toggleBookmark() {
     if (!db || bookmarkBusy) return;
     const wasBookmarked = bookmarked;
@@ -256,7 +268,12 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           <button type="submit" disabled={quoteBusy}>{quoteBusy ? 'Publishing…' : 'Publish quote'}</button></div>
       </form>}
       {detailMode && showComments && <div className="pulse-post-comments pulse-post-detail-comments">
-        {comments.filter(comment => !comment.replyToCommentId).map(comment => (
+        <label className="pulse-post-reply-sort">Sort replies
+          <select value={commentSort} onChange={event => setCommentSort(event.target.value as typeof commentSort)}>
+            <option>Relevant</option><option>Newest</option><option>Most replied</option>
+          </select>
+        </label>
+        {sortedRootComments.map(comment => (
           <div className="pulse-comment-thread" key={comment.id}>
             <div className="pulse-post-comment">
               <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
