@@ -29,6 +29,7 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
     }
 
+
     function isPlatformSuperAdmin() {
       return signedIn() && request.auth.token.platformSuperAdmin == true;
     }
@@ -37,14 +38,18 @@ service cloud.firestore {
       return value in ['pbo_ngo', 'cbo', 'business', 'publisher', 'community_group', 'institution'];
     }
 
+    function orgMemberPath(orgId, uid) {
+      return /databases/$(database)/documents/organizations/$(orgId)/members/$(uid);
+    }
+
     function isOrgMember(orgId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
-        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active';
+        && exists(orgMemberPath(orgId, request.auth.uid))
+        && get(orgMemberPath(orgId, request.auth.uid)).data.status == 'active';
     }
 
     function orgRole(orgId) {
-      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role;
+      return get(orgMemberPath(orgId, request.auth.uid)).data.role;
     }
 
     function isOrgOwner(orgId) {
@@ -672,6 +677,10 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.status == 'active'
             && request.resource.data.authorName == get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.name
             && request.resource.data.authorUsername == get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.slug
+            && (
+              (!get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.keys().hasAny(['logoURL']) && request.resource.data.authorPhotoURL == '')
+              || request.resource.data.authorPhotoURL == get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.logoURL
+            )
           )
         )
         && (!request.resource.data.keys().hasAny(['publisherType']) || request.resource.data.publisherType == 'organization')
@@ -933,6 +942,7 @@ service cloud.firestore {
       }
     }
 
+
     // Organisation identities are separate from personal accounts.
     match /organizations/{orgId} {
       allow read: if isPlatformSuperAdmin()
@@ -953,12 +963,7 @@ service cloud.firestore {
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 100
         && request.resource.data.slug is string
-        && request.resource.data.slug.matches('^[a-z0-9][a-z0-9-]{2,39}
-      allow read, write: if false;
-    }
-  }
-}
-)
+        && request.resource.data.slug.matches('^[a-z0-9][a-z0-9-]{2,39}$')
         && validOrganizationType(request.resource.data.type)
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.visibility in ['public', 'private']
@@ -966,6 +971,8 @@ service cloud.firestore {
         && request.resource.data.verificationStatus == 'unverified'
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
+        && getAfter(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner'
+        && getAfter(/databases/$(database)/documents/organizationSlugs/$(request.resource.data.slug)).data.organizationId == orgId
         && (!request.resource.data.keys().hasAny(['description']) || (request.resource.data.description is string && request.resource.data.description.size() <= 1200))
         && (!request.resource.data.keys().hasAny(['mission']) || (request.resource.data.mission is string && request.resource.data.mission.size() <= 1200))
         && (!request.resource.data.keys().hasAny(['website']) || (request.resource.data.website is string && request.resource.data.website.size() <= 240))
@@ -975,7 +982,8 @@ service cloud.firestore {
         && (!request.resource.data.keys().hasAny(['logoURL']) || (request.resource.data.logoURL is string && request.resource.data.logoURL.size() <= 2048))
         && (!request.resource.data.keys().hasAny(['coverURL']) || (request.resource.data.coverURL is string && request.resource.data.coverURL.size() <= 2048));
 
-      allow update: if canManageOrg(orgId)
+      allow update: if (
+        canManageOrg(orgId)
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.slug == resource.data.slug
         && request.resource.data.type == resource.data.type
@@ -989,12 +997,23 @@ service cloud.firestore {
         && request.resource.data.name.size() >= 2
         && request.resource.data.name.size() <= 100
         && request.resource.data.visibility in ['public', 'private']
-        && request.resource.data.updatedAt is timestamp;
+        && request.resource.data.updatedAt is timestamp
+      ) || (
+        isPlatformSuperAdmin()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.slug == resource.data.slug
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['verificationStatus', 'updatedAt'])
+        && request.resource.data.verificationStatus in ['unverified', 'pending', 'verified', 'rejected', 'suspended']
+        && request.resource.data.updatedAt is timestamp
+      );
       allow delete: if false;
 
       match /members/{memberUid} {
         allow read: if isPlatformSuperAdmin()
-          || (signedIn() && (memberUid == request.auth.uid || isOrgMember(orgId)));
+          || (signedIn() && resource.data.uid == request.auth.uid)
+          || isOrgMember(orgId);
 
         allow create: if (
           signedIn()
@@ -1008,7 +1027,10 @@ service cloud.firestore {
         ) || (
           canManageOrg(orgId)
           && request.resource.data.uid == memberUid
-          && request.resource.data.role in ['admin', 'editor', 'analyst', 'moderator']
+          && (
+            (isOrgOwner(orgId) && request.resource.data.role in ['admin', 'editor', 'analyst', 'moderator'])
+            || (orgRole(orgId) == 'admin' && request.resource.data.role in ['editor', 'analyst', 'moderator'])
+          )
           && request.resource.data.status == 'invited'
           && request.resource.data.invitedByUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['uid', 'role', 'status', 'createdAt', 'invitedByUid'])
