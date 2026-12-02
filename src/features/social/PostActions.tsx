@@ -6,6 +6,7 @@ import {
 import { Bookmark, Heart, MessageCircle, Repeat2, Send, X } from 'lucide-react';
 import { db } from '../../lib/firebase';
 import { publishQuotePost } from '../../lib/pulse-data';
+import PostRichText from './PostRichText';
 
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; authorPhotoURL?: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
@@ -291,7 +292,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
                   <div className="pulse-comment-content">
                     <div className="pulse-comment-heading"><strong>{item.authorName || item.authorUsername || 'PULSE member'}</strong><span>@{item.authorUsername || 'member'}</span><time>· {timeLabel}</time></div>
                     {item.replyToAuthorUsername && <small className="pulse-comment-reply-context">Replying to @{item.replyToAuthorUsername}</small>}
-                    <p>{item.text}</p>
+                    <p><PostRichText text={item.text} /></p>
                     <div className="pulse-comment-actions">
                       <button type="button" onClick={() => beginReply(item)}><MessageCircle size={14} /> Reply</button>
                       <button type="button" className={likesForComment.includes(uid) ? 'is-liked' : ''} onClick={() => void toggleCommentLike(item)}><Heart size={14} fill={likesForComment.includes(uid) ? 'currentColor' : 'none'} /> {likesForComment.length || 'Like'}</button>
