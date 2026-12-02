@@ -61,6 +61,7 @@ import {
   watchFollowing,
   watchFollowers,
   watchNotifications,
+  fetchOlderNotifications,
   watchUnreadNotificationCount,
   markNotificationRead,
   markAllNotificationsRead,
@@ -467,6 +468,9 @@ function App() {
   }, []);
   const [notificationFilter, setNotificationFilter] = useState<'All' | 'Unread' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Reposts' | 'Follows' | 'Mentions'>('All');
   const [notifications, setNotifications] = useState<PulseNotification[]>([]);
+  const [olderNotifications, setOlderNotifications] = useState<PulseNotification[]>([]);
+  const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
+  const [loadingOlderNotifications, setLoadingOlderNotifications] = useState(false);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -993,6 +997,9 @@ function App() {
       setOnlineMutualUids([]);
       setWavedUids([]);
       setNotifications([]);
+      setOlderNotifications([]);
+      setHasMoreNotifications(false);
+      setLoadingOlderNotifications(false);
       setUnreadNotificationCount(0);
       setRelationshipProfiles({});
       setConversationProfiles({});
@@ -1051,7 +1058,12 @@ function App() {
         subscriptions.push(
           watchNotifications(
             user.uid,
-            value => { if (active) setNotifications(value); },
+            value => {
+              if (active) {
+                setNotifications(value);
+                if (value.length === 100) setHasMoreNotifications(true);
+              }
+            },
             err => { if (active) setError('Notifications: ' + err.message); },
           ),
         );
@@ -1470,10 +1482,18 @@ function App() {
     );
   }, [people, discoverSearch, blockedUids]);
 
+  const allNotifications = useMemo(() => {
+    const unique = new Map<string, PulseNotification>();
+    [...notifications, ...olderNotifications].forEach(item => unique.set(item.id, item));
+    return [...unique.values()].sort(
+      (a, b) => timestampMillis(b.createdAt) - timestampMillis(a.createdAt),
+    );
+  }, [notifications, olderNotifications]);
+
   const visibleNotifications = useMemo(() => {
-    if (notificationFilter === 'All') return notifications;
+    if (notificationFilter === 'All') return allNotifications;
     if (notificationFilter === 'Unread') {
-      return notifications.filter(notification => notification.readAt == null);
+      return allNotifications.filter(notification => notification.readAt == null);
     }
 
     const typesByFilter: Record<Exclude<typeof notificationFilter, 'All' | 'Unread'>, PulseNotification['type'][]> = {
@@ -1489,7 +1509,7 @@ function App() {
     return notifications.filter(
       notification => typesByFilter[notificationFilter].includes(notification.type),
     );
-  }, [notifications, notificationFilter]);
+  }, [allNotifications, notificationFilter]);
 
   const otherUid = (conversation: PulseConversation) =>
     conversation.participants.find(uid => uid !== user?.uid) ?? '';
@@ -1960,6 +1980,31 @@ function App() {
     if (actor) openMemberProfile(actor);
   }
 
+  async function loadOlderActivityNotifications() {
+    if (!user || loadingOlderNotifications) return;
+    const cursorId = olderNotifications[olderNotifications.length - 1]?.id
+      ?? notifications[notifications.length - 1]?.id;
+    if (!cursorId) {
+      setHasMoreNotifications(false);
+      return;
+    }
+
+    setLoadingOlderNotifications(true);
+    try {
+      const page = await fetchOlderNotifications(user.uid, cursorId, 50);
+      setOlderNotifications(current => {
+        const unique = new Map(current.map(item => [item.id, item] as const));
+        page.items.forEach(item => unique.set(item.id, item));
+        return [...unique.values()];
+      });
+      setHasMoreNotifications(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Older notifications could not be loaded.');
+    } finally {
+      setLoadingOlderNotifications(false);
+    }
+  }
+
   async function markAllActivityRead() {
     if (!user || notificationBusy || unreadNotificationCount === 0) return;
 
@@ -1968,6 +2013,9 @@ function App() {
 
     try {
       await markAllNotificationsRead(user.uid);
+      const readAt = new Date();
+      setNotifications(current => current.map(item => ({ ...item, readAt })));
+      setOlderNotifications(current => current.map(item => ({ ...item, readAt })));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Notifications could not be marked as read.');
     } finally {
@@ -1980,6 +2028,9 @@ function App() {
 
     try {
       await markNotificationRead(user.uid, notification.id);
+      setOlderNotifications(current => current.map(item =>
+        item.id === notification.id ? { ...item, readAt: new Date() } : item,
+      ));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Notification could not be marked as read.');
     }
@@ -4414,6 +4465,13 @@ function App() {
                         </section>
                       );
                     })}
+                    {hasMoreNotifications && (
+                      <div className="pulse-notification-load-older">
+                        <button type="button" onClick={() => void loadOlderActivityNotifications()} disabled={loadingOlderNotifications}>
+                          {loadingOlderNotifications ? 'Loading…' : 'Load older notifications'}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="pulse-empty-card pulse-activity-empty">
