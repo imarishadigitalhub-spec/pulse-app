@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   ArrowUpRight,
+  ArrowLeft,
   PlusSquare,
   Pin,
   Plus,
@@ -382,6 +383,7 @@ function App() {
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
+  const [showSelectedPostQuotes, setShowSelectedPostQuotes] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
@@ -3792,7 +3794,7 @@ function App() {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
                 return (
                   <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}
-                    role="button" tabIndex={0} aria-label={'Open post by ' + (post.authorName || 'PULSE member')}
+                    role="group" tabIndex={0} aria-label={'Open post by ' + (post.authorName || 'PULSE member')}
                     onClick={event => { if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return; setSelectedExplorePost(post); }}
                     onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setSelectedExplorePost(post); } }}>
                     <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile"
@@ -3915,9 +3917,9 @@ function App() {
               <div className="pulse-post-detail-overlay" role="dialog" aria-modal="true" aria-label="Post conversation">
                 <section className="pulse-post-detail">
                   <header className="pulse-post-detail-header">
-                    <button type="button" onClick={() => setSelectedExplorePost(null)} aria-label="Back to Explore"><ChevronDown size={21} /></button>
+                    <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Back to Explore"><ArrowLeft size={21} /></button>
                     <strong>Post</strong>
-                    <button type="button" onClick={() => setSelectedExplorePost(null)} aria-label="Close post"><X size={20} /></button>
+                    <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Close post"><X size={20} /></button>
                   </header>
                   <div className="pulse-post-detail-scroll">
                     <article className="pulse-post-detail-original">
@@ -3946,7 +3948,15 @@ function App() {
                         postCaption={selectedExplorePost.caption} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
-                    <div className="pulse-post-detail-reply-sort"><span>Relevant⌄</span><button type="button" onClick={() => setError('Quote posts are available from the repost menu.')}>View quotes ›</button></div>
+                    <div className="pulse-post-detail-reply-sort"><span>Conversation</span><button type="button" onClick={() => setShowSelectedPostQuotes(value => !value)}>{showSelectedPostQuotes ? 'Hide quotes' : 'View quotes'} ›</button></div>
+                    {showSelectedPostQuotes && (
+                      <div className="pulse-post-detail-quotes">
+                        {activePosts.filter(item => item.quotedPostId === selectedExplorePost.id).map(quote => (
+                          <article key={quote.id}><strong>{quote.authorName || 'PULSE member'} · @{quote.authorUsername || 'member'}</strong><p>{quote.caption || 'Quoted this post'}</p></article>
+                        ))}
+                        {activePosts.every(item => item.quotedPostId !== selectedExplorePost.id) && <p>No quote posts yet.</p>}
+                      </div>
+                    )}
                   </div>
                 </section>
               </div>
