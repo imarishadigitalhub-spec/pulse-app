@@ -11,7 +11,9 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  startAfter,
   Timestamp,
+  type QueryDocumentSnapshot,
   setDoc,
   updateDoc,
   where,
@@ -115,26 +117,54 @@ export async function markNotificationRead(
   );
 }
 
-export async function markAllNotificationsRead(
+export function watchUnreadNotificationCount(
   uid: string,
-  notifications: PulseNotification[],
-): Promise<void> {
+  callback: (count: number) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  return onSnapshot(
+    unreadQuery,
+    snapshot => callback(snapshot.size),
+    error => onError?.(error),
+  );
+}
+
+export async function markAllNotificationsRead(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in to update notifications.');
 
-  const unread = notifications
-    .filter(item => item.recipientUid === uid && item.readAt == null)
-    .slice(0, 100);
+  const dbRef = database();
+  let cursor: QueryDocumentSnapshot | null = null;
+  let updatedCount = 0;
 
-  if (unread.length === 0) return;
+  // Firestore batches are limited to 500 writes. Process 450 at a time so
+  // every unread alert is marked, not just the latest 100 loaded in the UI.
+  while (true) {
+    const constraints = [
+      where('recipientUid', '==', uid),
+      where('readAt', '==', null),
+      orderBy('createdAt', 'desc'),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(450),
+    ];
+    const page = await getDocs(query(collection(dbRef, 'notifications'), ...constraints));
+    if (page.empty) break;
 
-  const batch = writeBatch(database());
-  unread.forEach(item => {
-    batch.update(doc(database(), 'notifications', item.id), {
-      readAt: serverTimestamp(),
+    const batch = writeBatch(dbRef);
+    page.docs.forEach(item => {
+      batch.update(item.ref, { readAt: serverTimestamp() });
     });
-  });
+    await batch.commit();
+    updatedCount += page.size;
+    cursor = page.docs[page.docs.length - 1];
+    if (page.size < 450) break;
+  }
 
-  await batch.commit();
+  if (updatedCount === 0) return;
 }
 
 export function watchFollowing(
