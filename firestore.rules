@@ -365,7 +365,16 @@ service cloud.firestore {
                 && request.resource.data.commentId is string
                 && request.resource.data.relationshipId == request.resource.data.commentId
                 && request.resource.data.mentionUsername is string
-                && request.resource.data.mentionUsername.matches('^[a-z0-9_]{3,30}
+                && request.resource.data.mentionUsername.matches('^[a-z0-9_]{3,30}$')
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.text.matches('(?s).*@' + request.resource.data.mentionUsername + '([^a-zA-Z0-9._]|$).*')
+                && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid))
+                && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.username == request.resource.data.mentionUsername
+              )
+              || (
+                request.resource.data.type == 'comment_like'
+                && request.resource.data.commentId is string
                 && request.resource.data.relationshipId == request.resource.data.commentId + '_' + request.auth.uid + '_comment_like'
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.resource.data.recipientUid
