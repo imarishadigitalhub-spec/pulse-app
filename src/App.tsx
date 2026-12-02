@@ -81,7 +81,7 @@ import {
   fetchPostById,
   startDirectConversation,
   watchConversations,
-  watchDiscoverablePeople,
+  fetchDiscoverablePeoplePage,
   watchMessages,
   watchLatestMessage,
   watchConversationPreferences,
@@ -475,6 +475,9 @@ function App() {
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [people, setPeople] = useState<PublicProfile[]>([]);
+  const [discoverCursorId, setDiscoverCursorId] = useState<string | null>(null);
+  const [hasMoreDiscoverPeople, setHasMoreDiscoverPeople] = useState(false);
+  const [loadingDiscoverPeople, setLoadingDiscoverPeople] = useState(false);
   const [followingUids, setFollowingUids] = useState<string[]>([]);
   const [followerUids, setFollowerUids] = useState<string[]>([]);
   const [onlineMutualUids, setOnlineMutualUids] = useState<string[]>([]);
@@ -991,6 +994,9 @@ function App() {
     if (!user) {
       setProfile(null);
       setPeople([]);
+      setDiscoverCursorId(null);
+      setHasMoreDiscoverPeople(false);
+      setLoadingDiscoverPeople(false);
       setFollowingUids([]);
       setFollowerUids([]);
       setBlockedUids([]);
@@ -1031,17 +1037,19 @@ function App() {
           ),
         );
 
-        subscriptions.push(
-          watchDiscoverablePeople(
-            user.uid,
-            value => {
-              if (active) setPeople(value);
-            },
-            err => {
-              if (active) setError('Member directory: ' + err.message);
-            },
-          ),
-        );
+        setPeople([]);
+        setDiscoverCursorId(null);
+        setHasMoreDiscoverPeople(false);
+        fetchDiscoverablePeoplePage(user.uid, null, 50)
+          .then(page => {
+            if (!active) return;
+            setPeople(page.items);
+            setDiscoverCursorId(page.nextCursorId);
+            setHasMoreDiscoverPeople(page.hasMore);
+          })
+          .catch(err => {
+            if (active) setError('Member directory: ' + (err instanceof Error ? err.message : 'Members could not be loaded.'));
+          });
 
         subscriptions.push(
           watchConversations(
@@ -2002,6 +2010,26 @@ function App() {
       setError(err instanceof Error ? err.message : 'Older notifications could not be loaded.');
     } finally {
       setLoadingOlderNotifications(false);
+    }
+  }
+
+  async function loadMoreDiscoverPeople() {
+    if (!user || !discoverCursorId || loadingDiscoverPeople) return;
+
+    setLoadingDiscoverPeople(true);
+    try {
+      const page = await fetchDiscoverablePeoplePage(user.uid, discoverCursorId, 50);
+      setPeople(current => {
+        const unique = new Map(current.map(person => [person.uid, person] as const));
+        page.items.forEach(person => unique.set(person.uid, person));
+        return [...unique.values()];
+      });
+      setDiscoverCursorId(page.nextCursorId);
+      setHasMoreDiscoverPeople(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'More members could not be loaded.');
+    } finally {
+      setLoadingDiscoverPeople(false);
     }
   }
 
@@ -4575,6 +4603,13 @@ function App() {
                   ) : discoverSearch.trim() ? (
                     <p className="pulse-discover-no-results">No members match “{discoverSearch.trim()}”. Try another name or handle.</p>
                   ) : null}
+                  {hasMoreDiscoverPeople && (
+                    <div className="pulse-notification-load-older">
+                      <button type="button" onClick={() => void loadMoreDiscoverPeople()} disabled={loadingDiscoverPeople}>
+                        {loadingDiscoverPeople ? 'Loading members…' : 'Load more members'}
+                      </button>
+                    </div>
+                  )}
                 </section>
               </div>
             )}
