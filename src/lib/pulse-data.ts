@@ -1051,19 +1051,27 @@ async function uploadPublicMedia(
     throw new Error(signingPayload.error || 'PULSE could not prepare a secure media upload.');
   }
 
+  const cloudName = signingPayload.cloudName;
+  const apiKey = signingPayload.apiKey;
+  const timestamp = signingPayload.timestamp;
+  const publicId = signingPayload.publicId;
+  const resourceType = signingPayload.resourceType;
+  const signature = signingPayload.signature;
+  const overwrite = signingPayload.overwrite ?? false;
+
   const form = new FormData();
   form.append('file', file);
-  form.append('api_key', signingPayload.apiKey);
-  form.append('timestamp', String(signingPayload.timestamp));
-  form.append('public_id', signingPayload.publicId);
-  form.append('overwrite', String(signingPayload.overwrite ?? false));
-  form.append('signature', signingPayload.signature);
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('public_id', publicId);
+  form.append('overwrite', String(overwrite));
+  form.append('signature', signature);
 
   const uploaded = await new Promise<{ url: string; path: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const endpoint = 'https://api.cloudinary.com/v1_1/'
-      + encodeURIComponent(signingPayload.cloudName!)
-      + '/' + signingPayload.resourceType + '/upload';
+      + encodeURIComponent(cloudName)
+      + '/' + resourceType + '/upload';
     xhr.open('POST', endpoint);
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) onProgress?.(Math.round(event.loaded / event.total * 100));
@@ -1081,8 +1089,8 @@ async function uploadPublicMedia(
         xhr.status < 200
         || xhr.status >= 300
         || !payload.secure_url
-        || payload.public_id !== signingPayload.publicId
-        || payload.resource_type !== signingPayload.resourceType
+        || payload.public_id !== publicId
+        || payload.resource_type !== resourceType
       ) {
         reject(new Error(payload.error?.message || 'Cloudinary could not complete the media upload.'));
         return;
