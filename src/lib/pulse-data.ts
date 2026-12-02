@@ -491,8 +491,9 @@ export async function uploadOrganizationVerificationDocument(
   }
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-90) || 'evidence';
   const path = `organizationVerification/${organizationId}/${uid}/${crypto.randomUUID()}-${safeName}`;
-  if (!storage) throw new Error('Firebase Storage is not configured for private verification uploads.');
-  const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type });
+  const storageInstance = storage;
+  if (!storageInstance) throw new Error('Firebase Storage is not configured for private verification uploads.');
+  const task = uploadBytesResumable(ref(storageInstance, path), file, { contentType: file.type });
   await new Promise<void>((resolve, reject) => {
     task.on(
       'state_changed',
@@ -617,8 +618,9 @@ export async function fetchPrivateVerificationDocument(path: string): Promise<Bl
   if (!path.startsWith('organizationVerification/')) {
     throw new Error('Invalid verification document path.');
   }
-  if (!storage) throw new Error('Firebase Storage is not configured for private verification review.');
-  return getBlob(ref(storage, path));
+  const storageInstance = storage;
+  if (!storageInstance) throw new Error('Firebase Storage is not configured for private verification review.');
+  return getBlob(ref(storageInstance, path));
 }
 
 export async function createOrganization(
