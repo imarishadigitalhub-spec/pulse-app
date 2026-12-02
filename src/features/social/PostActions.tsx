@@ -42,6 +42,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [quoteDraft, setQuoteDraft] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [commentLikes, setCommentLikes] = useState<Record<string, string[]>>({});
+  const commentLikePendingRef = useRef<Set<string>>(new Set());
   const composerInputRef = useRef<HTMLInputElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -164,7 +165,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);
 
   async function toggleCommentLike(comment: CommentItem) {
-    if (!db || !hasActiveSession(uid)) return;
+    if (!db || !hasActiveSession(uid) || commentLikePendingRef.current.has(comment.id)) return;
+    commentLikePendingRef.current.add(comment.id);
     const liked = (commentLikes[comment.id] || []).includes(uid);
     const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);
     setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));
@@ -175,7 +177,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
         await setDoc(ref, { uid, createdAt: serverTimestamp() });
         if (comment.authorUid !== uid) {
           try {
-            await setDoc(doc(db, 'notifications', `${postId}_${comment.id}_${uid}_comment_like`), {
+            await setDoc(doc(collection(db, 'notifications')), {
               recipientUid: comment.authorUid,
               actorUid: uid,
               type: 'comment_like',
@@ -193,6 +195,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     } catch {
       setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));
       notify('Your comment like could not be saved.');
+    } finally {
+      commentLikePendingRef.current.delete(comment.id);
     }
   }
 
