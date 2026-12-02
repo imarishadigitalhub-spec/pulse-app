@@ -1470,7 +1470,7 @@ function App() {
     );
   }, [people, discoverSearch, blockedUids]);
 
-remove derived unread count  const visibleNotifications = useMemo(() => {
+  const visibleNotifications = useMemo(() => {
     if (notificationFilter === 'All') return notifications;
     if (notificationFilter === 'Unread') {
       return notifications.filter(notification => notification.readAt == null);
