@@ -56,7 +56,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       });
     }, 280);
     return () => window.clearTimeout(timer);
-  }, [focusCommentId, comments.length]);
+  }, [focusCommentId, comments.length, postId]);
 
   useEffect(() => {
     if (!db || !postId) return;
