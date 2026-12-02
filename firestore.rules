@@ -355,7 +355,9 @@ service cloud.firestore {
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
-                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToAuthorUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
               )
               || (
                 request.resource.data.type == 'comment_like'
