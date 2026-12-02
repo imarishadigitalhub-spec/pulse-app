@@ -82,6 +82,8 @@ import {
   startDirectConversation,
   watchConversations,
   watchDiscoverablePeople,
+  watchMyOrganizations,
+  fetchOrganizationById,
   watchMessages,
   watchLatestMessage,
   watchConversationPreferences,
@@ -105,6 +107,7 @@ import {
   type PulseReadReceipt,
   type PulseReaction,
   type PulseNotification,
+  type PulseOrganization,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
@@ -113,6 +116,9 @@ import ImageCarousel from './features/social/ImageCarousel';
 import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
+import OrganizationDirectory from './features/organizations/OrganizationDirectory';
+import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
+import OrganizationProfile from './features/organizations/OrganizationProfile';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -403,7 +409,12 @@ function App() {
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
+  const [discoverKind, setDiscoverKind] = useState<'People' | 'Organizations'>('People');
   const [discoverSearch, setDiscoverSearch] = useState('');
+  const [myOrganizations, setMyOrganizations] = useState<PulseOrganization[]>([]);
+  const [selectedOrganization, setSelectedOrganization] = useState<PulseOrganization | null>(null);
+  const [organizationWorkspaceOpen, setOrganizationWorkspaceOpen] = useState(false);
+  const [selectedPublisherOrganization, setSelectedPublisherOrganization] = useState<PulseOrganization | null>(null);
   const [discoverShowAll, setDiscoverShowAll] = useState(false);
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermission | 'unsupported'>(() =>
@@ -994,6 +1005,11 @@ function App() {
       setFollowingUids([]);
       setFollowerUids([]);
       setBlockedUids([]);
+      setMyOrganizations([]);
+      setSelectedOrganization(null);
+      setOrganizationWorkspaceOpen(false);
+      setSelectedPublisherOrganization(null);
+      setDiscoverKind('People');
       setOnlineMutualUids([]);
       setWavedUids([]);
       setNotifications([]);
@@ -1097,6 +1113,14 @@ function App() {
             user.uid,
             value => { if (active) setBlockedUids(value); },
             err => { if (active) setError('Blocked accounts: ' + err.message); },
+          ),
+        );
+
+        subscriptions.push(
+          watchMyOrganizations(
+            user.uid,
+            value => { if (active) setMyOrganizations(value); },
+            err => { if (active) setError('Organizations: ' + err.message); },
           ),
         );
 
@@ -1953,6 +1977,29 @@ function App() {
     setRelationshipView(null);
     setEditingProfile(false);
     setActiveTab('Profile');
+  }
+
+  function openOrganizationWorkspace() {
+    setActivitySection('Discover');
+    setDiscoverKind('Organizations');
+    setSelectedOrganization(null);
+    setOrganizationWorkspaceOpen(true);
+    setProfileSettingsOpen(false);
+    setActiveTab('Activity');
+  }
+
+  async function handleOrganizationCreated(organizationId: string) {
+    const organization = await fetchOrganizationById(organizationId);
+    if (!organization) {
+      setError('The organization was created but its profile could not be loaded.');
+      return;
+    }
+    setMyOrganizations(current => [
+      ...current.filter(item => item.id !== organization.id),
+      { ...organization, membershipRole: 'owner' },
+    ]);
+    setSelectedOrganization({ ...organization, membershipRole: 'owner' });
+    setOrganizationWorkspaceOpen(false);
   }
 
   async function openActivityNotification(notification: PulseNotification) {
