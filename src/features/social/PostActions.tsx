@@ -136,8 +136,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }
 
   useEffect(() => {
-    if (!db || !detailMode || comments.length === 0) return;
-    const unsubs = comments.map(comment => onSnapshot(collection(db, 'posts', postId, 'comments', comment.id, 'likes'), snap => {
+    const firestore = db;
+    if (!firestore || !detailMode || comments.length === 0) return;
+    const unsubs = comments.map(comment => onSnapshot(collection(firestore, 'posts', postId, 'comments', comment.id, 'likes'), snap => {
       setCommentLikes(current => ({ ...current, [comment.id]: snap.docs.map(item => item.id) }));
     }));
     return () => unsubs.forEach(unsub => unsub());
