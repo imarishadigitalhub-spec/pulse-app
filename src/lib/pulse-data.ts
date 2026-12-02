@@ -115,17 +115,19 @@ export async function fetchOlderNotifications(
     return { items: [], hasMore: false };
   }
 
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
   const pageQuery = query(
     collection(dbRef, 'notifications'),
     where('recipientUid', '==', uid),
     orderBy('createdAt', 'desc'),
     startAfter(cursorSnapshot),
-    limit(pageSize),
+    limit(safePageSize + 1),
   );
   const page = await getDocs(pageQuery);
+  const pageDocs = page.docs.slice(0, safePageSize);
   return {
-    items: page.docs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
-    hasMore: page.size === pageSize,
+    items: pageDocs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
+    hasMore: page.docs.length > safePageSize,
   };
 }
 
@@ -624,7 +626,10 @@ export async function fetchDiscoverablePeoplePage(
     ? await getDoc(doc(dbRef, 'publicProfiles', cursorId))
     : null;
 
-  if (cursorId && (!cursorSnapshot?.exists() || cursorSnapshot.data()?.discoverable !== true)) {
+  // A cursor is a positional snapshot, not a claim that the member is still
+  // discoverable. Keep using an existing cursor even if that profile changed
+  // visibility after the previous page was loaded.
+  if (cursorId && !cursorSnapshot?.exists()) {
     return { items: [], nextCursorId: null, hasMore: false };
   }
 
