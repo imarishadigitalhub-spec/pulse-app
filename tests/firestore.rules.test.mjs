@@ -757,6 +757,47 @@ test('a comment like notifies only the author of the liked comment', async () =>
   }));
 });
 
+test('members can create, read and remove only their own block records', async () => {
+  const ownBlock = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(ownBlock.set({ blockedUid: 'bob', createdAt: new Date() }));
+  await assertSucceeds(ownBlock.get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/bob').get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/outsider').set({
+    blockedUid: 'outsider', createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/blockedUsers/alice').set({
+    blockedUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(ownBlock.delete());
+});
+
+test('a block in either direction prevents new direct conversations and messages', async () => {
+  const aliceBlocksBob = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(aliceBlocksBob.set({ blockedUid: 'bob', createdAt: new Date() }));
+
+  await assertFails(aliceDb.doc('conversations/blocked-new-direct').set({
+    participants: ['alice', 'bob'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-alice`,
+  ).set({
+    senderId: 'alice', text: 'This must not be delivered', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceBlocksBob.delete());
+
+  const bobBlocksAlice = bobDb.doc('users/bob/blockedUsers/alice');
+  await assertSucceeds(bobBlocksAlice.set({ blockedUid: 'alice', createdAt: new Date() }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-bob`,
+  ).set({
+    senderId: 'alice', text: 'This must also be rejected', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobBlocksAlice.delete());
+});
+
 test('direct conversations require two distinct string participants and timestamps', async () => {
   await assertSucceeds(aliceDb.doc('conversations/new-direct').set({
     participants: ['alice', 'outsider'],
