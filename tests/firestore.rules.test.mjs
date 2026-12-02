@@ -42,6 +42,30 @@ function replyMessage(overrides = {}) {
   };
 }
 
+async function seedOrganizationForTest(orgId = 'org-harbor', slug = 'harbor-community') {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc(`organizations/${orgId}`).set({
+      name: 'Harbor Community Foundation',
+      slug,
+      type: 'pbo_ngo',
+      description: 'Community development and awareness.',
+      ownerUid: 'alice',
+      visibility: 'public',
+      status: 'active',
+      verificationStatus: 'unverified',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await firestore.doc(`organizations/${orgId}/members/alice`).set({
+      uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+    });
+    await firestore.doc(`organizationSlugs/${slug}`).set({
+      organizationId: orgId, createdAt: new Date(),
+    });
+  });
+}
+
 before(async () => {
   const rules = await readFile(
     new URL('../firestore.rules', import.meta.url),
@@ -913,6 +937,7 @@ test('organization creation is atomic, public profiles are readable, and verific
 });
 
 test('organization invitations require manager authority and cannot self-promote', async () => {
+  await seedOrganizationForTest();
   await assertFails(bobDb.doc('organizations/org-harbor/members/bob').set({
     uid: 'bob', role: 'admin', status: 'active', createdAt: new Date(),
   }));
@@ -930,6 +955,7 @@ test('organization invitations require manager authority and cannot self-promote
 });
 
 test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
+  await seedOrganizationForTest();
   const organizationPost = {
     ownerUid: 'bob',
     publishedByUid: 'bob',
