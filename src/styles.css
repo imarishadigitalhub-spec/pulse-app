@@ -7653,7 +7653,7 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-replying-indicator button{border:0;background:transparent;color:inherit}
 
 .pulse-post-actions{touch-action:pan-y}
-.pulse-post-actions:after{content:"Swipe right to save · Swipe left to message";display:block;width:100%;padding:0 2px;color:rgba(142,165,197,.48);font-size:9px;text-align:right;pointer-events:none}
+
 .pulse-create-poll-duration{display:flex;align-items:center;gap:12px;color:#9aabc5;font-size:12px}
 .pulse-create-poll-duration select{padding:8px 10px;border:1px solid rgba(148,163,184,.22);border-radius:9px;background:#111827;color:#e8eef9}
 
@@ -7719,3 +7719,6 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-post-detail-quotes strong { font-size: 12px; }
 .pulse-post-detail-quotes p { margin: 7px 0 0; color: #c5d0e2; font-size: 13px; line-height: 1.45; }
 .pulse-post-detail-quotes > p { color: #8291a8; font-size: 12px; }
+
+.pulse-post-detail-comments form { flex-wrap: wrap; }
+.pulse-post-detail-comments .pulse-replying-indicator { width: 100%; }
