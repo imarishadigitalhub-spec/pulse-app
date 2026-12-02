@@ -42,6 +42,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [quoteDraft, setQuoteDraft] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [commentLikes, setCommentLikes] = useState<Record<string, string[]>>({});
+  const commentLikePendingRef = useRef<Set<string>>(new Set());
   const composerInputRef = useRef<HTMLInputElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
@@ -82,13 +83,19 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       if (wasLiked) batch.delete(likeRef);
       else {
         batch.set(likeRef, { uid, createdAt: serverTimestamp() });
-        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
-          recipientUid: ownerUid, actorUid: uid, type: 'like', postId,
-          relationshipId: postId + '_' + uid + '_like',
-          createdAt: serverTimestamp(), readAt: null,
-        });
       }
       await batch.commit();
+      if (!wasLiked && ownerUid && ownerUid !== uid) {
+        try {
+          await setDoc(notificationRef, {
+            recipientUid: ownerUid, actorUid: uid, type: 'like', postId,
+            relationshipId: postId + '_' + uid + '_like',
+            createdAt: serverTimestamp(), readAt: null,
+          });
+        } catch {
+          notify('Your like was saved, but its Activity alert could not be delivered.');
+        }
+      }
     } catch {
       setLikes(current => wasLiked ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
       notify('Your like could not be saved. Please try again.');
@@ -109,13 +116,19 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       if (wasReposted) batch.delete(repostRef);
       else {
         batch.set(repostRef, { uid, createdAt: serverTimestamp() });
-        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
-          recipientUid: ownerUid, actorUid: uid, type: 'repost', postId,
-          relationshipId: postId + '_' + uid + '_repost',
-          createdAt: serverTimestamp(), readAt: null,
-        });
       }
       await batch.commit();
+      if (!wasReposted && ownerUid && ownerUid !== uid) {
+        try {
+          await setDoc(notificationRef, {
+            recipientUid: ownerUid, actorUid: uid, type: 'repost', postId,
+            relationshipId: postId + '_' + uid + '_repost',
+            createdAt: serverTimestamp(), readAt: null,
+          });
+        } catch {
+          notify('Your repost was saved, but its Activity alert could not be delivered.');
+        }
+      }
     } catch {
       setReposts(current => wasReposted ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
       notify('Your repost could not be saved. Please try again.');
@@ -152,16 +165,38 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);
 
   async function toggleCommentLike(comment: CommentItem) {
-    if (!db || !hasActiveSession(uid)) return;
+    if (!db || !hasActiveSession(uid) || commentLikePendingRef.current.has(comment.id)) return;
+    commentLikePendingRef.current.add(comment.id);
     const liked = (commentLikes[comment.id] || []).includes(uid);
     const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);
     setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));
     try {
-      if (liked) await deleteDoc(ref);
-      else await setDoc(ref, { uid, createdAt: serverTimestamp() });
+      if (liked) {
+        await deleteDoc(ref);
+      } else {
+        await setDoc(ref, { uid, createdAt: serverTimestamp() });
+        if (comment.authorUid !== uid) {
+          try {
+            await setDoc(doc(collection(db, 'notifications')), {
+              recipientUid: comment.authorUid,
+              actorUid: uid,
+              type: 'comment_like',
+              postId,
+              commentId: comment.id,
+              relationshipId: comment.id + '_' + uid + '_comment_like',
+              createdAt: serverTimestamp(),
+              readAt: null,
+            });
+          } catch {
+            notify('Your comment like was saved, but its Activity alert could not be delivered.');
+          }
+        }
+      }
     } catch {
       setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));
       notify('Your comment like could not be saved.');
+    } finally {
+      commentLikePendingRef.current.delete(comment.id);
     }
   }
 
@@ -176,7 +211,6 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     if (!db || !text || pending || !hasActiveSession(uid)) return;
     setPending(true);
     const commentRef = doc(collection(db, 'posts', postId, 'comments'));
-    const notificationRef = doc(collection(db, 'notifications'));
     const optimistic: CommentItem = {
       id: commentRef.id, authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
       ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
@@ -186,19 +220,28 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     setDraft('');
     setShowComments(true);
     try {
-      const batch = writeBatch(db);
-      batch.set(commentRef, {
+      await setDoc(commentRef, {
         authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
         ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
         createdAt: serverTimestamp(),
       });
       const notificationRecipient = replyingTo?.authorUid || ownerUid;
-      if (notificationRecipient && notificationRecipient !== uid) batch.set(notificationRef, {
-        recipientUid: notificationRecipient, actorUid: uid, type: 'comment', postId,
-        relationshipId: commentRef.id,
-        createdAt: serverTimestamp(), readAt: null,
-      });
-      await batch.commit();
+      if (notificationRecipient && notificationRecipient !== uid) {
+        try {
+          await setDoc(doc(collection(db, 'notifications')), {
+            recipientUid: notificationRecipient,
+            actorUid: uid,
+            type: replyingTo ? 'reply' : 'comment',
+            postId,
+            ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
+            relationshipId: commentRef.id,
+            createdAt: serverTimestamp(),
+            readAt: null,
+          });
+        } catch {
+          notify('Your comment was published, but its Activity alert could not be delivered.');
+        }
+      }
       setReplyingTo(null);
     } catch {
       setComments(current => current.filter(comment => comment.id !== commentRef.id));

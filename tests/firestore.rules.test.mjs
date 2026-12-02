@@ -385,20 +385,30 @@ test('a member can like and remove their own post like', async () => {
   }));
 });
 
-test('a member can publish a comment using their own public profile identity', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
+test('a signed-in member can comment when public profile metadata is missing or stale', async () => {
+  await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-one').set({
       ownerUid: 'bob', postType: 'text', caption: 'Hello',
     });
+    await context.firestore().doc('publicProfiles/alice').update({
+      displayName: 'Old Display Name',
+      username: 'old_username',
+    });
   });
-  const comment = aliceDb.doc('posts/post-one/comments/comment-one');
-  await assertSucceeds(comment.set({
-    authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+  await assertSucceeds(aliceDb.doc('posts/post-one/comments/comment-stale-profile').set({
+    authorUid: 'alice', authorName: 'Alice M.', authorUsername: 'alice_new',
     text: 'Great update', createdAt: new Date(),
   }));
-  await assertFails(aliceDb.doc('posts/post-one/comments/comment-fake').set({
-    authorUid: 'alice', authorName: 'Not Alice', authorUsername: 'alice',
-    text: 'Fake identity', createdAt: new Date(),
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('publicProfiles/alice').delete();
+  });
+  await assertSucceeds(aliceDb.doc('posts/post-one/comments/comment-missing-profile').set({
+    authorUid: 'alice', authorName: 'Alice M.', authorUsername: 'alice_new',
+    text: 'Another comment', createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('posts/post-one/comments/comment-forged').set({
+    authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+    text: 'Impersonating Bob', createdAt: new Date(),
   }));
 });
 
@@ -599,23 +609,20 @@ test('saved posts must reference an existing post and cannot be forged', async (
   }));
 });
 
-test('a like and its owner notification must be committed together', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
+test('a like commits independently and its Activity notification can follow', async () => {
+  await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-liked').set({
       ownerUid: 'bob', postType: 'text', caption: 'Like this post',
     });
   });
-
-  const batch = aliceDb.batch();
-  batch.set(aliceDb.doc('posts/post-liked/likes/alice'), {
+  await assertSucceeds(aliceDb.doc('posts/post-liked/likes/alice').set({
     uid: 'alice', createdAt: new Date(),
-  });
-  batch.set(aliceDb.doc('notifications/like-notification'), {
+  }));
+  await assertSucceeds(aliceDb.doc('notifications/like-notification').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'like',
     postId: 'post-liked', relationshipId: 'post-liked_alice_like',
     createdAt: new Date(), readAt: null,
-  });
-  await assertSucceeds(batch.commit());
+  }));
 });
 
 test('a like notification cannot be created without its matching like', async () => {
@@ -633,43 +640,91 @@ test('a like notification cannot be created without its matching like', async ()
 });
 
 
-test('a repost and its owner notification must be committed together', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
+test('a repost commits independently and its Activity notification can follow', async () => {
+  await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-reposted').set({
       ownerUid: 'bob', postType: 'text', caption: 'Repost this post',
     });
   });
-
-  const batch = aliceDb.batch();
-  batch.set(aliceDb.doc('posts/post-reposted/reposts/alice'), {
+  await assertSucceeds(aliceDb.doc('posts/post-reposted/reposts/alice').set({
     uid: 'alice', createdAt: new Date(),
-  });
-  batch.set(aliceDb.doc('notifications/repost-notification'), {
+  }));
+  await assertSucceeds(aliceDb.doc('notifications/repost-notification').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'repost',
     postId: 'post-reposted', relationshipId: 'post-reposted_alice_repost',
     createdAt: new Date(), readAt: null,
-  });
-  await assertSucceeds(batch.commit());
+  }));
 });
 
-test('a comment and its owner notification must be committed together', async () => {
-  await env.withSecurityRulesDisabled(async (context) => {
+test('a comment commits independently and its Activity notification can follow', async () => {
+  await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-commented').set({
       ownerUid: 'bob', postType: 'text', caption: 'Comment on this post',
     });
   });
-
-  const batch = aliceDb.batch();
-  batch.set(aliceDb.doc('posts/post-commented/comments/comment-atomic'), {
+  await assertSucceeds(aliceDb.doc('posts/post-commented/comments/comment-atomic').set({
     authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
     text: 'A real comment', createdAt: new Date(),
-  });
-  batch.set(aliceDb.doc('notifications/comment-notification'), {
+  }));
+  await assertSucceeds(aliceDb.doc('notifications/comment-notification').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'comment',
     postId: 'post-commented', relationshipId: 'comment-atomic',
     createdAt: new Date(), readAt: null,
+  }));
+});
+
+test('a reply notifies the parent comment author, not an arbitrary member', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-reply').set({
+      ownerUid: 'outsider', postType: 'text', caption: 'Reply test',
+    });
+    await context.firestore().doc('posts/post-reply/comments/root').set({
+      authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+      text: 'Root comment', createdAt: new Date(),
+    });
   });
-  await assertSucceeds(batch.commit());
+  await assertSucceeds(aliceDb.doc('posts/post-reply/comments/reply').set({
+    authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+    text: 'Replying here', replyToCommentId: 'root',
+    replyToAuthorUid: 'bob', replyToAuthorUsername: 'bob', createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('notifications/reply-notification').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'reply',
+    postId: 'post-reply', parentCommentId: 'root', relationshipId: 'reply',
+    createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/reply-forged').set({
+    recipientUid: 'outsider', actorUid: 'alice', type: 'reply',
+    postId: 'post-reply', parentCommentId: 'root', relationshipId: 'reply',
+    createdAt: new Date(), readAt: null,
+  }));
+});
+
+test('a comment like notifies only the author of the liked comment', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-comment-like').set({
+      ownerUid: 'outsider', postType: 'text', caption: 'Comment-like test',
+    });
+    await context.firestore().doc('posts/post-comment-like/comments/comment').set({
+      authorUid: 'bob', authorName: 'Bob', authorUsername: 'bob',
+      text: 'A comment', createdAt: new Date(),
+    });
+  });
+  await assertSucceeds(aliceDb.doc('posts/post-comment-like/comments/comment/likes/alice').set({
+    uid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('notifications/comment-like-notification').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'comment_like',
+    postId: 'post-comment-like', commentId: 'comment',
+    relationshipId: 'comment_alice_comment_like',
+    createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/comment-like-forged').set({
+    recipientUid: 'outsider', actorUid: 'alice', type: 'comment_like',
+    postId: 'post-comment-like', commentId: 'comment',
+    relationshipId: 'comment_alice_comment_like',
+    createdAt: new Date(), readAt: null,
+  }));
 });
 
 test('direct conversations require two distinct string participants and timestamps', async () => {
