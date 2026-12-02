@@ -4,7 +4,7 @@ import {
   serverTimestamp, writeBatch, type Unsubscribe,
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send, X } from 'lucide-react';
-import { db } from '../../lib/firebase';
+import { auth, db } from '../../lib/firebase';
 import { publishQuotePost, type PublicProfile } from '../../lib/pulse-data';
 import PostRichText from './PostRichText';
 
@@ -17,6 +17,13 @@ type PostActionProps = {
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
+}
+
+function hasActiveSession(uid: string): boolean {
+  const currentUser = auth?.currentUser;
+  if (currentUser && currentUser.uid === uid) return true;
+  notify('Your session is not ready. Please sign in again and retry.');
+  return false;
 }
 
 export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL }: PostActionProps) {
@@ -64,7 +71,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }, [postId, uid]);
 
   async function toggleLike() {
-    if (!db || pending) return;
+    if (!db || pending || !hasActiveSession(uid)) return;
     const wasLiked = likes.includes(uid);
     const likeRef = doc(db, 'posts', postId, 'likes', uid);
     const notificationRef = doc(collection(db, 'notifications'));
@@ -89,7 +96,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }
 
   async function toggleRepost(quote = false) {
-    if (!db || pending) return;
+    if (!db || pending || !hasActiveSession(uid)) return;
     setRepostMenuOpen(false);
     if (quote) { setQuoteComposerOpen(true); return; }
     const wasReposted = reposts.includes(uid);
@@ -117,7 +124,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
 
   async function submitQuote(event: FormEvent) {
     event.preventDefault();
-    if (quoteBusy || !ownerUid || !postAuthorName || !postAuthorUsername) {
+    if (quoteBusy || !hasActiveSession(uid) || !ownerUid || !postAuthorName || !postAuthorUsername) {
       notify('This post cannot be quoted because its author details are unavailable.');
       return;
     }
@@ -145,7 +152,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);
 
   async function toggleCommentLike(comment: CommentItem) {
-    if (!db) return;
+    if (!db || !hasActiveSession(uid)) return;
     const liked = (commentLikes[comment.id] || []).includes(uid);
     const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);
     setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));
@@ -166,7 +173,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
-    if (!db || !text || pending) return;
+    if (!db || !text || pending || !hasActiveSession(uid)) return;
     setPending(true);
     const commentRef = doc(collection(db, 'posts', postId, 'comments'));
     const notificationRef = doc(collection(db, 'notifications'));
@@ -223,7 +230,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }, [comments, commentSort]);
 
   async function toggleBookmark() {
-    if (!db || bookmarkBusy) return;
+    if (!db || bookmarkBusy || !hasActiveSession(uid)) return;
     const wasBookmarked = bookmarked;
     const bookmarkRef = doc(db, 'users', uid, 'savedPosts', postId);
     setBookmarkBusy(true);
