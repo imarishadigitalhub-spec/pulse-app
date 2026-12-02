@@ -7908,3 +7908,78 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-discover-directory-item { gap:6px; }
   .pulse-discover-row-actions { gap:4px; }
 }
+
+
+/* Discover visual member cards */
+.pulse-discover-card-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:12px;
+}
+.pulse-discover-card {
+  min-width:0;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:18px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+}
+.pulse-discover-card-cover {
+  width:100%;
+  height:64px;
+  padding:0;
+  overflow:hidden;
+  border:0;
+  background:linear-gradient(115deg,rgba(37,99,235,.34),rgba(99,102,241,.18),rgba(14,165,233,.12));
+  cursor:pointer;
+}
+.pulse-discover-card-cover img { width:100%; height:100%; object-fit:cover; }
+.pulse-discover-card-cover span {
+  display:block;width:100%;height:100%;
+  background:linear-gradient(115deg,rgba(37,99,235,.34),rgba(99,102,241,.18),rgba(14,165,233,.12));
+}
+.pulse-discover-card-identity {
+  display:flex;flex-direction:column;align-items:center;
+  min-width:0;margin-top:-29px;padding:0 9px;
+  border:0;background:transparent;color:inherit;cursor:pointer;
+}
+.pulse-discover-card-avatar {
+  display:grid;place-items:center;width:60px;height:60px;
+  margin-bottom:7px;border:3px solid #10141d;border-radius:50%;
+  background:#10141d;
+}
+.pulse-discover-card-avatar .pulse-avatar { width:54px;height:54px; }
+.pulse-discover-card-identity strong {
+  max-width:100%;overflow:hidden;color:#f8fafc;font-size:12px;
+  font-weight:750;text-overflow:ellipsis;white-space:nowrap;
+}
+.pulse-discover-card-identity small {
+  max-width:100%;overflow:hidden;margin-top:2px;color:#94a3b8;
+  font-size:10px;text-overflow:ellipsis;white-space:nowrap;
+}
+.pulse-discover-card-context { display:flex;justify-content:center;min-height:24px;padding:7px 8px 0; }
+.pulse-discover-card-context span {
+  display:inline-flex;align-items:center;max-width:100%;padding:3px 8px;
+  border-radius:999px;background:rgba(148,163,184,.12);color:#aab8cb;
+  font-size:9px;font-weight:700;white-space:nowrap;
+}
+.pulse-discover-card-context .is-following-you { background:rgba(37,99,235,.18);color:#93c5fd; }
+.pulse-discover-card-bio {
+  display:-webkit-box;min-height:28px;margin:6px 10px 0;overflow:hidden;
+  color:#94a3b8;font-size:10px;line-height:1.4;text-align:center;
+  -webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+.pulse-discover-card-actions {
+  display:flex;align-items:center;gap:7px;margin-top:auto;padding:11px 9px 10px;
+}
+.pulse-discover-card-actions .pulse-profile-action { flex:1;min-width:0;min-height:32px;padding:0 7px;border-radius:10px;font-size:10px; }
+.pulse-discover-card-actions .pulse-discover-message { width:33px;height:32px;border-radius:10px; }
+.pulse-discover-no-results { margin:10px 0;padding:10px 2px;color:#94a3b8;font-size:12px; }
+@media (min-width:720px) {
+  .pulse-discover-card-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
+}
+@media (min-width:1100px) {
+  .pulse-discover-card-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
