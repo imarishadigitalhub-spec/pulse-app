@@ -2233,6 +2233,25 @@ function App() {
     { label: 'Profile', icon: UserRound },
   ];
 
+  function navigateMainTab(label: Tab) {
+    setAccountMenuOpen(false);
+    if (label === 'Chats') {
+      setSelectedId(null);
+      setActiveTab('Chats');
+      return;
+    }
+    if (label === 'Profile') {
+      setViewedProfile(null);
+      setRelationshipView(null);
+      setEditingProfile(false);
+    }
+    if (label === 'Activity') {
+      setActivitySection('Notifications');
+      setNotificationFilter('All');
+    }
+    setActiveTab(label);
+  }
+
   const displayName =
     profile?.displayName ||
     user?.displayName ||
@@ -2363,6 +2382,37 @@ function App() {
         </div>
       </header>
       )}
+
+      <nav className="pulse-desktop-nav" aria-label="Main navigation">
+        <button type="button" className="pulse-desktop-brand" onClick={() => navigateMainTab('Chats')}>
+          <span className="pulse-wordmark-icon"><MessageCircle size={22} /></span>
+          <strong>PULSE</strong>
+        </button>
+        <div className="pulse-desktop-nav-links">
+          {tabs.map(({ label, icon: Icon }) => (
+            <button
+              type="button"
+              key={label}
+              className={activeTab === label ? 'active' : ''}
+              onClick={() => navigateMainTab(label)}
+              aria-current={activeTab === label ? 'page' : undefined}
+            >
+              <span className="pulse-desktop-nav-icon">
+                <Icon size={22} />
+                {label === 'Activity' && unreadNotificationCount > 0 && (
+                  <span className="pulse-desktop-nav-badge">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>
+                )}
+              </span>
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="pulse-desktop-account">
+          <Avatar name={displayName} photoURL={profile?.photoURL} small />
+          <span><strong>{displayName}</strong><small>{profile?.username ? `@${profile.username}` : 'PULSE member'}</small></span>
+          <button type="button" onClick={() => void handleSignOut()} aria-label="Sign out of PULSE"><LogOut size={17} /></button>
+        </div>
+      </nav>
 
       <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : '' } ${activeTab === 'Explore' ? 'pulse-content-explore' : ''}`}>
 
@@ -4702,24 +4752,7 @@ function App() {
           <button
             key={label}
             className={activeTab === label ? 'active' : ''}
-            onClick={() => {
-              setAccountMenuOpen(false);
-              if (label === 'Chats') {
-                setSelectedId(null);
-                setActiveTab('Chats');
-                return;
-              }
-              if (label === 'Profile') {
-                setViewedProfile(null);
-                setRelationshipView(null);
-                setEditingProfile(false);
-              }
-              if (label === 'Activity') {
-                setActivitySection('Notifications');
-                setNotificationFilter('All');
-              }
-              setActiveTab(label);
-            }}
+            onClick={() => navigateMainTab(label)}
             aria-current={activeTab === label ? 'page' : undefined}
           >
             <span className="pulse-bottom-nav-icon">
