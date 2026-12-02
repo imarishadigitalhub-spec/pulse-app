@@ -72,6 +72,9 @@ export type PulseOrganizationMember = {
   createdAt?: unknown;
   acceptedAt?: unknown;
   updatedAt?: unknown;
+  displayName?: string;
+  username?: string;
+  photoURL?: string;
 };
 
 export type PulseOrganizationInvitation = PulseOrganizationMember & {
@@ -327,7 +330,20 @@ export function watchOrganizationMembers(
   );
   return onSnapshot(
     membersQuery,
-    snapshot => callback(snapshot.docs.map(item => item.data() as PulseOrganizationMember)),
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const member = item.data() as PulseOrganizationMember;
+        const profile = await getDoc(doc(database(), 'publicProfiles', member.uid));
+        const profileData = profile.exists() ? profile.data() : {};
+        return {
+          ...member,
+          displayName: profileData.displayName || 'PULSE member',
+          username: profileData.username || '',
+          photoURL: profileData.photoURL || '',
+        };
+      })).then(callback)
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization team members.')));
+    },
     error => onError?.(error),
   );
 }
