@@ -242,6 +242,32 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           notify('Your comment was published, but its Activity alert could not be delivered.');
         }
       }
+      // Deliver a separate, verifiable Activity alert for each @handle in the comment.
+      // Handles containing dots are skipped until the rules support escaped-handle matching.
+      const mentionedHandles = [...new Set(
+        [...text.matchAll(/@([a-z0-9_]{3,30})(?=$|[^a-z0-9._])/gi)]
+          .map(match => match[1].toLowerCase()),
+      )];
+      for (const handle of mentionedHandles) {
+        const mentionedProfile = [...(profiles?.values() ?? [])]
+          .find(person => person.username.toLowerCase() === handle);
+        if (!mentionedProfile || mentionedProfile.uid === uid || mentionedProfile.uid === notificationRecipient) continue;
+        try {
+          await setDoc(doc(collection(db, 'notifications')), {
+            recipientUid: mentionedProfile.uid,
+            actorUid: uid,
+            type: 'mention',
+            postId,
+            commentId: commentRef.id,
+            mentionUsername: handle,
+            relationshipId: commentRef.id,
+            createdAt: serverTimestamp(),
+            readAt: null,
+          });
+        } catch {
+          notify('Your comment was published, but one or more mention alerts could not be delivered.');
+        }
+      }
       setReplyingTo(null);
     } catch {
       setComments(current => current.filter(comment => comment.id !== commentRef.id));
