@@ -4528,7 +4528,7 @@ function App() {
               <div className="pulse-discover-panel">
                 <div className="pulse-discover-intro">
                   <div><h2>Discover</h2><p>Find people to connect with across your PULSE community.</p></div>
-                  <span>{people.length} members</span>
+                  <span>{people.length} members loaded</span>
                 </div>
                 <label className="pulse-discover-search">
                   <Search size={17} />
@@ -4601,7 +4601,9 @@ function App() {
                       })}
                     </div>
                   ) : discoverSearch.trim() ? (
-                    <p className="pulse-discover-no-results">No members match “{discoverSearch.trim()}”. Try another name or handle.</p>
+                    <p className="pulse-discover-no-results">{hasMoreDiscoverPeople
+                      ? 'No match in the members loaded so far. Load more members to search further.'
+                      : 'No members match “' + discoverSearch.trim() + '”. Try another name or handle.'}</p>
                   ) : null}
                   {hasMoreDiscoverPeople && (
                     <div className="pulse-notification-load-older">
