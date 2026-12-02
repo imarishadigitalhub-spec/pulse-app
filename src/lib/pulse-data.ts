@@ -606,28 +606,42 @@ export async function setDiscoverability(
   });
 }
 
-export function watchDiscoverablePeople(
+export async function fetchDiscoverablePeoplePage(
   currentUid: string,
-  onPeople: (people: PublicProfile[]) => void,
-  onError?: (error: Error) => void,
-): Unsubscribe {
-  const peopleQuery = query(
-    collection(database(), 'publicProfiles'),
+  cursorId?: string | null,
+  pageSize = 50,
+): Promise<{ items: PublicProfile[]; nextCursorId: string | null; hasMore: boolean }> {
+  if (!currentUid) {
+    return { items: [], nextCursorId: null, hasMore: false };
+  }
+
+  const dbRef = database();
+  const constraints = [
     where('discoverable', '==', true),
-  );
+  ];
 
-  return onSnapshot(
-    peopleQuery,
-    snapshot => {
-      const people = snapshot.docs
-        .map(item => item.data() as PublicProfile)
-        .filter(person => person.uid !== currentUid)
-        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const cursorSnapshot = cursorId
+    ? await getDoc(doc(dbRef, 'publicProfiles', cursorId))
+    : null;
 
-      onPeople(people);
-    },
-    error => onError?.(error),
-  );
+  if (cursorId && (!cursorSnapshot?.exists() || cursorSnapshot.data()?.discoverable !== true)) {
+    return { items: [], nextCursorId: null, hasMore: false };
+  }
+
+  const pageQuery = cursorSnapshot
+    ? query(collection(dbRef, 'publicProfiles'), ...constraints, startAfter(cursorSnapshot), limit(pageSize + 1))
+    : query(collection(dbRef, 'publicProfiles'), ...constraints, limit(pageSize + 1));
+  const snapshot = await getDocs(pageQuery);
+  const pageDocs = snapshot.docs.slice(0, pageSize);
+  const items = pageDocs
+    .map(item => item.data() as PublicProfile)
+    .filter(person => person.uid !== currentUid);
+
+  return {
+    items,
+    nextCursorId: pageDocs.length ? pageDocs[pageDocs.length - 1].id : null,
+    hasMore: snapshot.docs.length > pageSize,
+  };
 }
 
 export function watchConversations(
