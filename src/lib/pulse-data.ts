@@ -982,9 +982,9 @@ function database() {
 }
 
 /**
- * Social media is stored in Cloudflare R2 so PULSE media uploads do not
- * require Firebase Storage billing. The Pages Function validates Firebase
- * ID tokens before accepting or deleting a file.
+ * Public social media is uploaded directly to Cloudinary using a short-lived
+ * server-generated signature. The Pages Function validates Firebase ID
+ * tokens and never exposes the Cloudinary API secret to the browser.
  */
 function publicMediaContentType(file: File): string {
   const reported = file.type.trim().toLowerCase();
@@ -1019,6 +1019,10 @@ async function uploadPublicMedia(
   if (!contentType) {
     throw new Error('PULSE could not identify this file type. Choose a JPG, PNG, WebP, GIF, MP4, MOV or WebM file.');
   }
+
+  const uploadFile = file.type === contentType
+    ? file
+    : new File([file], file.name, { type: contentType });
 
   const token = await currentUser.getIdToken();
   const signingResponse = await fetch('/api/media', {
@@ -1060,7 +1064,7 @@ async function uploadPublicMedia(
   const overwrite = signingPayload.overwrite ?? false;
 
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', uploadFile);
   form.append('api_key', apiKey);
   form.append('timestamp', String(timestamp));
   form.append('public_id', publicId);
@@ -1125,7 +1129,7 @@ async function deletePublicMedia(path: string | null | undefined): Promise<void>
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { error?: string };
-    throw new Error(payload.error || 'Cloudflare could not remove this media file.');
+    throw new Error(payload.error || 'Cloudinary could not remove this media file.');
   }
 }
 
