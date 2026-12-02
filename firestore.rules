@@ -971,8 +971,6 @@ service cloud.firestore {
         && request.resource.data.verificationStatus == 'unverified'
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
-        && getAfter(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role == 'owner'
-        && getAfter(/databases/$(database)/documents/organizationSlugs/$(request.resource.data.slug)).data.organizationId == orgId
         && (!request.resource.data.keys().hasAny(['description']) || (request.resource.data.description is string && request.resource.data.description.size() <= 1200))
         && (!request.resource.data.keys().hasAny(['mission']) || (request.resource.data.mission is string && request.resource.data.mission.size() <= 1200))
         && (!request.resource.data.keys().hasAny(['website']) || (request.resource.data.website is string && request.resource.data.website.size() <= 240))
