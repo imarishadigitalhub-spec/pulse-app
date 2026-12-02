@@ -115,7 +115,7 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     } finally { setTeamBusy(false); }
   }
 
-  async function changeMemberRole(member: PulseOrganizationMember, role: PulseOrganizationRole) {
+  async function changeMemberRole(member: PulseOrganizationMember, role: Exclude<PulseOrganizationRole, 'owner'>) {
     if (!canManage || member.role === 'owner' || teamBusy) return;
     setTeamBusy(true);
     setError('');
@@ -218,7 +218,7 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
                   <span className="pulse-org-team-avatar">{member.photoURL ? <img src={member.photoURL} alt="" /> : (member.displayName || 'P').slice(0, 1).toUpperCase()}</span>
                   <span className="pulse-org-team-member-info"><strong>{member.displayName || member.uid}</strong><small>@{member.username || member.uid.slice(0, 8)} · {member.status === 'invited' ? 'Invitation pending' : member.status}</small></span>
                   {member.role === 'owner' ? <span className="pulse-org-role-pill">Owner</span> : canEditMember ? (
-                    <select aria-label={`Role for ${member.username || member.uid}`} value={member.role} disabled={teamBusy} onChange={event => void changeMemberRole(member, event.target.value as PulseOrganizationRole)}>
+                    <select aria-label={`Role for ${member.username || member.uid}`} value={member.role} disabled={teamBusy} onChange={event => void changeMemberRole(member, event.target.value as Exclude<PulseOrganizationRole, 'owner'>)}>
                       {allowedRoles.map(role => <option key={role} value={role}>{role}</option>)}
                     </select>
                   ) : <span className="pulse-org-role-pill">{member.role}</span>}
