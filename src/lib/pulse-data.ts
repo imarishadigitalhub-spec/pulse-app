@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   runTransaction,
   serverTimestamp,
   Timestamp,
@@ -99,6 +100,33 @@ export function watchNotifications(
     },
     error => onError?.(error),
   );
+}
+
+export async function fetchOlderNotifications(
+  uid: string,
+  cursorId: string,
+  pageSize = 50,
+): Promise<{ items: PulseNotification[]; hasMore: boolean }> {
+  if (!uid || !cursorId) return { items: [], hasMore: false };
+
+  const dbRef = database();
+  const cursorSnapshot = await getDoc(doc(dbRef, 'notifications', cursorId));
+  if (!cursorSnapshot.exists() || cursorSnapshot.data().recipientUid !== uid) {
+    return { items: [], hasMore: false };
+  }
+
+  const pageQuery = query(
+    collection(dbRef, 'notifications'),
+    where('recipientUid', '==', uid),
+    orderBy('createdAt', 'desc'),
+    startAfter(cursorSnapshot),
+    limit(pageSize),
+  );
+  const page = await getDocs(pageQuery);
+  return {
+    items: page.docs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
+    hasMore: page.size === pageSize,
+  };
 }
 
 export async function markNotificationRead(
