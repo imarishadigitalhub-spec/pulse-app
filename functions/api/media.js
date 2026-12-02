@@ -103,7 +103,9 @@ export async function onRequestPost({ request, env }) {
   const category = body?.category;
   const contentType = typeof body?.contentType === 'string' ? body.contentType.toLowerCase() : '';
   const size = Number(body?.size);
-  const policy = MEDIA_POLICIES[category];
+  const policy = Object.prototype.hasOwnProperty.call(MEDIA_POLICIES, category)
+    ? MEDIA_POLICIES[category]
+    : null;
   if (!policy) return json({ error: 'This media destination is not allowed.' }, 400);
   if (!Number.isFinite(size) || size < 1 || size > policy.max) {
     return json({ error: 'This file exceeds the allowed upload size.' }, 413);
