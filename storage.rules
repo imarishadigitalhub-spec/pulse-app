@@ -125,7 +125,8 @@ service firebase.storage {
     match /organizationVerification/{orgId}/{uploaderUid}/{fileName} {
       allow read: if isOrganizationManager(orgId) || isPlatformSuperAdmin();
 
-      allow create: if isOrganizationManager(orgId)
+      allow create: if resource == null
+        && isOrganizationManager(orgId)
         && request.auth.uid == uploaderUid
         && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'];
