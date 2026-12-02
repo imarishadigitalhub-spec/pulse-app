@@ -24,6 +24,7 @@ import type { User } from 'firebase/auth';
 import { auth, db, storage } from './firebase';
 import {
   deleteObject,
+  getBlob,
   getDownloadURL,
   ref,
   uploadBytesResumable,
@@ -75,6 +76,18 @@ export type PulseOrganizationMember = {
   displayName?: string;
   username?: string;
   photoURL?: string;
+};
+
+export type PulseOrganizationApplication = {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  organizationType: PulseOrganizationType;
+  submittedByUid: string;
+  status: 'pending' | 'approved' | 'rejected' | 'needs_information';
+  evidencePaths: string[];
+  reviewNotes?: string;
+  createdAt?: unknown;
 };
 
 export type PulseOrganizationInvitation = PulseOrganizationMember & {
@@ -447,6 +460,163 @@ export async function removeOrganizationMember(
     throw new Error('Sign in again before removing a team member.');
   }
   await deleteDoc(doc(database(), 'organizations', organizationId, 'members', memberUid));
+}
+
+export function watchPlatformAdminStatus(
+  uid: string,
+  callback: (isAdmin: boolean) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'platformAdmins', uid),
+    snapshot => callback(snapshot.exists() && snapshot.data().active === true),
+    error => onError?.(error),
+  );
+}
+
+export async function uploadOrganizationVerificationDocument(
+  uid: string,
+  organizationId: string,
+  file: File,
+  onProgress?: (percentage: number) => void,
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before uploading verification evidence.');
+  }
+  if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) {
+    throw new Error('Choose a PDF, JPG or PNG verification document.');
+  }
+  if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+    throw new Error('Verification documents must be smaller than 10 MB.');
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-90) || 'evidence';
+  const path = `organizationVerification/${organizationId}/${uid}/${crypto.randomUUID()}-${safeName}`;
+  const task = uploadBytesResumable(ref(storage, path), file, { contentType: file.type });
+  await new Promise<void>((resolve, reject) => {
+    task.on(
+      'state_changed',
+      snapshot => onProgress?.(Math.round(snapshot.bytesTransferred / snapshot.totalBytes * 100)),
+      reject,
+      () => resolve(),
+    );
+  });
+  return task.snapshot.ref.fullPath;
+}
+
+export async function submitOrganizationVerification(
+  uid: string,
+  organizationId: string,
+  evidencePaths: string[],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before submitting verification.');
+  }
+  const safePaths = [...new Set(evidencePaths)].filter(path =>
+    path.startsWith(`organizationVerification/${organizationId}/${uid}/`),
+  );
+  if (safePaths.length < 1 || safePaths.length > 10) {
+    throw new Error('Upload between one and ten verification documents.');
+  }
+  const result = await addDoc(collection(database(), 'organizationApplications'), {
+    organizationId,
+    submittedByUid: uid,
+    status: 'pending',
+    evidencePaths: safePaths,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return result.id;
+}
+
+export function watchOrganizationApplications(
+  organizationId: string,
+  callback: (applications: PulseOrganizationApplication[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const applicationsQuery = query(
+    collection(database(), 'organizationApplications'),
+    where('organizationId', '==', organizationId),
+    orderBy('createdAt', 'desc'),
+    limit(5),
+  );
+  return onSnapshot(
+    applicationsQuery,
+    snapshot => callback(snapshot.docs.map(item => ({
+      id: item.id,
+      organizationName: '',
+      organizationType: 'institution',
+      ...item.data(),
+    }) as PulseOrganizationApplication)),
+    error => onError?.(error),
+  );
+}
+
+export function watchPendingOrganizationApplications(
+  callback: (applications: PulseOrganizationApplication[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const applicationsQuery = query(
+    collection(database(), 'organizationApplications'),
+    where('status', '==', 'pending'),
+    orderBy('createdAt', 'asc'),
+    limit(50),
+  );
+  return onSnapshot(
+    applicationsQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const application = item.data();
+        const organizationId = application.organizationId as string;
+        const organization = await getDoc(doc(database(), 'organizations', organizationId));
+        const organizationData = organization.exists() ? organization.data() : {};
+        return {
+          id: item.id,
+          organizationId,
+          organizationName: organizationData.name || 'Unknown organization',
+          organizationType: organizationData.type || 'institution',
+          ...application,
+        } as PulseOrganizationApplication;
+      })).then(callback)
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load verification applications.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export async function reviewOrganizationApplication(
+  uid: string,
+  application: Pick<PulseOrganizationApplication, 'id' | 'organizationId'>,
+  decision: 'approved' | 'rejected' | 'needs_information',
+  reviewNotes: string,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before reviewing applications.');
+  }
+  const dbRef = database();
+  const batch = writeBatch(dbRef);
+  batch.update(doc(dbRef, 'organizationApplications', application.id), {
+    status: decision,
+    reviewerUid: uid,
+    reviewNotes: reviewNotes.trim().slice(0, 2000),
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(dbRef, 'organizations', application.organizationId), {
+    verificationStatus: decision === 'approved'
+      ? 'verified'
+      : decision === 'rejected'
+        ? 'rejected'
+        : 'pending',
+    updatedAt: serverTimestamp(),
+  });
+  await batch.commit();
+}
+
+export async function fetchPrivateVerificationDocument(path: string): Promise<Blob> {
+  if (!path.startsWith('organizationVerification/')) {
+    throw new Error('Invalid verification document path.');
+  }
+  return getBlob(ref(storage, path));
 }
 
 export async function createOrganization(
