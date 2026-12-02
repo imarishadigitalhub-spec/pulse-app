@@ -41,6 +41,9 @@ jobs:
       - name: Validate Cloudflare link preview endpoint syntax
         run: node --check functions/api/link-preview.js
 
+      - name: Test Cloudinary media endpoint
+        run: node --test tests/media.api.test.mjs
+
       - name: Build production bundle
         run: npm run build
 

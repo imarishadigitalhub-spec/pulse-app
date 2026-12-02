@@ -982,9 +982,9 @@ function database() {
 }
 
 /**
- * Social media is stored in Cloudflare R2 so PULSE media uploads do not
- * require Firebase Storage billing. The Pages Function validates Firebase
- * ID tokens before accepting or deleting a file.
+ * Public social media is uploaded directly to Cloudinary using a short-lived
+ * server-generated signature. The Pages Function validates Firebase ID
+ * tokens and never exposes the Cloudinary API secret to the browser.
  */
 function publicMediaContentType(file: File): string {
   const reported = file.type.trim().toLowerCase();
@@ -1015,40 +1015,103 @@ async function uploadPublicMedia(
     throw new Error('Sign in again before uploading media.');
   }
 
-  const token = await currentUser.getIdToken();
   const contentType = publicMediaContentType(file);
   if (!contentType) {
     throw new Error('PULSE could not identify this file type. Choose a JPG, PNG, WebP, GIF, MP4, MOV or WebM file.');
   }
+
   const uploadFile = file.type === contentType
     ? file
     : new File([file], file.name, { type: contentType });
+
+  const token = await currentUser.getIdToken();
+  const signingResponse = await fetch('/api/media', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ category, contentType, size: file.size }),
+  });
+  const signingPayload = await signingResponse.json().catch(() => ({})) as {
+    cloudName?: string;
+    apiKey?: string;
+    timestamp?: number;
+    publicId?: string;
+    resourceType?: 'image' | 'video';
+    signature?: string;
+    overwrite?: boolean;
+    error?: string;
+  };
+  if (
+    !signingResponse.ok
+    || !signingPayload.cloudName
+    || !signingPayload.apiKey
+    || !signingPayload.timestamp
+    || !signingPayload.publicId
+    || !signingPayload.signature
+    || !signingPayload.resourceType
+  ) {
+    throw new Error(signingPayload.error || 'PULSE could not prepare a secure media upload.');
+  }
+
+  const cloudName = signingPayload.cloudName;
+  const apiKey = signingPayload.apiKey;
+  const timestamp = signingPayload.timestamp;
+  const publicId = signingPayload.publicId;
+  const resourceType = signingPayload.resourceType;
+  const signature = signingPayload.signature;
+  const overwrite = signingPayload.overwrite ?? false;
+
   const form = new FormData();
   form.append('file', uploadFile);
-  form.append('category', category);
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('public_id', publicId);
+  form.append('overwrite', String(overwrite));
+  form.append('signature', signature);
 
-  const result = await new Promise<{ url: string; path: string }>((resolve, reject) => {
+  const uploaded = await new Promise<{ url: string; path: string }>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/api/media');
-    xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+    const endpoint = 'https://api.cloudinary.com/v1_1/'
+      + encodeURIComponent(cloudName)
+      + '/' + resourceType + '/upload';
+    xhr.open('POST', endpoint);
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) onProgress?.(Math.round(event.loaded / event.total * 100));
     };
-    xhr.onerror = () => reject(new Error('Media upload failed. Check your connection.'));
+    xhr.onerror = () => reject(new Error('Cloudinary upload failed. Check your connection and try again.'));
     xhr.onload = () => {
-      let payload: { url?: string; path?: string; error?: string } = {};
+      let payload: {
+        secure_url?: string;
+        public_id?: string;
+        resource_type?: string;
+        error?: { message?: string };
+      } = {};
       try { payload = JSON.parse(xhr.responseText); } catch { /* Use the fallback below. */ }
-      if (xhr.status < 200 || xhr.status >= 300 || !payload.url || !payload.path) {
-        reject(new Error(payload.error || 'Cloudflare media upload failed.'));
+      const secureUrl = payload.secure_url;
+      const uploadedPublicId = payload.public_id;
+      if (
+        xhr.status < 200
+        || xhr.status >= 300
+        || typeof secureUrl !== 'string'
+        || typeof uploadedPublicId !== 'string'
+        || uploadedPublicId !== publicId
+        || payload.resource_type !== resourceType
+      ) {
+        reject(new Error(payload.error?.message || 'Cloudinary could not complete the media upload.'));
         return;
       }
-      resolve({ url: payload.url, path: payload.path });
+      resolve({
+        url: secureUrl,
+        path: uploadedPublicId,
+      });
     };
     xhr.send(form);
   });
 
   onProgress?.(100);
-  return result;
+  return uploaded;
 }
 
 async function deletePublicMedia(path: string | null | undefined): Promise<void> {
@@ -1066,7 +1129,7 @@ async function deletePublicMedia(path: string | null | undefined): Promise<void>
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({})) as { error?: string };
-    throw new Error(payload.error || 'Cloudflare could not remove this media file.');
+    throw new Error(payload.error || 'Cloudinary could not remove this media file.');
   }
 }
 
