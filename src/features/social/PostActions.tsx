@@ -5,27 +5,28 @@ import {
 } from 'firebase/firestore';
 import { Bookmark, Heart, MessageCircle, Repeat2, Send, X } from 'lucide-react';
 import { db } from '../../lib/firebase';
-import { publishQuotePost } from '../../lib/pulse-data';
+import { publishQuotePost, type PublicProfile } from '../../lib/pulse-data';
+import PostRichText from './PostRichText';
 
-type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
+type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; authorPhotoURL?: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
   postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void;
-  onOpenDetail?: () => void; detailMode?: boolean; authorPhotoURL?: string | null;
+  onOpenDetail?: () => void; onViewQuotes?: () => void; onWhisper?: (comment: CommentItem) => void; profiles?: Map<string, PublicProfile>; detailMode?: boolean; authorPhotoURL?: string | null;
 };
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, detailMode = false, authorPhotoURL }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentItem | null>(null);
   const [showComments, setShowComments] = useState(detailMode);
-  const [commentSort, setCommentSort] = useState<'Relevant' | 'Newest' | 'Most replied'>('Relevant');
+  const [commentSort, setCommentSort] = useState<'Relevant' | 'Newest' | 'Top'>('Relevant');
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -33,6 +34,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);
   const [quoteDraft, setQuoteDraft] = useState('');
   const [quoteBusy, setQuoteBusy] = useState(false);
+  const [commentLikes, setCommentLikes] = useState<Record<string, string[]>>({});
+  const composerInputRef = useRef<HTMLInputElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -132,6 +135,34 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     } finally { setQuoteBusy(false); }
   }
 
+  useEffect(() => {
+    const firestore = db;
+    if (!firestore || !detailMode || comments.length === 0) return;
+    const unsubs = comments.map(comment => onSnapshot(collection(firestore, 'posts', postId, 'comments', comment.id, 'likes'), snap => {
+      setCommentLikes(current => ({ ...current, [comment.id]: snap.docs.map(item => item.id) }));
+    }));
+    return () => unsubs.forEach(unsub => unsub());
+  }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);
+
+  async function toggleCommentLike(comment: CommentItem) {
+    if (!db) return;
+    const liked = (commentLikes[comment.id] || []).includes(uid);
+    const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);
+    setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));
+    try {
+      if (liked) await deleteDoc(ref);
+      else await setDoc(ref, { uid, createdAt: serverTimestamp() });
+    } catch {
+      setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));
+      notify('Your comment like could not be saved.');
+    }
+  }
+
+  function beginReply(comment: CommentItem) {
+    setReplyingTo(comment);
+    composerInputRef.current?.focus();
+  }
+
   async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
@@ -140,7 +171,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const commentRef = doc(collection(db, 'posts', postId, 'comments'));
     const notificationRef = doc(collection(db, 'notifications'));
     const optimistic: CommentItem = {
-      id: commentRef.id, authorUid: uid, authorName, authorUsername, text,
+      id: commentRef.id, authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
       ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
       createdAt: { toDate: () => new Date() },
     };
@@ -150,7 +181,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     try {
       const batch = writeBatch(db);
       batch.set(commentRef, {
-        authorUid: uid, authorName, authorUsername, text,
+        authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
         ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
         createdAt: serverTimestamp(),
       });
@@ -184,7 +215,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const roots = comments.filter(comment => !comment.replyToCommentId);
     const time = (comment: CommentItem) => comment.createdAt?.toDate?.().getTime() || 0;
     if (commentSort === 'Newest') return [...roots].sort((a, b) => time(b) - time(a));
-    if (commentSort === 'Most replied') {
+    if (commentSort === 'Top') {
       const replyCount = (id: string) => comments.filter(comment => comment.replyToCommentId === id).length;
       return [...roots].sort((a, b) => replyCount(b.id) - replyCount(a.id) || time(b) - time(a));
     }
@@ -268,23 +299,39 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           <button type="submit" disabled={quoteBusy}>{quoteBusy ? 'Publishing…' : 'Publish quote'}</button></div>
       </form>}
       {detailMode && showComments && <div className="pulse-post-comments pulse-post-detail-comments">
-        <label className="pulse-post-reply-sort">Sort replies
-          <select value={commentSort} onChange={event => setCommentSort(event.target.value as typeof commentSort)}>
-            <option>Relevant</option><option>Newest</option><option>Most replied</option>
-          </select>
-        </label>
+        <div className="pulse-post-reply-sort pulse-post-detail-thread-toolbar">
+          <label>Conversation
+            <select value={commentSort} onChange={event => setCommentSort(event.target.value as typeof commentSort)}>
+              <option value="Relevant">Relevant</option><option value="Newest">Newest</option><option value="Top">Top</option>
+            </select>
+          </label>
+          <button type="button" onClick={onViewQuotes}>View quotes ›</button>
+        </div>
         {sortedRootComments.map(comment => (
           <div className="pulse-comment-thread" key={comment.id}>
-            <div className="pulse-post-comment">
-              <strong>@{comment.authorUsername || 'member'}</strong><span>{comment.text}</span>
-              <button type="button" className="pulse-comment-reply-button" onClick={() => setReplyingTo(comment)}>Reply</button>
-            </div>
-            {comments.filter(reply => reply.replyToCommentId === comment.id).map(reply => (
-              <div className="pulse-post-comment pulse-post-comment-reply" key={reply.id}>
-                <div className="pulse-post-comment-copy"><strong>@{reply.authorUsername || 'member'}</strong>
-                  <small>Replying to @{reply.replyToAuthorUsername || comment.authorUsername}</small><span>{reply.text}</span></div>
-              </div>
-            ))}
+            {[comment, ...comments.filter(reply => reply.replyToCommentId === comment.id)].map(item => {
+              const likesForComment = commentLikes[item.id] || [];
+              const date = item.createdAt?.toDate?.();
+              const age = date ? Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000)) : null;
+              const timeLabel = age === null ? 'now' : age < 1 ? 'now' : age < 60 ? age + 'm' : age < 1440 ? Math.floor(age / 60) + 'h' : Math.floor(age / 1440) + 'd';
+              return (
+                <article className={item.replyToCommentId ? 'pulse-post-comment pulse-post-comment-reply' : 'pulse-post-comment'} key={item.id}>
+                  <div className="pulse-comment-avatar">
+                    {(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) ? <img src={(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
+                  </div>
+                  <div className="pulse-comment-content">
+                    <div className="pulse-comment-heading"><strong>{item.authorName || item.authorUsername || 'PULSE member'}</strong><span>@{item.authorUsername || 'member'}</span><time>· {timeLabel}</time></div>
+                    {item.replyToAuthorUsername && <small className="pulse-comment-reply-context">Replying to @{item.replyToAuthorUsername}</small>}
+                    <p><PostRichText text={item.text} /></p>
+                    <div className="pulse-comment-actions">
+                      <button type="button" onClick={() => beginReply(item)}><MessageCircle size={14} /> Reply</button>
+                      <button type="button" className={likesForComment.includes(uid) ? 'is-liked' : ''} onClick={() => void toggleCommentLike(item)}><Heart size={14} fill={likesForComment.includes(uid) ? 'currentColor' : 'none'} /> {likesForComment.length || 'Like'}</button>
+                      <button type="button" onClick={() => onWhisper?.(item)}><Send size={14} /> Whisper</button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         ))}
         <form onSubmit={addComment}>
@@ -292,7 +339,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           {replyingTo && <div className="pulse-replying-indicator">Replying to @{replyingTo.authorUsername}
             <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><X size={14} /></button>
           </div>}
-          <input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000}
+          <input ref={composerInputRef} value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000}
             placeholder={replyingTo ? `Reply to @${replyingTo.authorUsername}…` : 'Write a comment…'} aria-label="Write a comment or reply" />
           <button type="submit" disabled={!draft.trim() || pending}>Post</button>
         </form>

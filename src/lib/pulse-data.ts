@@ -340,6 +340,8 @@ export type PulsePost = {
   quotedCaption?: string;
   createdAt?: unknown;
   expiresAt?: unknown;
+  cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
+  locationTag?: string;
 };
 
 function database() {
@@ -1156,6 +1158,7 @@ export async function publishPost(
   file: File | null,
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
+  presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string } = {},
 ): Promise<void> {
   if (!uid) throw new Error('Sign in before publishing.');
   const value = caption.trim();
@@ -1197,6 +1200,8 @@ export async function publishPost(
     expiresAt: expiresAfter24Hours
       ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
       : null,
+    ...(postType === 'text' && presentation.cardStyle && presentation.cardStyle !== 'default' ? { cardStyle: presentation.cardStyle } : {}),
+    ...(postType === 'text' && presentation.locationTag ? { locationTag: presentation.locationTag.slice(0, 120) } : {}),
   });
 }
 

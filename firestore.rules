@@ -570,6 +570,8 @@ service cloud.firestore {
         && request.resource.data.authorPhotoURL is string
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 2200
+        && (!request.resource.data.keys().hasAny(['cardStyle']) || (request.resource.data.postType == 'text' && request.resource.data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']))
+        && (!request.resource.data.keys().hasAny(['locationTag']) || (request.resource.data.postType == 'text' && request.resource.data.locationTag is string && request.resource.data.locationTag.size() <= 120))
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
         && request.resource.data.createdAt is timestamp
         && (
@@ -693,7 +695,7 @@ service cloud.firestore {
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType', 'mediaItems',
           'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
-          'quotedCaption', 'createdAt', 'expiresAt'
+          'quotedCaption', 'createdAt', 'expiresAt', 'cardStyle', 'locationTag'
         ]);
 
       // Post editing is not implemented yet. Owners may delete their posts.
@@ -728,7 +730,7 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly([
-            'authorUid', 'authorName', 'authorUsername', 'text', 'createdAt',
+            'authorUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'text', 'createdAt',
             'replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'
           ])
           && request.resource.data.authorUid == request.auth.uid
@@ -739,6 +741,7 @@ service cloud.firestore {
           && request.resource.data.authorUsername is string
           && request.resource.data.authorUsername == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
           && request.resource.data.authorUsername.size() <= 30
+          && (!request.resource.data.keys().hasAny(['authorPhotoURL']) || (request.resource.data.authorPhotoURL is string && request.resource.data.authorPhotoURL.size() <= 2048))
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000
@@ -759,6 +762,17 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if signedIn()
           && resource.data.authorUid == request.auth.uid;
+
+        match /likes/{memberUid} {
+          allow read: if signedIn();
+          allow create: if signedIn()
+            && request.auth.uid == memberUid
+            && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.createdAt is timestamp;
+          allow delete: if signedIn() && request.auth.uid == memberUid;
+          allow update: if false;
+        }
       }
 
       match /votes/{memberUid} {

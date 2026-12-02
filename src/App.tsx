@@ -99,6 +99,7 @@ import {
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PostActions from './features/social/PostActions';
+import PostRichText from './features/social/PostRichText';
 import ImageCarousel from './features/social/ImageCarousel';
 import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
@@ -642,6 +643,8 @@ function App() {
     return () => urls.forEach(url => URL.revokeObjectURL(url));
   }, [createImageFiles]);
   const [createTemporary, setCreateTemporary] = useState(false);
+  const [createCardStyle, setCreateCardStyle] = useState<'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'>('default');
+  const [createLocationTag, setCreateLocationTag] = useState('');
 
   useEffect(() => {
     if (!createFile) {
@@ -1936,6 +1939,7 @@ function App() {
             createMode === 'post' && createImageFiles.length === 1 ? createImageFiles[0] : createFile,
             createMode === 'story' || createTemporary,
             setPublishProgress,
+            { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '' },
           );
         }
       }
@@ -1944,6 +1948,8 @@ function App() {
       setCreateFile(null);
       setCreateImageFiles([]);
       setCreateTemporary(false);
+      setCreateCardStyle('default');
+      setCreateLocationTag('');
       setCreateMode('post');
       setPollOptions(['', '', '', '']);
       setEventDate('');
@@ -3521,6 +3527,21 @@ function App() {
                   placeholder={createMode === 'poll' ? 'Ask a question…' : createMode === 'event' ? 'Describe your event…' : 'What would you like to share?'}
                   rows={5}
                 />
+                {createMode === 'post' && (
+                  <div className="pulse-create-text-options">
+                    <label>Text post style
+                      <select value={createCardStyle} onChange={event => setCreateCardStyle(event.target.value as typeof createCardStyle)}>
+                        <option value="default">Classic text</option>
+                        <option value="gradient-blue">Spotlight blue</option>
+                        <option value="community-alert">Community notice</option>
+                        <option value="emerald-glow">Community green</option>
+                      </select>
+                    </label>
+                    <label>Location tag <span>Optional</span>
+                      <input value={createLocationTag} onChange={event => setCreateLocationTag(event.target.value)} maxLength={120} placeholder="e.g. Kazandani Primary School" />
+                    </label>
+                  </div>
+                )}
 
                 {createMode === 'poll' && (
                   <div className="pulse-create-fields">
@@ -3822,24 +3843,15 @@ function App() {
                         <button type="button" className="pulse-post-more" aria-label="More post options"
                           onClick={() => setError('More post options will be available in a future update.')}>···</button>
                       </div>
+                      {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
                       {post.caption && (
-                        <p className="pulse-post-caption">
-                          {post.caption.split(/(https?:\/\/[^\s]+|#[\p{L}\p{N}_]{2,30}|@[a-zA-Z0-9._]{3,30})/gu).map((part, index) => {
-                            if (/^https?:\/\//i.test(part)) {
-                              return <a key={index} href={part} target="_blank" rel="noopener noreferrer">{part}</a>;
-                            }
-                            if (part.startsWith('#')) {
-                              return <button key={index} type="button" className="pulse-inline-tag"
-                                onClick={() => { setExploreSearchOpen(true); setExploreSearchQuery(part); setExploreFeed('For You'); setExploreType('All'); }}>{part}</button>;
-                            }
-                            if (part.startsWith('@')) {
-                              const mentioned = people.find(person => person.username.toLowerCase() === part.slice(1).toLowerCase());
-                              return <button key={index} type="button" className="pulse-inline-mention"
-                                onClick={() => mentioned ? openMemberProfile(mentioned) : (setExploreSearchOpen(true), setExploreSearchQuery(part))}>{part}</button>;
-                            }
-                            return <Fragment key={index}>{part}</Fragment>;
-                          })}
-                        </p>
+                        <div className={'pulse-post-caption-wrap pulse-text-card-' + (post.cardStyle || 'default')}>
+                          <p className={'pulse-post-caption ' + (post.postType === 'text' && post.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}>
+                            <PostRichText text={post.caption}
+                              onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
+                              onMention={username => { const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase()); if (mentioned) openMemberProfile(mentioned); else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); } }} />
+                          </p>
+                        </div>
                       )}
                       {(() => {
                         const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
@@ -3919,7 +3931,7 @@ function App() {
                   <header className="pulse-post-detail-header">
                     <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Back to Explore"><ArrowLeft size={21} /></button>
                     <strong>Post</strong>
-                    <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Close post"><X size={20} /></button>
+                    <button type="button" className="pulse-post-detail-options" onClick={() => window.dispatchEvent(new CustomEvent("pulse:toast", { detail: "Post options are coming soon." }))} aria-label="Post options"><MoreVertical size={19} /></button>
                   </header>
                   <div className="pulse-post-detail-scroll">
                     <article className="pulse-post-detail-original">
@@ -3933,7 +3945,10 @@ function App() {
                           }}>Follow</button>
                         )}
                       </div>
-                      <p className="pulse-post-detail-caption">{selectedExplorePost.caption}</p>
+                      {selectedExplorePost.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {selectedExplorePost.locationTag}</div>}
+                      <div className={'pulse-post-detail-text-card pulse-text-card-' + (selectedExplorePost.cardStyle || 'default')}>
+                        <p className={'pulse-post-detail-caption ' + (selectedExplorePost.postType === 'text' && selectedExplorePost.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}><PostRichText text={selectedExplorePost.caption} /></p>
+                      </div>
                       {selectedExplorePost.postType === 'image' && selectedExplorePost.mediaURL && <img className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} alt={selectedExplorePost.caption || 'Post image'} />}
                       {selectedExplorePost.postType === 'video' && selectedExplorePost.mediaURL && <video className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} controls playsInline />}
                       {(selectedExplorePost.postType === 'poll' || selectedExplorePost.postType === 'event') && (
@@ -3945,10 +3960,9 @@ function App() {
                       <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
                         authorName={displayName} authorUsername={profile?.username || 'member'}
                         postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
-                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} detailMode
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
-                    <div className="pulse-post-detail-reply-sort"><span>Conversation</span><button type="button" onClick={() => setShowSelectedPostQuotes(value => !value)}>{showSelectedPostQuotes ? 'Hide quotes' : 'View quotes'} ›</button></div>
                     {showSelectedPostQuotes && (
                       <div className="pulse-post-detail-quotes">
                         {activePosts.filter(item => item.quotedPostId === selectedExplorePost.id).map(quote => (
