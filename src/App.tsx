@@ -4685,6 +4685,7 @@ function App() {
                     organization={selectedOrganization}
                     canPublish={myOrganizations.some(item => item.id === selectedOrganization.id && ['owner', 'admin', 'editor'].includes(item.membershipRole || ''))}
                     canManage={myOrganizations.some(item => item.id === selectedOrganization.id && ['owner', 'admin'].includes(item.membershipRole || ''))}
+                    canManage={myOrganizations.some(item => item.id === selectedOrganization.id && ['owner', 'admin'].includes(item.membershipRole || ''))}
                     onBack={() => setSelectedOrganization(null)}
                     onPublish={() => {
                       setSelectedPublisherOrganization(selectedOrganization);
