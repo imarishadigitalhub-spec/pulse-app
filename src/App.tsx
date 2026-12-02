@@ -2207,7 +2207,12 @@ function App() {
           pollDurationHours,
           eventDate,
           eventLocation,
-        });
+        }, selectedPublisherOrganization ? {
+          id: selectedPublisherOrganization.id,
+          name: selectedPublisherOrganization.name,
+          slug: selectedPublisherOrganization.slug,
+          logoURL: selectedPublisherOrganization.logoURL,
+        } : undefined);
       } else {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
@@ -2216,6 +2221,12 @@ function App() {
           await publishImageGallery(
             user.uid, author, createCaption, createImageFiles,
             createTemporary, setPublishProgress,
+            selectedPublisherOrganization ? {
+          id: selectedPublisherOrganization.id,
+          name: selectedPublisherOrganization.name,
+          slug: selectedPublisherOrganization.slug,
+          logoURL: selectedPublisherOrganization.logoURL,
+        } : undefined,
           );
         } else {
           await publishPost(
@@ -2224,6 +2235,12 @@ function App() {
             createMode === 'story' || createTemporary,
             setPublishProgress,
             { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '' },
+            selectedPublisherOrganization ? {
+          id: selectedPublisherOrganization.id,
+          name: selectedPublisherOrganization.name,
+          slug: selectedPublisherOrganization.slug,
+          logoURL: selectedPublisherOrganization.logoURL,
+        } : undefined,
           );
         }
       }
