@@ -175,7 +175,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
         await setDoc(ref, { uid, createdAt: serverTimestamp() });
         if (comment.authorUid !== uid) {
           try {
-            await setDoc(doc(collection(db, 'notifications')), {
+            await setDoc(doc(db, 'notifications', `${postId}_${comment.id}_${uid}_comment_like`), {
               recipientUid: comment.authorUid,
               actorUid: uid,
               type: 'comment_like',
