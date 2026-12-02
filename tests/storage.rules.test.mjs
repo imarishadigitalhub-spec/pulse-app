@@ -10,7 +10,9 @@ let env;
 let aliceStorage;
 let bobStorage;
 let outsiderStorage;
+let superAdminStorage;
 const image = () => new Blob(['pulse-test-image'], { type: 'image/png' });
+const pdf = () => new Blob(['pulse-test-pdf'], { type: 'application/pdf' });
 
 before(async () => {
   const [storageRules, firestoreRules] = await Promise.all([
@@ -25,6 +27,7 @@ before(async () => {
   aliceStorage = env.authenticatedContext('alice').storage();
   bobStorage = env.authenticatedContext('bob').storage();
   outsiderStorage = env.authenticatedContext('outsider').storage();
+  superAdminStorage = env.authenticatedContext('superadmin', { platformSuperAdmin: true }).storage();
 });
 
 beforeEach(async () => {
@@ -34,6 +37,16 @@ beforeEach(async () => {
     await context.firestore().doc(`conversations/${conversationId}`).set({
       participants: ['alice', 'bob'], type: 'direct',
       createdAt: new Date(), updatedAt: new Date(),
+    });
+    await context.firestore().doc('organizations/org-storage').set({
+      name: 'Storage Test Organization', ownerUid: 'alice', status: 'active',
+      visibility: 'private', verificationStatus: 'unverified',
+    });
+    await context.firestore().doc('organizations/org-storage/members/alice').set({
+      uid: 'alice', role: 'owner', status: 'active',
+    });
+    await context.firestore().doc('organizations/org-storage/members/bob').set({
+      uid: 'bob', role: 'editor', status: 'active',
     });
   });
 });
@@ -119,4 +132,25 @@ test('only the owner can delete their own post media', async () => {
 
 test('all unspecified storage paths remain denied', async () => {
   await assertFails(uploadBytes(ref(aliceStorage, 'unexpected/file.png'), image()));
+});
+
+
+test('organization verification evidence is private to organization managers and platform reviewers', async () => {
+  const evidence = ref(aliceStorage, 'organizationVerification/org-storage/alice/registration.pdf');
+  await assertSucceeds(uploadBytes(evidence, pdf()));
+  await assertSucceeds(getBytes(evidence));
+  await assertFails(getBytes(ref(bobStorage, 'organizationVerification/org-storage/alice/registration.pdf')));
+  await assertFails(getBytes(ref(outsiderStorage, 'organizationVerification/org-storage/alice/registration.pdf')));
+  await assertSucceeds(getBytes(ref(superAdminStorage, 'organizationVerification/org-storage/alice/registration.pdf')));
+});
+
+test('organization verification evidence rejects editor uploads, overwrites and deletion', async () => {
+  await assertFails(uploadBytes(
+    ref(bobStorage, 'organizationVerification/org-storage/bob/editor.pdf'),
+    pdf(),
+  ));
+  const evidence = ref(aliceStorage, 'organizationVerification/org-storage/alice/locked.pdf');
+  await assertSucceeds(uploadBytes(evidence, pdf()));
+  await assertFails(uploadBytes(evidence, pdf()));
+  await assertFails(deleteObject(evidence));
 });
