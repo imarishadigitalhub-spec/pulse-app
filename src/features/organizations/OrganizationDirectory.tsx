@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Building2, MapPin, Newspaper, Search, Store, Users } from 'lucide-react';
-import {
-  PulseOrganization,
-  watchPublicOrganizations,
-} from '../../lib/pulse-data';
+import { watchPublicOrganizations } from '../../lib/pulse-data';
+import type { PulseOrganization } from '../../lib/pulse-data';
 
 type Props = {
   onSelect: (organization: PulseOrganization) => void;
