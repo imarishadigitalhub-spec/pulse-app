@@ -64,6 +64,22 @@ export type PulseOrganization = {
   updatedAt?: unknown;
 };
 
+export type PulseOrganizationMember = {
+  uid: string;
+  role: PulseOrganizationRole;
+  status: 'invited' | 'active' | 'suspended';
+  invitedByUid?: string;
+  createdAt?: unknown;
+  acceptedAt?: unknown;
+  updatedAt?: unknown;
+};
+
+export type PulseOrganizationInvitation = PulseOrganizationMember & {
+  organizationId: string;
+  organizationName: string;
+  organizationType: PulseOrganizationType;
+};
+
 export type PulseOrganizationMembership = {
   organizationId: string;
   uid: string;
@@ -298,6 +314,123 @@ export function watchMyOrganizations(
     },
     error => onError?.(error),
   );
+}
+
+export function watchOrganizationMembers(
+  organizationId: string,
+  callback: (members: PulseOrganizationMember[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const membersQuery = query(
+    collection(database(), 'organizations', organizationId, 'members'),
+    orderBy('createdAt', 'asc'),
+  );
+  return onSnapshot(
+    membersQuery,
+    snapshot => callback(snapshot.docs.map(item => item.data() as PulseOrganizationMember)),
+    error => onError?.(error),
+  );
+}
+
+export function watchMyOrganizationInvitations(
+  uid: string,
+  callback: (invitations: PulseOrganizationInvitation[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const invitationsQuery = query(
+    collectionGroup(database(), 'members'),
+    where('uid', '==', uid),
+    where('status', '==', 'invited'),
+  );
+  return onSnapshot(
+    invitationsQuery,
+    snapshot => {
+      void Promise.all(snapshot.docs.map(async item => {
+        const organizationId = item.ref.parent.parent?.id;
+        if (!organizationId) return null;
+        const organization = await getDoc(doc(database(), 'organizations', organizationId));
+        if (!organization.exists()) return null;
+        return {
+          organizationId,
+          organizationName: organization.data().name || 'PULSE organization',
+          organizationType: organization.data().type || 'institution',
+          ...item.data(),
+        } as PulseOrganizationInvitation;
+      })).then(items => callback(items.filter((item): item is PulseOrganizationInvitation => Boolean(item))))
+        .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization invitations.')));
+    },
+    error => onError?.(error),
+  );
+}
+
+export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
+  const normalized = username.trim().replace(/^@/, '').toLowerCase();
+  if (!normalized) return null;
+  const profileQuery = query(
+    collection(database(), 'publicProfiles'),
+    where('username', '==', normalized),
+    limit(1),
+  );
+  const result = await getDocs(profileQuery);
+  return result.empty ? null : (result.docs[0].data() as PublicProfile);
+}
+
+export async function inviteOrganizationMember(
+  uid: string,
+  organizationId: string,
+  targetUid: string,
+  role: Exclude<PulseOrganizationRole, 'owner'>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before inviting a team member.');
+  }
+  if (!targetUid || targetUid === uid) throw new Error('Choose another PULSE member.');
+  const memberRef = doc(database(), 'organizations', organizationId, 'members', targetUid);
+  const existing = await getDoc(memberRef);
+  if (existing.exists()) throw new Error('This member already has an organization membership or invitation.');
+  await setDoc(memberRef, {
+    uid: targetUid,
+    role,
+    status: 'invited',
+    invitedByUid: uid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function acceptOrganizationInvitation(uid: string, organizationId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before accepting this invitation.');
+  }
+  await updateDoc(doc(database(), 'organizations', organizationId, 'members', uid), {
+    status: 'active',
+    acceptedAt: serverTimestamp(),
+  });
+}
+
+export async function updateOrganizationMemberRole(
+  uid: string,
+  organizationId: string,
+  memberUid: string,
+  role: Exclude<PulseOrganizationRole, 'owner'>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before changing team access.');
+  }
+  await updateDoc(doc(database(), 'organizations', organizationId, 'members', memberUid), {
+    role,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeOrganizationMember(
+  uid: string,
+  organizationId: string,
+  memberUid: string,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before removing a team member.');
+  }
+  await deleteDoc(doc(database(), 'organizations', organizationId, 'members', memberUid));
 }
 
 export async function createOrganization(
