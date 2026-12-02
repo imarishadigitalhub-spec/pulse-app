@@ -1091,6 +1091,7 @@ async function uploadPublicMedia(
         xhr.status < 200
         || xhr.status >= 300
         || typeof secureUrl !== 'string'
+        || typeof uploadedPublicId !== 'string'
         || uploadedPublicId !== publicId
         || payload.resource_type !== resourceType
       ) {
