@@ -3846,7 +3846,7 @@ function App() {
                       {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
                       {post.caption && (
                         <div className={'pulse-post-caption-wrap pulse-text-card-' + (post.cardStyle || 'default')}>
-                          <p className={'pulse-post-caption ' + (post.caption.length <= 60 && !post.mediaURL ? 'is-short-text' : 'is-long-text')}>
+                          <p className={'pulse-post-caption ' + (post.postType === 'text' && post.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}>
                             <PostRichText text={post.caption}
                               onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
                               onMention={username => { const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase()); if (mentioned) openMemberProfile(mentioned); else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); } }} />
@@ -3947,7 +3947,7 @@ function App() {
                       </div>
                       {selectedExplorePost.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {selectedExplorePost.locationTag}</div>}
                       <div className={'pulse-post-detail-text-card pulse-text-card-' + (selectedExplorePost.cardStyle || 'default')}>
-                        <p className={'pulse-post-detail-caption ' + (selectedExplorePost.caption.length <= 60 && !selectedExplorePost.mediaURL ? 'is-short-text' : 'is-long-text')}><PostRichText text={selectedExplorePost.caption} /></p>
+                        <p className={'pulse-post-detail-caption ' + (selectedExplorePost.postType === 'text' && selectedExplorePost.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}><PostRichText text={selectedExplorePost.caption} /></p>
                       </div>
                       {selectedExplorePost.postType === 'image' && selectedExplorePost.mediaURL && <img className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} alt={selectedExplorePost.caption || 'Post image'} />}
                       {selectedExplorePost.postType === 'video' && selectedExplorePost.mediaURL && <video className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} controls playsInline />}
