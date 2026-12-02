@@ -39,7 +39,7 @@ export type PulseOrganizationType =
   | 'institution';
 
 export type PulseOrganizationRole = 'owner' | 'admin' | 'editor' | 'analyst' | 'moderator';
-export type PulseOrganizationStatus = 'active' | 'suspended';
+export type PulseOrganizationStatus = 'draft' | 'active' | 'suspended';
 export type PulseOrganizationVerificationStatus = 'unverified' | 'pending' | 'verified' | 'rejected' | 'suspended';
 
 export type PulseOrganization = {
@@ -339,8 +339,8 @@ export async function createOrganization(
       town: input.town?.trim() || '',
       area: input.area?.trim() || '',
       ownerUid: uid,
-      visibility: 'public',
-      status: 'active',
+      visibility: 'private',
+      status: 'draft',
       verificationStatus: 'unverified',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -355,6 +355,11 @@ export async function createOrganization(
       organizationId: organizationRef.id,
       createdAt: serverTimestamp(),
     });
+  });
+  await updateDoc(organizationRef, {
+    status: 'active',
+    visibility: 'public',
+    updatedAt: serverTimestamp(),
   });
   return organizationRef.id;
 }
