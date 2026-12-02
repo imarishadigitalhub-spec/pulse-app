@@ -8104,3 +8104,19 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-desktop-nav { padding-left:18px;padding-right:18px; }
   .pulse-content-activity .pulse-activity-page { max-width:1040px; }
 }
+
+
+.pulse-notification-load-older,
+.pulse-notification-load-older-inline {
+  display:flex;justify-content:center;width:100%;padding:13px 8px;
+}
+.pulse-notification-load-older button,
+.pulse-notification-load-older-inline {
+  min-height:36px;padding:0 15px;border:1px solid rgba(148,163,184,.18);
+  border-radius:999px;background:rgba(255,255,255,.035);color:#b8c5d8;
+  font-size:11px;font-weight:700;cursor:pointer;
+}
+.pulse-notification-load-older button:hover,
+.pulse-notification-load-older-inline:hover { background:rgba(255,255,255,.08);color:#fff; }
+.pulse-notification-load-older button:disabled,
+.pulse-notification-load-older-inline:disabled { opacity:.55;cursor:wait; }
