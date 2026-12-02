@@ -570,8 +570,8 @@ service cloud.firestore {
         && request.resource.data.authorPhotoURL is string
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 2200
-        && (!request.resource.data.keys().hasAny(['cardStyle']) || request.resource.data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow'])
-        && (!request.resource.data.keys().hasAny(['locationTag']) || (request.resource.data.locationTag is string && request.resource.data.locationTag.size() <= 120))
+        && (!request.resource.data.keys().hasAny(['cardStyle']) || (request.resource.data.postType == 'text' && request.resource.data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']))
+        && (!request.resource.data.keys().hasAny(['locationTag']) || (request.resource.data.postType == 'text' && request.resource.data.locationTag is string && request.resource.data.locationTag.size() <= 120))
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
         && request.resource.data.createdAt is timestamp
         && (
