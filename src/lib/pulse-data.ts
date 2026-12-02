@@ -67,6 +67,10 @@ export type PulseNotification = {
   type: 'follow' | 'like' | 'comment' | 'reply' | 'comment_like' | 'mention' | 'repost';
   relationshipId?: string;
   postId?: string;
+  commentId?: string;
+  parentCommentId?: string;
+  mentionUsername?: string;
+  previewText?: string;
   createdAt?: unknown;
   readAt?: unknown | null;
 };
@@ -1339,6 +1343,15 @@ export function watchExplorePosts(
   );
 }
 
+
+/** Fetch one post for a notification deep link even when it is outside the current Explore page. */
+export async function fetchPostById(postId: string): Promise<PulsePost | null> {
+  if (!postId) return null;
+  const snapshot = await getDoc(doc(database(), 'posts', postId));
+  return snapshot.exists()
+    ? ({ id: snapshot.id, ...snapshot.data() } as PulsePost)
+    : null;
+}
 
 /** Fetches the newest Explore posts directly from the server for pull-to-refresh. */
 export async function fetchLatestExplorePosts(): Promise<PulsePost[]> {
