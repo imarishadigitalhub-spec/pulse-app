@@ -167,6 +167,33 @@ export function watchFollowers(
   );
 }
 
+export function watchBlockedMembers(
+  uid: string,
+  callback: (blockedUids: string[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(database(), 'users', uid, 'blockedUsers'),
+    snapshot => callback(snapshot.docs.map(item => item.id)),
+    error => onError?.(error),
+  );
+}
+
+export async function blockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) {
+    throw new Error('Choose another member to block.');
+  }
+  await setDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid), {
+    blockedUid: targetUid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function unblockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) return;
+  await deleteDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid));
+}
+
 export async function followMember(
   currentUid: string,
   targetUid: string,
