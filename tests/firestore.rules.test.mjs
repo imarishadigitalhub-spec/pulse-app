@@ -966,11 +966,13 @@ test('organization invitations require manager authority and cannot self-promote
 
 test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
   await seedOrganizationForTest('org-publishing', 'publishing-test');
-  await env.withSecurityRulesDisabled(async context => {
-    await context.firestore().doc('organizations/org-publishing/members/bob').set({
-      uid: 'bob', role: 'editor', status: 'active', createdAt: new Date(),
-    });
-  });
+  await assertSucceeds(aliceDb.doc('organizations/org-publishing/members/bob').set({
+    uid: 'bob', role: 'editor', status: 'invited',
+    invitedByUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobDb.doc('organizations/org-publishing/members/bob').update({
+    status: 'active', acceptedAt: new Date(),
+  }));
 
   const organizationPost = {
     ownerUid: 'bob',
