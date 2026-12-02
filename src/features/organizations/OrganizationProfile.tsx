@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin, MessageCircle, Newspaper, Store, Users } from 'lucide-react';
-import {
-  PulseOrganization,
-  followOrganization,
-  unfollowOrganization,
-  watchOrganizationFollowState,
-} from '../../lib/pulse-data';
+import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin } from 'lucide-react';
+import { followOrganization, unfollowOrganization, watchOrganizationFollowState } from '../../lib/pulse-data';
+import type { PulseOrganization } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
