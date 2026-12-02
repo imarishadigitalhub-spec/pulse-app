@@ -922,6 +922,7 @@ test('organization creation is atomic, public profiles are readable, and verific
     organizationId: 'org-harbor', createdAt: new Date(),
   });
   await assertSucceeds(batch.commit());
+  await assertFails(bobDb.doc('organizations/org-harbor').get());
   await assertSucceeds(aliceDb.doc('organizations/org-harbor').update({
     status: 'active', visibility: 'public', updatedAt: new Date(),
   }));
