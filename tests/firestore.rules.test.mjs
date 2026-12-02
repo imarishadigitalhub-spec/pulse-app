@@ -919,7 +919,7 @@ test('organization creation is atomic, public profiles are readable, and verific
     uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
   });
   batch.set(doc(aliceDb, 'organizationSlugs', 'harbor-community'), {
-    organizationId: 'org-harbor', createdAt: new Date(),
+    organizationId: 'org-publishing', createdAt: new Date(),
   });
   await assertSucceeds(batch.commit());
 
@@ -937,30 +937,52 @@ test('organization creation is atomic, public profiles are readable, and verific
 });
 
 test('organization invitations require manager authority and cannot self-promote', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('organizations/org-invites').set({
+      name: 'Invitation Test Organization', slug: 'invitation-test', type: 'cbo',
+      ownerUid: 'alice', visibility: 'public', status: 'active',
+      verificationStatus: 'unverified', createdAt: new Date(), updatedAt: new Date(),
+    });
+    await firestore.doc('organizations/org-invites/members/alice').set({
+      uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+    });
+  });
   await seedOrganizationForTest();
-  await assertFails(bobDb.doc('organizations/org-harbor/members/bob').set({
+  await assertFails(bobDb.doc('organizations/org-invites/members/bob').set({
     uid: 'bob', role: 'admin', status: 'active', createdAt: new Date(),
   }));
 
-  await assertSucceeds(aliceDb.doc('organizations/org-harbor/members/bob').set({
+  await assertSucceeds(aliceDb.doc('organizations/org-invites/members/bob').set({
     uid: 'bob', role: 'editor', status: 'invited',
     invitedByUid: 'alice', createdAt: new Date(),
   }));
-  await assertSucceeds(bobDb.doc('organizations/org-harbor/members/bob').update({
+  await assertSucceeds(bobDb.doc('organizations/org-invites/members/bob').update({
     status: 'active', acceptedAt: new Date(),
   }));
-  await assertFails(bobDb.doc('organizations/org-harbor/members/bob').update({
+  await assertFails(bobDb.doc('organizations/org-invites/members/bob').update({
     role: 'owner', updatedAt: new Date(),
   }));
 });
 
 test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('organizations/org-publishing').set({
+      name: 'Publishing Test Organization', slug: 'publishing-test', type: 'publisher',
+      ownerUid: 'alice', visibility: 'public', status: 'active',
+      verificationStatus: 'unverified', createdAt: new Date(), updatedAt: new Date(),
+    });
+    await firestore.doc('organizations/org-publishing/members/bob').set({
+      uid: 'bob', role: 'editor', status: 'active', createdAt: new Date(),
+    });
+  });
   await seedOrganizationForTest();
-  await assertSucceeds(aliceDb.doc('organizations/org-harbor/members/bob').set({
+  await assertSucceeds(aliceDb.doc('organizations/org-invites/members/bob').set({
     uid: 'bob', role: 'editor', status: 'invited',
     invitedByUid: 'alice', createdAt: new Date(),
   }));
-  await assertSucceeds(bobDb.doc('organizations/org-harbor/members/bob').update({
+  await assertSucceeds(bobDb.doc('organizations/org-invites/members/bob').update({
     status: 'active', acceptedAt: new Date(),
   }));
 
@@ -969,8 +991,8 @@ test('organization publishing requires an active publisher membership and exact 
     publishedByUid: 'bob',
     organizationId: 'org-harbor',
     publisherType: 'organization',
-    authorName: 'Harbor Community Foundation',
-    authorUsername: 'harbor-community',
+    authorName: 'Publishing Test Organization',
+    authorUsername: 'publishing-test',
     authorPhotoURL: '',
     caption: 'Community awareness update.',
     postType: 'text',
