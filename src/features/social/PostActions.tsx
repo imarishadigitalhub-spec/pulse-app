@@ -25,7 +25,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentItem | null>(null);
   const [showComments, setShowComments] = useState(detailMode);
-  const [commentSort, setCommentSort] = useState<'Relevant' | 'Newest' | 'Most replied'>('Relevant');
+  const [commentSort, setCommentSort] = useState<'Relevant' | 'Newest' | 'Top'>('Relevant');
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
