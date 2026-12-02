@@ -4561,6 +4561,12 @@ function App() {
                 )}
               </>
             ) : (
+              <section className="pulse-discover-hub">
+                <div className="pulse-discover-kind-tabs" role="tablist" aria-label="Discover categories">
+                  <button type="button" role="tab" aria-selected={discoverKind === 'People'} className={discoverKind === 'People' ? 'active' : ''} onClick={() => { setDiscoverKind('People'); setSelectedOrganization(null); setOrganizationWorkspaceOpen(false); }}>People</button>
+                  <button type="button" role="tab" aria-selected={discoverKind === 'Organizations'} className={discoverKind === 'Organizations' ? 'active' : ''} onClick={() => { setDiscoverKind('Organizations'); setDiscoverSearch(''); }}>Organizations & news</button>
+                </div>
+                {discoverKind === 'People' ? (
               <div className="pulse-discover-panel">
                 <div className="pulse-discover-intro">
                   <div><h2>Discover</h2><p>Find people to connect with across your PULSE community.</p></div>
@@ -4641,6 +4647,32 @@ function App() {
                   ) : null}
                 </section>
               </div>
+                ) : organizationWorkspaceOpen ? (
+                  <OrganizationWorkspace
+                    uid={user.uid}
+                    onBack={() => setOrganizationWorkspaceOpen(false)}
+                    onSelect={organization => { setSelectedOrganization(organization); setOrganizationWorkspaceOpen(false); }}
+                    onCreated={organizationId => void handleOrganizationCreated(organizationId)}
+                  />
+                ) : selectedOrganization ? (
+                  <OrganizationProfile
+                    uid={user.uid}
+                    organization={selectedOrganization}
+                    canPublish={['owner', 'admin', 'editor'].includes(selectedOrganization.membershipRole || '')}
+                    onBack={() => setSelectedOrganization(null)}
+                    onPublish={() => {
+                      setSelectedPublisherOrganization(selectedOrganization);
+                      setSelectedOrganization(null);
+                      setActiveTab('Create');
+                    }}
+                  />
+                ) : (
+                  <OrganizationDirectory
+                    onCreate={() => setOrganizationWorkspaceOpen(true)}
+                    onSelect={organization => setSelectedOrganization(organization)}
+                  />
+                )}
+              </section>
             )}
           </section>
         )}
