@@ -76,6 +76,7 @@ import {
   publishInteractivePost,
   watchExplorePosts,
   fetchLatestExplorePosts,
+  fetchPostById,
   startDirectConversation,
   watchConversations,
   watchDiscoverablePeople,
@@ -393,6 +394,7 @@ function App() {
   const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
+  const [selectedActivityCommentId, setSelectedActivityCommentId] = useState<string | null>(null);
   const [showSelectedPostQuotes, setShowSelectedPostQuotes] = useState(false);
   const [showPostOptions, setShowPostOptions] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
@@ -1924,6 +1926,31 @@ function App() {
     setRelationshipView(null);
     setEditingProfile(false);
     setActiveTab('Profile');
+  }
+
+  async function openActivityNotification(notification: PulseNotification) {
+    void markActivityRead(notification);
+
+    if (notification.postId) {
+      setActiveTab('Explore');
+      const post = activePosts.find(item => item.id === notification.postId)
+        ?? await fetchPostById(notification.postId).catch(() => null);
+      if (!post) {
+        setError('This post is no longer available.');
+        return;
+      }
+      setSelectedActivityCommentId(
+        notification.commentId
+        ?? (['comment', 'reply', 'mention'].includes(notification.type) ? notification.relationshipId ?? null : null),
+      );
+      setSelectedExplorePost(post);
+      setShowSelectedPostQuotes(false);
+      return;
+    }
+
+    setSelectedActivityCommentId(null);
+    const actor = peopleByUid.get(notification.actorUid);
+    if (actor) openMemberProfile(actor);
   }
 
   async function markAllActivityRead() {
@@ -4112,7 +4139,7 @@ function App() {
                       <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
                         authorName={displayName} authorUsername={profile?.username || 'member'}
                         postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
-                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} focusCommentId={selectedActivityCommentId ?? undefined} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
                     {showSelectedPostQuotes && (
@@ -4288,23 +4315,7 @@ function App() {
                                 <button
                                   type="button"
                                   className="pulse-notification-main"
-                                  onClick={() => {
-                                    void markActivityRead(notification);
-                                    if (notification.postId) {
-                                      const notifiedPost = activePosts.find(post => post.id === notification.postId);
-                                      setActiveTab('Explore');
-                                      if (notifiedPost) {
-                                        setSelectedExplorePost(notifiedPost);
-                                        setShowSelectedPostQuotes(false);
-                                      } else {
-                                        window.setTimeout(() => {
-                                          document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                        }, 180);
-                                      }
-                                      return;
-                                    }
-                                    if (actor) openMemberProfile(actor);
-                                  }}
+                                  onClick={() => void openActivityNotification(notification)}
                                 >
                                   <span className="pulse-notification-avatar-wrap">
                                     {actor
@@ -4318,8 +4329,8 @@ function App() {
                                       <span>{message}</span>
                                       <small>· {notificationTimeAgo(notification.createdAt)}</small>
                                     </span>
-                                    {(notification.type === 'comment' || notification.type === 'reply' || notification.type === 'mention') && relatedPost?.caption && (
-                                      <span className="pulse-notification-quote">{relatedPost.caption.slice(0, 76)}{relatedPost.caption.length > 76 ? '…' : ''}</span>
+                                    {notification.previewText && (
+                                      <span className="pulse-notification-quote">{notification.previewText.slice(0, 76)}{notification.previewText.length > 76 ? '…' : ''}</span>
                                     )}
                                   </span>
                                   {relatedPost?.mediaURL ? (
