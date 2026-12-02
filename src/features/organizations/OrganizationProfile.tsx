@@ -1,14 +1,25 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin } from 'lucide-react';
-import { followOrganization, unfollowOrganization, updateOrganizationProfile, watchOrganizationFollowState } from '../../lib/pulse-data';
-import type { PulseOrganization } from '../../lib/pulse-data';
+import {
+  findPublicProfileByUsername,
+  followOrganization,
+  inviteOrganizationMember,
+  removeOrganizationMember,
+  unfollowOrganization,
+  updateOrganizationMemberRole,
+  updateOrganizationProfile,
+  watchOrganizationFollowState,
+  watchOrganizationMembers,
+} from '../../lib/pulse-data';
+import type { PulseOrganization, PulseOrganizationMember, PulseOrganizationRole } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
   organization: PulseOrganization;
   canPublish: boolean;
   canManage: boolean;
+  canAssignAdmin: boolean;
   onBack: () => void;
   onPublish: () => void;
 };
@@ -22,7 +33,7 @@ const typeLabels: Record<PulseOrganization['type'], string> = {
   institution: 'Institution',
 };
 
-export default function OrganizationProfile({ uid, organization, canPublish, canManage, onBack, onPublish }: Props) {
+export default function OrganizationProfile({ uid, organization, canPublish, canManage, canAssignAdmin, onBack, onPublish }: Props) {
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -36,6 +47,10 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
   const [editTown, setEditTown] = useState(organization.town || '');
   const [editArea, setEditArea] = useState(organization.area || '');
   const [editVisibility, setEditVisibility] = useState(organization.visibility);
+  const [members, setMembers] = useState<PulseOrganizationMember[]>([]);
+  const [inviteUsername, setInviteUsername] = useState('');
+  const [inviteRole, setInviteRole] = useState<Exclude<PulseOrganizationRole, 'owner'>>('editor');
+  const [teamBusy, setTeamBusy] = useState(false);
 
   useEffect(() => {
     setEditName(organization.name);
@@ -48,6 +63,18 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     setEditVisibility(organization.visibility);
     setEditing(false);
   }, [organization.id]);
+
+  useEffect(() => {
+    if (!canManage) {
+      setMembers([]);
+      return;
+    }
+    return watchOrganizationMembers(
+      organization.id,
+      setMembers,
+      err => setError(err.message),
+    );
+  }, [organization.id, canManage]);
 
   useEffect(() => watchOrganizationFollowState(
     uid,
@@ -71,6 +98,44 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Organization profile could not be saved.');
     } finally { setSavingProfile(false); }
+  }
+
+  async function inviteMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage || teamBusy) return;
+    setTeamBusy(true);
+    setError('');
+    try {
+      const profile = await findPublicProfileByUsername(inviteUsername);
+      if (!profile?.uid) throw new Error('No PULSE member was found with that username.');
+      await inviteOrganizationMember(uid, organization.id, profile.uid, inviteRole);
+      setInviteUsername('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The invitation could not be sent.');
+    } finally { setTeamBusy(false); }
+  }
+
+  async function changeMemberRole(member: PulseOrganizationMember, role: PulseOrganizationRole) {
+    if (!canManage || member.role === 'owner' || teamBusy) return;
+    setTeamBusy(true);
+    setError('');
+    try {
+      await updateOrganizationMemberRole(uid, organization.id, member.uid, role);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The team role could not be changed.');
+    } finally { setTeamBusy(false); }
+  }
+
+  async function removeMember(member: PulseOrganizationMember) {
+    if (!canManage || member.role === 'owner' || teamBusy) return;
+    if (!window.confirm(`Remove @${member.username || member.uid} from this organization?`)) return;
+    setTeamBusy(true);
+    setError('');
+    try {
+      await removeOrganizationMember(uid, organization.id, member.uid);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The team member could not be removed.');
+    } finally { setTeamBusy(false); }
   }
 
   async function toggleFollow() {
@@ -129,6 +194,41 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
       {organization.verificationStatus !== 'verified' && <p className="pulse-org-unverified">Not verified yet. PULSE has not independently confirmed this organization.</p>}
       {organization.description && <p className="pulse-org-profile-description">{organization.description}</p>}
       {organization.mission && <div className="pulse-org-mission"><strong>Our mission</strong><p>{organization.mission}</p></div>}
+      {canManage && (
+        <section className="pulse-org-team">
+          <div className="pulse-org-team-heading"><div><strong>Team access</strong><small>Invite trusted PULSE members and control what they can do.</small></div><span>{members.filter(member => member.status === 'active').length} active</span></div>
+          <form className="pulse-org-invite-form" onSubmit={inviteMember}>
+            <label>PULSE username<input value={inviteUsername} onChange={event => setInviteUsername(event.target.value.replace(/^@/, ''))} placeholder="@username" required /></label>
+            <label>Role<select value={inviteRole} onChange={event => setInviteRole(event.target.value as Exclude<PulseOrganizationRole, 'owner'>)}>
+              {canAssignAdmin && <option value="admin">Administrator</option>}
+              <option value="editor">Editor · publish and manage content</option>
+              <option value="analyst">Analyst · view performance</option>
+              <option value="moderator">Moderator · community safety</option>
+            </select></label>
+            <button type="submit" disabled={teamBusy}>{teamBusy ? 'Working…' : 'Invite member'}</button>
+          </form>
+          <div className="pulse-org-team-list">
+            {members.map(member => {
+              const canEditMember = member.role !== 'owner' && (canAssignAdmin || member.role !== 'admin');
+              const allowedRoles: PulseOrganizationRole[] = canAssignAdmin
+                ? ['admin', 'editor', 'analyst', 'moderator']
+                : ['editor', 'analyst', 'moderator'];
+              return (
+                <div className="pulse-org-team-member" key={member.uid}>
+                  <span className="pulse-org-team-avatar">{member.photoURL ? <img src={member.photoURL} alt="" /> : (member.displayName || 'P').slice(0, 1).toUpperCase()}</span>
+                  <span className="pulse-org-team-member-info"><strong>{member.displayName || member.uid}</strong><small>@{member.username || member.uid.slice(0, 8)} · {member.status === 'invited' ? 'Invitation pending' : member.status}</small></span>
+                  {member.role === 'owner' ? <span className="pulse-org-role-pill">Owner</span> : canEditMember ? (
+                    <select aria-label={`Role for ${member.username || member.uid}`} value={member.role} disabled={teamBusy} onChange={event => void changeMemberRole(member, event.target.value as PulseOrganizationRole)}>
+                      {allowedRoles.map(role => <option key={role} value={role}>{role}</option>)}
+                    </select>
+                  ) : <span className="pulse-org-role-pill">{member.role}</span>}
+                  {canEditMember && <button type="button" className="pulse-org-remove-member" disabled={teamBusy} onClick={() => void removeMember(member)}>Remove</button>}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div className="pulse-org-profile-meta">
         {(organization.town || organization.county) && <span><MapPin size={14} /> {[organization.town, organization.county].filter(Boolean).join(', ')}</span>}
         {organization.website && <a href={organization.website} target="_blank" rel="noreferrer"><Globe size={14} /> Website</a>}
