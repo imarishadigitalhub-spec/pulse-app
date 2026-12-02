@@ -1,5 +1,6 @@
 import type { CSSProperties, TouchEvent } from 'react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell,
   ArrowUpRight,
@@ -401,6 +402,20 @@ function App() {
   const [notificationReminderDismissed, setNotificationReminderDismissed] = useState(false);
 
   useEffect(() => {
+    if (!showPostOptions) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowPostOptions(false);
+    };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showPostOptions]);
+
+  useEffect(() => {
     if (activeTab === 'Activity') {
       setNotificationReminderDismissed(false);
     }
@@ -441,7 +456,7 @@ function App() {
       permissionStatus?.removeEventListener('change', syncNotificationPermission);
     };
   }, []);
-  const [notificationFilter, setNotificationFilter] = useState<'All' | 'Likes' | 'Comments' | 'Follows' | 'Mentions'>('All');
+  const [notificationFilter, setNotificationFilter] = useState<'All' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Follows' | 'Mentions'>('All');
   const [notifications, setNotifications] = useState<PulseNotification[]>([]);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -520,7 +535,7 @@ function App() {
     activitySection: 'Notifications' | 'Discover';
     discoverShowAll: boolean;
     discoverSearch: string;
-    notificationFilter: 'All' | 'Likes' | 'Comments' | 'Follows' | 'Mentions';
+    notificationFilter: 'All' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Follows' | 'Mentions';
   } | null>(null);
   const profileTargetRef = useRef<PublicProfile | null>(null);
   const followBusyRef = useRef<Set<string>>(new Set());
@@ -1376,15 +1391,17 @@ function App() {
   const visibleNotifications = useMemo(() => {
     if (notificationFilter === 'All') return notifications;
 
-    const typeByFilter = {
-      Likes: 'like',
-      Comments: 'comment',
-      Follows: 'follow',
-      Mentions: 'mention',
-    } as const;
+    const typesByFilter: Record<Exclude<typeof notificationFilter, 'All'>, PulseNotification['type'][]> = {
+      Likes: ['like'],
+      Comments: ['comment'],
+      Replies: ['reply'],
+      'Comment likes': ['comment_like'],
+      Follows: ['follow'],
+      Mentions: ['mention'],
+    };
 
     return notifications.filter(
-      notification => notification.type === typeByFilter[notificationFilter],
+      notification => typesByFilter[notificationFilter].includes(notification.type),
     );
   }, [notifications, notificationFilter]);
 
@@ -4002,7 +4019,7 @@ function App() {
                     )}
                   </div>
                 </section>
-                {showPostOptions && selectedExplorePost && (
+                {showPostOptions && selectedExplorePost && createPortal(
                   <div className="pulse-post-options-backdrop" role="presentation" onClick={() => setShowPostOptions(false)}>
                     <section className="pulse-post-options-sheet" role="dialog" aria-modal="true" aria-label="Post options" onClick={event => event.stopPropagation()}>
                       <div className="pulse-post-options-handle" />
@@ -4026,7 +4043,7 @@ function App() {
                         </>
                       )}
                     </section>
-                  </div>
+                  </div>, document.body
                 )}
               </div>
             )}
@@ -4112,7 +4129,7 @@ function App() {
               <>
                 <div className="pulse-notification-toolbar">
                   <div className="pulse-notification-filters" aria-label="Filter notifications">
-                    {(['All', 'Likes', 'Comments', 'Follows', 'Mentions'] as const).map(filter => (
+                    {(['All', 'Likes', 'Comments', 'Replies', 'Comment likes', 'Follows', 'Mentions'] as const).map(filter => (
                       <button
                         type="button"
                         key={filter}
@@ -4146,9 +4163,13 @@ function App() {
                           ? 'liked your post'
                           : notification.type === 'comment'
                             ? 'commented on your post'
-                            : notification.type === 'mention'
-                              ? 'mentioned you'
-                              : 'reposted your post';
+                            : notification.type === 'reply'
+                              ? 'replied to your comment'
+                              : notification.type === 'comment_like'
+                                ? 'liked your comment'
+                                : notification.type === 'mention'
+                                  ? 'mentioned you'
+                                  : 'reposted your post';
 
                       return (
                         <article
@@ -4161,12 +4182,18 @@ function App() {
                             onClick={() => {
                               void markActivityRead(notification);
                               if (notification.postId) {
+                                const notifiedPost = activePosts.find(post => post.id === notification.postId);
                                 setActiveTab('Explore');
-                                window.setTimeout(() => {
-                                  document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({
-                                    behavior: 'smooth', block: 'center',
-                                  });
-                                }, 180);
+                                if (notifiedPost) {
+                                  setSelectedExplorePost(notifiedPost);
+                                  setShowSelectedPostQuotes(false);
+                                } else {
+                                  window.setTimeout(() => {
+                                    document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({
+                                      behavior: 'smooth', block: 'center',
+                                    });
+                                  }, 180);
+                                }
                                 return;
                               }
                               if (actor) openMemberProfile(actor);
