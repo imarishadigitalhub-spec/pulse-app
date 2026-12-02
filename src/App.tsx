@@ -1506,7 +1506,7 @@ function App() {
       Mentions: ['mention'],
     };
 
-    return notifications.filter(
+    return allNotifications.filter(
       notification => typesByFilter[notificationFilter].includes(notification.type),
     );
   }, [allNotifications, notificationFilter]);
