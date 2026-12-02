@@ -11,7 +11,7 @@ function json(body, status = 200) {
 
 async function verifyFirebaseUser(request, env) {
   const authorization = request.headers.get('Authorization') || '';
-  const match = authorization.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\s+(.+)$/i);
   if (!match || !env.FIREBASE_WEB_API_KEY || !env.FIREBASE_PROJECT_ID) return null;
 
   const tokenParts = match[1].split('.');
