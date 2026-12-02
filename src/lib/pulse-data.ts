@@ -1036,6 +1036,7 @@ async function uploadPublicMedia(
     publicId?: string;
     resourceType?: 'image' | 'video';
     signature?: string;
+    overwrite?: boolean;
     error?: string;
   };
   if (
@@ -1055,6 +1056,7 @@ async function uploadPublicMedia(
   form.append('api_key', signingPayload.apiKey);
   form.append('timestamp', String(signingPayload.timestamp));
   form.append('public_id', signingPayload.publicId);
+  form.append('overwrite', String(signingPayload.overwrite ?? false));
   form.append('signature', signingPayload.signature);
 
   const uploaded = await new Promise<{ url: string; path: string }>((resolve, reject) => {
@@ -1087,7 +1089,7 @@ async function uploadPublicMedia(
       }
       resolve({
         url: payload.secure_url,
-        path: signingPayload.resourceType + ':' + payload.public_id,
+        path: payload.public_id,
       });
     };
     xhr.send(form);
