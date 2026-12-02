@@ -19,6 +19,23 @@ function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
+function reportWriteFailure(action: string, error: unknown) {
+  const code = typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code || 'unknown')
+    : 'unknown';
+  // Keep diagnostic details free of comment text, profile data and other user content.
+  console.error(`[PULSE] ${action} failed (${code})`, error);
+  if (code.includes('permission-denied')) {
+    notify(`${action} was blocked by Firestore permissions. Error: permission-denied.`);
+  } else if (code.includes('unauthenticated')) {
+    notify(`Your session expired. Sign in again before retrying ${action.toLowerCase()}.`);
+  } else if (code.includes('unavailable') || code.includes('deadline-exceeded')) {
+    notify(`PULSE could not reach Firestore. Check your connection and retry ${action.toLowerCase()}.`);
+  } else {
+    notify(`${action} failed (Firebase: ${code}). Please retry.`);
+  }
+}
+
 function hasActiveSession(uid: string): boolean {
   const currentUser = auth?.currentUser;
   if (currentUser && currentUser.uid === uid) return true;
@@ -96,9 +113,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           notify('Your like was saved, but its Activity alert could not be delivered.');
         }
       }
-    } catch {
+    } catch (error) {
       setLikes(current => wasLiked ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
-      notify('Your like could not be saved. Please try again.');
+      reportWriteFailure('Like', error);
     } finally { setPending(false); }
   }
 
@@ -129,9 +146,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           notify('Your repost was saved, but its Activity alert could not be delivered.');
         }
       }
-    } catch {
+    } catch (error) {
       setReposts(current => wasReposted ? [...new Set([...current, uid])] : current.filter(id => id !== uid));
-      notify('Your repost could not be saved. Please try again.');
+      reportWriteFailure('Repost', error);
     } finally { setPending(false); }
   }
 
@@ -192,9 +209,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           }
         }
       }
-    } catch {
+    } catch (error) {
       setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));
-      notify('Your comment like could not be saved.');
+      reportWriteFailure('Comment like', error);
     } finally {
       commentLikePendingRef.current.delete(comment.id);
     }
@@ -243,10 +260,10 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
         }
       }
       setReplyingTo(null);
-    } catch {
+    } catch (error) {
       setComments(current => current.filter(comment => comment.id !== commentRef.id));
       setDraft(text);
-      notify('Your comment could not be published. Please try again.');
+      reportWriteFailure('Comment', error);
     } finally { setPending(false); }
   }
 
