@@ -7993,3 +7993,43 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 }
 .pulse-profile-block-action:hover { border-color:rgba(248,113,113,.6);background:rgba(127,29,29,.22); }
 .pulse-profile-message-action:disabled { opacity:.45;cursor:not-allowed; }
+
+
+/* Live mutual-connection presence */
+.pulse-online-strip {
+  padding:12px 13px;border:1px solid rgba(34,197,94,.18);
+  border-radius:15px;background:linear-gradient(110deg,rgba(22,101,52,.13),rgba(15,23,42,.45));
+}
+.pulse-online-strip-heading { display:flex;align-items:center;gap:8px;margin-bottom:9px; }
+.pulse-online-strip-heading strong { color:#e2e8f0;font-size:12px;font-weight:750; }
+.pulse-online-strip-heading span { color:#8191a6;font-size:10px; }
+.pulse-online-strip-people { display:flex;gap:15px;overflow-x:auto;scrollbar-width:none; }
+.pulse-online-strip-people::-webkit-scrollbar { display:none; }
+.pulse-online-strip-people button { display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;color:#cbd5e1;cursor:pointer; }
+.pulse-online-avatar { position:relative;display:block;width:42px;height:42px; }
+.pulse-online-avatar .pulse-avatar { width:42px;height:42px; }
+.pulse-online-avatar i,.pulse-online-live-dot {
+  position:absolute;width:11px;height:11px;border:2px solid #10141d;border-radius:50%;
+  background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.12);
+}
+.pulse-online-avatar i { right:-1px;bottom:0; }
+.pulse-online-strip-people small { max-width:64px;overflow:hidden;color:#9fb0c5;font-size:9px;text-overflow:ellipsis;white-space:nowrap; }
+.pulse-online-notification-strip {
+  display:flex;align-items:center;gap:9px;margin:3px 0 11px;padding:9px 11px;
+  border:1px solid rgba(34,197,94,.17);border-radius:12px;
+  background:rgba(22,101,52,.10);color:#a8b8cb;font-size:11px;
+}
+.pulse-online-notification-strip .pulse-online-live-dot { position:static;flex:0 0 9px;width:9px;height:9px;border:0; }
+.pulse-online-notification-strip strong { color:#e2e8f0; }
+.pulse-online-notification-strip button {
+  margin-left:auto;padding:5px 10px;border:1px solid rgba(34,197,94,.3);
+  border-radius:999px;background:rgba(22,101,52,.2);color:#bbf7d0;
+  font-size:10px;font-weight:700;cursor:pointer;
+}
+.pulse-discover-wave {
+  width:33px;height:32px;display:grid;place-items:center;
+  border:1px solid rgba(59,130,246,.24);border-radius:10px;
+  background:rgba(37,99,235,.12);color:#bfdbfe;font-size:15px;cursor:pointer;
+}
+.pulse-discover-wave:disabled { opacity:.5;cursor:not-allowed; }
+.pulse-online-notification-strip button:disabled,.pulse-online-strip-people button:disabled { opacity:.4;cursor:not-allowed; }
