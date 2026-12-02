@@ -81,7 +81,7 @@ import {
   fetchPostById,
   startDirectConversation,
   watchConversations,
-  watchDiscoverablePeople,
+  fetchDiscoverablePeoplePage,
   watchMyOrganizations,
   watchPlatformAdminStatus,
   fetchOrganizationById,
@@ -490,6 +490,9 @@ function App() {
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [people, setPeople] = useState<PublicProfile[]>([]);
+  const [discoverCursorId, setDiscoverCursorId] = useState<string | null>(null);
+  const [hasMoreDiscoverPeople, setHasMoreDiscoverPeople] = useState(false);
+  const [loadingDiscoverPeople, setLoadingDiscoverPeople] = useState(false);
   const [followingUids, setFollowingUids] = useState<string[]>([]);
   const [followerUids, setFollowerUids] = useState<string[]>([]);
   const [onlineMutualUids, setOnlineMutualUids] = useState<string[]>([]);
@@ -1053,17 +1056,19 @@ function App() {
           ),
         );
 
-        subscriptions.push(
-          watchDiscoverablePeople(
-            user.uid,
-            value => {
-              if (active) setPeople(value);
-            },
-            err => {
-              if (active) setError('Member directory: ' + err.message);
-            },
-          ),
-        );
+        setPeople([]);
+        setDiscoverCursorId(null);
+        setHasMoreDiscoverPeople(false);
+        fetchDiscoverablePeoplePage(user.uid, null, 50)
+          .then(page => {
+            if (!active) return;
+            setPeople(page.items);
+            setDiscoverCursorId(page.nextCursorId);
+            setHasMoreDiscoverPeople(page.hasMore);
+          })
+          .catch(err => {
+            if (active) setError('Member directory: ' + (err instanceof Error ? err.message : 'Members could not be loaded.'));
+          });
 
         subscriptions.push(
           watchConversations(
@@ -2038,6 +2043,25 @@ function App() {
     setSelectedActivityCommentId(null);
     const actor = peopleByUid.get(notification.actorUid);
     if (actor) openMemberProfile(actor);
+  }
+
+  async function loadMoreDiscoverPeople() {
+    if (!user || !discoverCursorId || loadingDiscoverPeople) return;
+    setLoadingDiscoverPeople(true);
+    try {
+      const page = await fetchDiscoverablePeoplePage(user.uid, discoverCursorId, 50);
+      setPeople(current => {
+        const unique = new Map(current.map(person => [person.uid, person] as const));
+        page.items.forEach(person => unique.set(person.uid, person));
+        return [...unique.values()];
+      });
+      setDiscoverCursorId(page.nextCursorId);
+      setHasMoreDiscoverPeople(page.hasMore);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'More members could not be loaded.');
+    } finally {
+      setLoadingDiscoverPeople(false);
+    }
   }
 
   async function loadOlderActivityNotifications() {
@@ -4640,7 +4664,7 @@ function App() {
                       <h3>{discoverSearch.trim() ? 'Search results' : 'People to discover'}</h3>
                       <p>{discoverSearch.trim() ? 'Members matching your search.' : 'Find people, creators and community members on PULSE.'}</p>
                     </div>
-                    <span>{discoverResults.length}</span>
+                    <span>{discoverResults.length}{discoverSearch.trim() ? ' matches' : ' shown'} · {people.length} loaded</span>
                   </div>
                   {discoverResults.length > 0 ? (
                     <div className="pulse-discover-card-grid">
@@ -4681,8 +4705,17 @@ function App() {
                       })}
                     </div>
                   ) : discoverSearch.trim() ? (
-                    <p className="pulse-discover-no-results">No members match “{discoverSearch.trim()}”. Try another name or handle.</p>
+                    <p className="pulse-discover-no-results">{hasMoreDiscoverPeople
+                      ? 'No match in the members loaded so far. Load more members to search further.'
+                      : 'No members match “' + discoverSearch.trim() + '”. Try another name or handle.'}</p>
                   ) : null}
+                  {hasMoreDiscoverPeople && (
+                    <div className="pulse-notification-load-older">
+                      <button type="button" onClick={() => void loadMoreDiscoverPeople()} disabled={loadingDiscoverPeople}>
+                        {loadingDiscoverPeople ? 'Loading members…' : 'Load more members'}
+                      </button>
+                    </div>
+                  )}
                 </section>
               </div>
                 ) : organizationWorkspaceOpen ? (
