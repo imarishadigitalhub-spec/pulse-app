@@ -690,12 +690,12 @@ test('a reply notifies the parent comment author, not an arbitrary member', asyn
   }));
   await assertSucceeds(aliceDb.doc('notifications/reply-notification').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'reply',
-    postId: 'post-reply', relationshipId: 'reply',
+    postId: 'post-reply', parentCommentId: 'root', relationshipId: 'reply',
     createdAt: new Date(), readAt: null,
   }));
   await assertFails(aliceDb.doc('notifications/reply-forged').set({
     recipientUid: 'outsider', actorUid: 'alice', type: 'reply',
-    postId: 'post-reply', relationshipId: 'reply',
+    postId: 'post-reply', parentCommentId: 'root', relationshipId: 'reply',
     createdAt: new Date(), readAt: null,
   }));
 });
