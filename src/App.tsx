@@ -3867,9 +3867,34 @@ function App() {
               </div>
             ) : (
               <div className="pulse-create-card">
+                <div className="pulse-create-publisher-select">
+                  <label>Publishing identity
+                    <select
+                      value={selectedPublisherOrganization?.id || 'personal'}
+                      onChange={event => setSelectedPublisherOrganization(
+                        myOrganizations.find(item => item.id === event.target.value) || null,
+                      )}
+                    >
+                      <option value="personal">Personal account · {displayName}</option>
+                      {myOrganizations.filter(item => ['owner', 'admin', 'editor'].includes(item.membershipRole || '')).map(item => (
+                        <option key={item.id} value={item.id}>{item.name} · Organization</option>
+                      ))}
+                    </select>
+                  </label>
+                  {myOrganizations.length === 0 && (
+                    <button type="button" onClick={openOrganizationWorkspace}>Create an organization page</button>
+                  )}
+                </div>
                 <div className="pulse-create-author-row">
-                  <Avatar name={displayName} photoURL={profile?.photoURL} small />
-                  <span><strong>{displayName}</strong><small>@{profile?.username || 'your-pulse-account'}</small></span>
+                  <Avatar
+                    name={selectedPublisherOrganization?.name || displayName}
+                    photoURL={selectedPublisherOrganization?.logoURL || profile?.photoURL}
+                    small
+                  />
+                  <span>
+                    <strong>{selectedPublisherOrganization?.name || displayName}</strong>
+                    <small>{selectedPublisherOrganization ? `@${selectedPublisherOrganization.slug} · Organization page` : `@${profile?.username || 'your-pulse-account'} · Personal account`}</small>
+                  </span>
                 </div>
                 <textarea
                   value={createCaption}
@@ -4711,6 +4736,10 @@ function App() {
                 </button>
                 {profileSettingsOpen && (
                   <div className="pulse-profile-settings-content">
+                    <div className="pulse-settings-card pulse-org-settings-card">
+                      <div className="pulse-settings-heading"><div><strong>Organization pages</strong><p>Manage your PBO, community, business or publisher identity.</p></div></div>
+                      <button type="button" onClick={openOrganizationWorkspace}>Open organization workspace</button>
+                    </div>
                     <div className="pulse-settings-card">
                       <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
                       {!editingProfile ? (
