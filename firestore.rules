@@ -295,11 +295,15 @@ service cloud.firestore {
       allow read: if signedIn()
         && resource.data.recipientUid == request.auth.uid;
 
+      // Activity records are written after the underlying social action commits.
+      // This keeps a notification failure from rolling back a like or comment.
       allow create: if signedIn()
         && request.resource.data.recipientUid is string
         && request.resource.data.recipientUid != request.auth.uid
         && request.resource.data.actorUid == request.auth.uid
-        && request.resource.data.type in ['follow', 'like', 'comment', 'repost']
+        && request.resource.data.type in [
+          'follow', 'like', 'comment', 'reply', 'comment_like', 'repost'
+        ]
         && request.resource.data.createdAt is timestamp
         && request.resource.data.readAt == null
         && (
@@ -315,35 +319,51 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followingUid == request.resource.data.recipientUid
           )
           || (
-            request.resource.data.type in ['like', 'comment', 'repost']
+            request.resource.data.type in [
+              'like', 'comment', 'reply', 'comment_like', 'repost'
+            ]
             && request.resource.data.keys().hasOnly([
-              'recipientUid', 'actorUid', 'type', 'postId', 'relationshipId', 'createdAt', 'readAt'
+              'recipientUid', 'actorUid', 'type', 'postId', 'commentId',
+              'relationshipId', 'createdAt', 'readAt'
             ])
+            && request.resource.data.postId is string
             && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
-            && (
-              get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.resource.data.recipientUid
-              || (
-                getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
-                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId))
-                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
-              )
-            )
             && (
               (
                 request.resource.data.type == 'like'
+                && request.resource.data.recipientUid == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid
                 && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_like'
-                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid))
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/likes/$(request.auth.uid))
               )
               || (
                 request.resource.data.type == 'repost'
+                && request.resource.data.recipientUid == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid
                 && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.auth.uid + '_repost'
-                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/reposts/$(request.auth.uid))
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/reposts/$(request.auth.uid))
               )
               || (
                 request.resource.data.type == 'comment'
+                && request.resource.data.recipientUid == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid
                 && request.resource.data.relationshipId is string
-                && existsAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
-                && getAfter(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+                && !get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.keys().hasAny(['replyToCommentId'])
+              )
+              || (
+                request.resource.data.type == 'reply'
+                && request.resource.data.relationshipId is string
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
+              )
+              || (
+                request.resource.data.type == 'comment_like'
+                && request.resource.data.commentId is string
+                && request.resource.data.relationshipId == request.resource.data.commentId + '_' + request.auth.uid + '_comment_like'
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.resource.data.recipientUid
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)/likes/$(request.auth.uid))
               )
             )
           )
@@ -352,8 +372,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.recipientUid == request.auth.uid
         && resource.data.readAt == null
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['readAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
         && request.resource.data.readAt is timestamp;
 
       allow delete: if false;
@@ -734,12 +753,13 @@ service cloud.firestore {
             'replyToCommentId', 'replyToAuthorUid', 'replyToAuthorUsername'
           ])
           && request.resource.data.authorUid == request.auth.uid
+          // authorUid is the trusted identity; display labels are bounded
+          // presentation metadata and may be stale while a profile is syncing.
           && request.resource.data.authorName is string
+          && request.resource.data.authorName.size() > 0
           && request.resource.data.authorName.size() <= 80
-          && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
-          && request.resource.data.authorName == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.displayName
           && request.resource.data.authorUsername is string
-          && request.resource.data.authorUsername == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
+          && request.resource.data.authorUsername.size() > 0
           && request.resource.data.authorUsername.size() <= 30
           && (!request.resource.data.keys().hasAny(['authorPhotoURL']) || (request.resource.data.authorPhotoURL is string && request.resource.data.authorPhotoURL.size() <= 2048))
           && request.resource.data.text is string
