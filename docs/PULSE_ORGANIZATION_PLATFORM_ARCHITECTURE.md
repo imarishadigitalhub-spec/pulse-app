@@ -78,3 +78,18 @@ An organisation is not a personal account. People authenticate as themselves and
 6. Subscription billing, ads and payment provider integration.
 
 Do not describe an organisation as verified, a campaign as paid, or a payment as complete until the trusted backend has confirmed it.
+
+
+## Initial platform administrator bootstrap
+
+The client cannot grant platform administrator access. The Firestore `platformAdmins` collection is read-only to clients; its records must be created by a trusted project owner through Firebase Console or a trusted administrative backend.
+
+For the initial release, the project owner can create:
+
+- Collection: `platformAdmins`
+- Document ID: the platform administrator's Firebase Authentication UID
+- Fields: `active: true`, `createdAt: <server timestamp>`, `role: "platform_super_admin"`
+
+The signed-in application reads only the current user's own administrator record. Firestore and Storage rules use that record (or the equivalent `platformSuperAdmin` custom claim) to authorize private evidence review. Never expose an admin-creation button or permit client writes to this collection.
+
+The UID must be copied from the intended administrator's Firebase Authentication user record. Remove or set `active: false` to revoke access. This bootstrap step must be completed before the in-app verification queue can be used.
