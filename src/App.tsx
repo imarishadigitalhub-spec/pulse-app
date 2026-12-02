@@ -469,6 +469,8 @@ function App() {
   const [people, setPeople] = useState<PublicProfile[]>([]);
   const [followingUids, setFollowingUids] = useState<string[]>([]);
   const [followerUids, setFollowerUids] = useState<string[]>([]);
+  const [onlineMutualUids, setOnlineMutualUids] = useState<string[]>([]);
+  const [wavedUids, setWavedUids] = useState<string[]>([]);
   const [blockedUids, setBlockedUids] = useState<string[]>([]);
   const [relationshipProfiles, setRelationshipProfiles] = useState<Record<string, PublicProfile>>({});
   const [relationshipView, setRelationshipView] = useState<'followers' | 'following' | null>(null);
@@ -947,6 +949,35 @@ function App() {
     });
   }, [user?.uid, profile?.discoverable]);
 
+  // Subscribe only to a bounded set of mutual connections; presence is shown only
+  // when the other member's Realtime Database privacy setting permits it.
+  useEffect(() => {
+    if (!user) {
+      setOnlineMutualUids([]);
+      return;
+    }
+
+    const mutualUids = [...new Set(
+      followingUids.filter(uid => followerUids.includes(uid)),
+    )].slice(0, 12);
+    setOnlineMutualUids([]);
+
+    const unsubscribe = mutualUids.map(uid => watchPresence(
+      uid,
+      presence => {
+        setOnlineMutualUids(current => {
+          if (presence.available && presence.online) {
+            return current.includes(uid) ? current : [...current, uid];
+          }
+          return current.filter(item => item !== uid);
+        });
+      },
+      error => console.debug('PULSE mutual presence unavailable:', error.message),
+    ));
+
+    return () => unsubscribe.forEach(stop => stop());
+  }, [user?.uid, followingUids, followerUids]);
+
 
   useEffect(() => {
     if (!user) {
@@ -1356,6 +1387,13 @@ function App() {
     [people, relationshipProfiles, conversationProfiles],
   );
 
+  const onlineMutualPeople = useMemo(
+    () => onlineMutualUids
+      .map(uid => peopleByUid.get(uid))
+      .filter((person): person is PublicProfile => Boolean(person)),
+    [onlineMutualUids, peopleByUid],
+  );
+
   const peopleYouMayKnow = useMemo(() => {
     const alreadyFollowing = new Set(followingUids);
 
@@ -1393,8 +1431,12 @@ function App() {
       return 0;
     };
 
+    const thirtyDaysAgo = Date.now() - 30 * 86400000;
     return people
-      .filter(person => !suggestedUids.has(person.uid))
+      .filter(person =>
+        !suggestedUids.has(person.uid)
+        && createdAtMillis(person.createdAt) >= thirtyDaysAgo,
+      )
       .slice()
       .sort((a, b) => createdAtMillis(b.createdAt) - createdAtMillis(a.createdAt));
   }, [people, peopleYouMayKnow]);
@@ -1758,6 +1800,28 @@ function App() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The block setting could not be updated.');
+    }
+  }
+
+  async function sendWave(person: PublicProfile) {
+    if (!user) return;
+    if (blockedUids.includes(person.uid)) {
+      setError('Unblock this member before sending a wave.');
+      return;
+    }
+    if (wavedUids.includes(person.uid)) return;
+
+    try {
+      const conversationId = await startDirectConversation(user.uid, person.uid);
+      await sendTextMessage(conversationId, user.uid, '👋');
+      setWavedUids(current => current.includes(person.uid) ? current : [...current, person.uid]);
+      setSelectedId(conversationId);
+      setViewedProfile(null);
+      setShowNewChat(false);
+      setActiveTab('Chats');
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: `Waved at @${person.username}!` }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The wave could not be sent.');
     }
   }
 
@@ -4156,6 +4220,13 @@ function App() {
 
             {activitySection === 'Notifications' ? (
               <>
+                {onlineMutualPeople.length > 0 && (
+                  <div className="pulse-online-notification-strip">
+                    <span className="pulse-online-live-dot" />
+                    <span><strong>{onlineMutualPeople[0].displayName}</strong>{onlineMutualPeople.length > 1 ? ` and ${onlineMutualPeople.length - 1} more` : ''} online now</span>
+                    <button type="button" onClick={() => void openMessage(onlineMutualPeople[0])} disabled={blockedUids.includes(onlineMutualPeople[0].uid)}>Say hi</button>
+                  </div>
+                )}
                 <div className="pulse-notification-toolbar">
                   <div className="pulse-notification-filters" aria-label="Filter notifications">
                     {(['All', 'Unread', 'Likes', 'Comments', 'Replies', 'Comment likes', 'Reposts', 'Follows', 'Mentions'] as const).map(filter => (
@@ -4307,6 +4378,19 @@ function App() {
                   />
                   {discoverSearch && <button type="button" onClick={() => setDiscoverSearch('')} aria-label="Clear search"><X size={16} /></button>}
                 </label>
+                {onlineMutualPeople.length > 0 && (
+                  <section className="pulse-online-strip" aria-label="Mutual connections online">
+                    <div className="pulse-online-strip-heading"><strong>Active now</strong><span>Mutual connections online</span></div>
+                    <div className="pulse-online-strip-people">
+                      {onlineMutualPeople.map(person => (
+                        <button type="button" key={person.uid} onClick={() => void openMessage(person)} disabled={blockedUids.includes(person.uid)}>
+                          <span className="pulse-online-avatar"><Avatar name={person.displayName} photoURL={person.photoURL} small /><i /></span>
+                          <small>{person.displayName.split(' ')[0]}</small>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 <section className="pulse-discover-directory-section">
                   <div className="pulse-discover-section-heading">
                     <div>
@@ -4340,7 +4424,12 @@ function App() {
                               <button type="button" className={`pulse-profile-action${isFollowing ? '' : ' primary'}`} onClick={() => void toggleFollow(person)}>
                                 {isFollowing ? 'Following' : followsYou ? 'Follow back' : 'Follow'}
                               </button>
-                              <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}>
+                              {isNew && (
+                                <button type="button" className="pulse-discover-wave" onClick={() => void sendWave(person)} disabled={wavedUids.includes(person.uid) || blockedUids.includes(person.uid)} aria-label={`Wave at ${person.displayName}`}>
+                                  {wavedUids.includes(person.uid) ? '✓' : '👋'}
+                                </button>
+                              )}
+                              <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} disabled={blockedUids.includes(person.uid)} aria-label={`Message ${person.displayName}`}>
                                 <Send size={15} />
                               </button>
                             </div>
