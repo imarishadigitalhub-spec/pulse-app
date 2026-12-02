@@ -3960,7 +3960,7 @@ function App() {
                       <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
                         authorName={displayName} authorUsername={profile?.username || 'member'}
                         postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
-                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
                     {showSelectedPostQuotes && (
