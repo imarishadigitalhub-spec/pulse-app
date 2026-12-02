@@ -37,6 +37,18 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
   const [editArea, setEditArea] = useState(organization.area || '');
   const [editVisibility, setEditVisibility] = useState(organization.visibility);
 
+  useEffect(() => {
+    setEditName(organization.name);
+    setEditDescription(organization.description || '');
+    setEditMission(organization.mission || '');
+    setEditWebsite(organization.website || '');
+    setEditCounty(organization.county || '');
+    setEditTown(organization.town || '');
+    setEditArea(organization.area || '');
+    setEditVisibility(organization.visibility);
+    setEditing(false);
+  }, [organization.id]);
+
   useEffect(() => watchOrganizationFollowState(
     uid,
     organization.id,
@@ -90,7 +102,9 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
           <p>@{organization.slug} · {typeLabels[organization.type]}</p>
         </div>
         <div className="pulse-org-profile-actions">
-          <button type="button" onClick={() => void toggleFollow()} disabled={busy}>{busy ? 'Please wait…' : following ? 'Following' : 'Follow'}</button>
+          {organization.ownerUid !== uid && (
+            <button type="button" onClick={() => void toggleFollow()} disabled={busy}>{busy ? 'Please wait…' : following ? 'Following' : 'Follow'}</button>
+          )}
           {canManage && <button type="button" className="secondary" onClick={() => setEditing(value => !value)}>{editing ? 'Close settings' : 'Edit profile'}</button>}
           {canPublish && <button type="button" className="secondary" onClick={onPublish}>Publish as organization</button>}
         </div>
