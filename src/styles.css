@@ -7709,3 +7709,13 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-post-detail-caption { font-size: 17px; }
   .pulse-post-detail-comments form { margin-left: -16px; margin-right: -16px; }
 }
+
+.pulse-post-detail-comments form { position: fixed; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100%,760px); margin: 0; padding: 12px 17px calc(12px + env(safe-area-inset-bottom)); }
+.pulse-post-detail-scroll { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+.pulse-post-reply-sort { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0 11px; color: #8d9bb2; font-size: 11px; }
+.pulse-post-reply-sort select { border: 0; border-radius: 8px; padding: 7px 10px; background: #142036; color: #e8efff; font: inherit; }
+.pulse-post-detail-quotes { padding: 12px 17px; }
+.pulse-post-detail-quotes article { padding: 12px 0; border-bottom: 1px solid rgba(148,163,184,.12); }
+.pulse-post-detail-quotes strong { font-size: 12px; }
+.pulse-post-detail-quotes p { margin: 7px 0 0; color: #c5d0e2; font-size: 13px; line-height: 1.45; }
+.pulse-post-detail-quotes > p { color: #8291a8; font-size: 12px; }
