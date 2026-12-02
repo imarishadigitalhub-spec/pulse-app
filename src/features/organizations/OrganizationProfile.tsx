@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin } from 'lucide-react';
 import { followOrganization, unfollowOrganization, updateOrganizationProfile, watchOrganizationFollowState } from '../../lib/pulse-data';
 import type { PulseOrganization } from '../../lib/pulse-data';
@@ -43,7 +44,7 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     err => setError(err.message),
   ), [uid, organization.id]);
 
-  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canManage || savingProfile) return;
     setSavingProfile(true);
