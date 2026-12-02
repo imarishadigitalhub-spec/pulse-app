@@ -167,8 +167,7 @@ export async function onRequestDelete({ request, env }) {
       {
         method: 'POST',
         headers: {
-          authorization: 'Basic ' + btoa(credentials.apiKey + ':' + credentials.apiSecret),
-          'content-type': 'application/x-www-form-urlencoded',
+            'content-type': 'application/x-www-form-urlencoded',
         },
         body: form,
       },
