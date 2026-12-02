@@ -1009,6 +1009,9 @@ function App() {
     if (!user) {
       setProfile(null);
       setPeople([]);
+      setDiscoverCursorId(null);
+      setHasMoreDiscoverPeople(false);
+      setLoadingDiscoverPeople(false);
       setFollowingUids([]);
       setFollowerUids([]);
       setBlockedUids([]);
