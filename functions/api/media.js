@@ -12,7 +12,9 @@ function json(body, status = 200) {
 async function verifyFirebaseUser(request, env) {
   const authorization = request.headers.get('Authorization') || '';
   const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match || !env.FIREBASE_WEB_API_KEY || !env.FIREBASE_PROJECT_ID) return null;
+  const firebaseApiKey = env.FIREBASE_WEB_API_KEY || env.VITE_FIREBASE_API_KEY;
+  const firebaseProjectId = env.FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID;
+  if (!match || !firebaseApiKey || !firebaseProjectId) return null;
 
   const tokenParts = match[1].split('.');
   if (tokenParts.length !== 3) return null;
@@ -24,14 +26,14 @@ async function verifyFirebaseUser(request, env) {
     return null;
   }
   if (
-    claims.aud !== env.FIREBASE_PROJECT_ID
-    || claims.iss !== 'https://securetoken.google.com/' + env.FIREBASE_PROJECT_ID
+    claims.aud !== firebaseProjectId
+    || claims.iss !== 'https://securetoken.google.com/' + firebaseProjectId
     || typeof claims.sub !== 'string'
     || claims.exp <= Math.floor(Date.now() / 1000)
   ) return null;
 
   const response = await fetch(
-    'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(env.FIREBASE_WEB_API_KEY),
+    'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(firebaseApiKey),
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
