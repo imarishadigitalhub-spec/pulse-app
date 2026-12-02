@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { doc, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -871,5 +872,84 @@ test('attachment messages require a Firebase Storage URL scoped to the sender an
   ).set({
     ...validMessage,
     attachmentURL: 'https://example.com/conversationAttachments/file.png',
+  }));
+});
+
+
+test('organization creation is atomic, public profiles are readable, and verification is server-controlled', async () => {
+  const organization = {
+    name: 'Harbor Community Foundation',
+    slug: 'harbor-community',
+    type: 'pbo_ngo',
+    description: 'Community development and awareness.',
+    ownerUid: 'alice',
+    visibility: 'public',
+    status: 'active',
+    verificationStatus: 'unverified',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const batch = writeBatch(aliceDb);
+  batch.set(doc(aliceDb, 'organizations', 'org-harbor'), organization);
+  batch.set(doc(aliceDb, 'organizations', 'org-harbor', 'members', 'alice'), {
+    uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+  });
+  batch.set(doc(aliceDb, 'organizationSlugs', 'harbor-community'), {
+    organizationId: 'org-harbor', createdAt: new Date(),
+  });
+  await assertSucceeds(batch.commit());
+
+  await assertSucceeds(bobDb.doc('organizations/org-harbor').get());
+  await assertFails(outsiderDb.doc('organizations/org-harbor').update({
+    description: 'Unauthorized edit', updatedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('organizations/org-harbor').update({
+    verificationStatus: 'verified', updatedAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('organizations/org-harbor').update({
+    description: 'Updated community development information.',
+    updatedAt: new Date(),
+  }));
+});
+
+test('organization invitations require manager authority and cannot self-promote', async () => {
+  await assertFails(bobDb.doc('organizations/org-harbor/members/bob').set({
+    uid: 'bob', role: 'admin', status: 'active', createdAt: new Date(),
+  }));
+
+  await assertSucceeds(aliceDb.doc('organizations/org-harbor/members/bob').set({
+    uid: 'bob', role: 'editor', status: 'invited',
+    invitedByUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobDb.doc('organizations/org-harbor/members/bob').update({
+    status: 'active', acceptedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('organizations/org-harbor/members/bob').update({
+    role: 'owner', updatedAt: new Date(),
+  }));
+});
+
+test('organization publishing requires an active publisher membership and exact organization attribution', async () => {
+  const organizationPost = {
+    ownerUid: 'bob',
+    publishedByUid: 'bob',
+    organizationId: 'org-harbor',
+    publisherType: 'organization',
+    authorName: 'Harbor Community Foundation',
+    authorUsername: 'harbor-community',
+    authorPhotoURL: '',
+    caption: 'Community awareness update.',
+    postType: 'text',
+    createdAt: new Date(),
+  };
+  await assertSucceeds(bobDb.doc('posts/org-harbor-update').set(organizationPost));
+  await assertFails(outsiderDb.doc('posts/forged-org-harbor-update').set({
+    ...organizationPost,
+    ownerUid: 'outsider',
+    publishedByUid: 'outsider',
+  }));
+  await assertFails(bobDb.doc('posts/forged-organization-name').set({
+    ...organizationPost,
+    authorName: 'Impersonated Organization',
   }));
 });
