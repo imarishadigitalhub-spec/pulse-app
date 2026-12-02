@@ -65,6 +65,9 @@ import {
   markAllNotificationsRead,
   followMember,
   unfollowMember,
+  blockMember,
+  unblockMember,
+  watchBlockedMembers,
   updateOwnProfile,
   sendTextMessage,
   uploadConversationAttachment,
@@ -466,6 +469,7 @@ function App() {
   const [people, setPeople] = useState<PublicProfile[]>([]);
   const [followingUids, setFollowingUids] = useState<string[]>([]);
   const [followerUids, setFollowerUids] = useState<string[]>([]);
+  const [blockedUids, setBlockedUids] = useState<string[]>([]);
   const [relationshipProfiles, setRelationshipProfiles] = useState<Record<string, PublicProfile>>({});
   const [relationshipView, setRelationshipView] = useState<'followers' | 'following' | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -1029,6 +1033,14 @@ function App() {
           ),
         );
 
+        subscriptions.push(
+          watchBlockedMembers(
+            user.uid,
+            value => { if (active) setBlockedUids(value); },
+            err => { if (active) setError('Blocked accounts: ' + err.message); },
+          ),
+        );
+
         setBooting(false);
       })
       .catch(err => {
@@ -1390,12 +1402,15 @@ function App() {
   const discoverResults = useMemo(() => {
     const term = discoverSearch.trim().toLowerCase();
     return people.filter(person =>
-      !term
-      || person.displayName.toLowerCase().includes(term)
-      || person.username.toLowerCase().includes(term)
-      || (person.bio || '').toLowerCase().includes(term),
+      !blockedUids.includes(person.uid)
+      && (
+        !term
+        || person.displayName.toLowerCase().includes(term)
+        || person.username.toLowerCase().includes(term)
+        || (person.bio || '').toLowerCase().includes(term)
+      ),
     );
-  }, [people, discoverSearch]);
+  }, [people, discoverSearch, blockedUids]);
 
   const unreadNotificationCount = notifications.filter(
     notification => notification.readAt == null,
@@ -1727,8 +1742,31 @@ function App() {
     }
   }
 
+  async function toggleMemberBlock(person: PublicProfile) {
+    if (!user) return;
+    const isBlocked = blockedUids.includes(person.uid);
+    if (!isBlocked && !window.confirm(`Block @${person.username}? They will not be able to send you messages on PULSE.`)) return;
+
+    try {
+      if (isBlocked) {
+        await unblockMember(user.uid, person.uid);
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: `Unblocked @${person.username}.` }));
+      } else {
+        await blockMember(user.uid, person.uid);
+        window.dispatchEvent(new CustomEvent('pulse:toast', { detail: `Blocked @${person.username}. Messaging is now restricted.` }));
+        if (selectedPerson?.uid === person.uid) setSelectedId(null);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The block setting could not be updated.');
+    }
+  }
+
   async function openMessage(person: PublicProfile) {
     if (!user) return;
+    if (blockedUids.includes(person.uid)) {
+      setError('Unblock this member before starting a conversation.');
+      return;
+    }
 
     setError('');
 
@@ -4433,8 +4471,11 @@ function App() {
                       <button type="button" className="pulse-profile-follow-action" onClick={() => void toggleFollow(activeProfile!)}>
                         {followingUids.includes(activeProfile?.uid || '') ? 'Following' : 'Follow'}
                       </button>
-                      <button type="button" className="pulse-profile-message-action" onClick={() => activeProfile && void openMessage(activeProfile)}>
+                      <button type="button" className="pulse-profile-message-action" onClick={() => activeProfile && void openMessage(activeProfile)} disabled={Boolean(activeProfile && blockedUids.includes(activeProfile.uid))}>
                         <MessageCircle size={16} /> Message
+                      </button>
+                      <button type="button" className="pulse-profile-block-action" onClick={() => activeProfile && void toggleMemberBlock(activeProfile)}>
+                        {activeProfile && blockedUids.includes(activeProfile.uid) ? 'Unblock' : 'Block'}
                       </button>
                     </>
                   )}
