@@ -44,9 +44,11 @@ import {
   Repeat2,
   Image as ImageIcon,
   BadgeCheck,
+  Flag,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { auth } from './lib/firebase';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { auth, db } from './lib/firebase';
 import { startPresence, setPresenceVisibility, watchPresence, type ContactPresence } from './lib/pulse-presence';
 import {
   publishUserProfile,
@@ -385,6 +387,7 @@ function App() {
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
   const [showSelectedPostQuotes, setShowSelectedPostQuotes] = useState(false);
+  const [showPostOptions, setShowPostOptions] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
@@ -1663,6 +1666,32 @@ function App() {
     );
   }, [user?.uid, selectedPerson?.uid]);
 
+
+  async function copySelectedPostLink() {
+    if (!selectedExplorePost) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('post', selectedExplorePost.id);
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Post link copied.' }));
+    } catch {
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Could not copy the post link on this device.' }));
+    }
+    setShowPostOptions(false);
+  }
+
+  async function deleteSelectedPost() {
+    if (!selectedExplorePost || selectedExplorePost.ownerUid !== user?.uid || !db) return;
+    if (!window.confirm('Delete this post? This cannot be undone.')) return;
+    try {
+      await deleteDoc(doc(db, 'posts', selectedExplorePost.id));
+      setSelectedExplorePost(null);
+      setShowPostOptions(false);
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Post deleted.' }));
+    } catch (err) {
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: err instanceof Error ? err.message : 'Post could not be deleted.' }));
+    }
+  }
 
   async function openMessage(person: PublicProfile) {
     if (!user) return;
@@ -3846,7 +3875,7 @@ function App() {
                       {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
                       {post.caption && (
                         <div className={'pulse-post-caption-wrap pulse-text-card-' + (post.cardStyle || 'default')}>
-                          <p className={'pulse-post-caption ' + (post.postType === 'text' && post.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}>
+                          <p className="pulse-post-caption">
                             <PostRichText text={post.caption}
                               onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
                               onMention={username => { const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase()); if (mentioned) openMemberProfile(mentioned); else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); } }} />
@@ -3931,7 +3960,7 @@ function App() {
                   <header className="pulse-post-detail-header">
                     <button type="button" onClick={() => { setSelectedExplorePost(null); setShowSelectedPostQuotes(false); }} aria-label="Back to Explore"><ArrowLeft size={21} /></button>
                     <strong>Post</strong>
-                    <button type="button" className="pulse-post-detail-options" onClick={() => window.dispatchEvent(new CustomEvent("pulse:toast", { detail: "Post options are coming soon." }))} aria-label="Post options"><MoreVertical size={19} /></button>
+                    <button type="button" className="pulse-post-detail-options" onClick={() => setShowPostOptions(true)} aria-label="Post options" aria-expanded={showPostOptions}><MoreVertical size={19} /></button>
                   </header>
                   <div className="pulse-post-detail-scroll">
                     <article className="pulse-post-detail-original">
@@ -3947,7 +3976,7 @@ function App() {
                       </div>
                       {selectedExplorePost.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {selectedExplorePost.locationTag}</div>}
                       <div className={'pulse-post-detail-text-card pulse-text-card-' + (selectedExplorePost.cardStyle || 'default')}>
-                        <p className={'pulse-post-detail-caption ' + (selectedExplorePost.postType === 'text' && selectedExplorePost.caption.length <= 60 ? 'is-short-text' : 'is-long-text')}><PostRichText text={selectedExplorePost.caption} /></p>
+                        <p className="pulse-post-detail-caption"><PostRichText text={selectedExplorePost.caption} /></p>
                       </div>
                       {selectedExplorePost.postType === 'image' && selectedExplorePost.mediaURL && <img className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} alt={selectedExplorePost.caption || 'Post image'} />}
                       {selectedExplorePost.postType === 'video' && selectedExplorePost.mediaURL && <video className="pulse-post-detail-media" src={selectedExplorePost.mediaURL} controls playsInline />}
@@ -3973,6 +4002,32 @@ function App() {
                     )}
                   </div>
                 </section>
+                {showPostOptions && selectedExplorePost && (
+                  <div className="pulse-post-options-backdrop" role="presentation" onClick={() => setShowPostOptions(false)}>
+                    <section className="pulse-post-options-sheet" role="dialog" aria-modal="true" aria-label="Post options" onClick={event => event.stopPropagation()}>
+                      <div className="pulse-post-options-handle" />
+                      <div className="pulse-post-options-heading"><strong>Post options</strong><button type="button" onClick={() => setShowPostOptions(false)} aria-label="Close options"><X size={19} /></button></div>
+                      {selectedExplorePost.ownerUid === user.uid ? (
+                        <>
+                          <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Pin to profile is not available yet.' })); setShowPostOptions(false); }}><Pin size={18} /> Pin to your profile <small>Coming soon</small></button>
+                          <button type="button" disabled><SquarePen size={18} /> Edit post <small>Coming soon</small></button>
+                          <button type="button" disabled><UsersRound size={18} /> Change who can reply <small>Coming soon</small></button>
+                          <button type="button" onClick={() => { window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Post insights are not available yet.' })); setShowPostOptions(false); }}><ChartNoAxesColumn size={18} /> View post insights <small>Coming soon</small></button>
+                          <button type="button" className="is-danger" onClick={() => void deleteSelectedPost()}><Trash2 size={18} /> Delete post</button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" onClick={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target) void toggleFollow(target); setShowPostOptions(false); }}><UserPlus size={18} /> {followingUids.includes(selectedExplorePost.ownerUid) ? 'Unfollow' : 'Follow'} @{selectedExplorePost.authorUsername || 'member'}</button>
+                          <button type="button" onClick={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target) void openMessage(target); else window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'This member is not available for messaging.' })); setShowPostOptions(false); }}><Send size={18} /> Send via Direct Message</button>
+                          <button type="button" onClick={() => void copySelectedPostLink()}><Copy size={18} /> Copy link to post</button>
+                          <button type="button" disabled><Bell size={18} /> Mute @{selectedExplorePost.authorUsername || 'member'} <small>Coming soon</small></button>
+                          <button type="button" disabled className="is-danger"><ShieldCheck size={18} /> Block member <small>Coming soon</small></button>
+                          <button type="button" disabled className="is-danger"><Flag size={18} /> Report post <small>Coming soon</small></button>
+                        </>
+                      )}
+                    </section>
+                  </div>
+                )}
               </div>
             )}
             </div>
