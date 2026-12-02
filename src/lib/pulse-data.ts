@@ -1085,19 +1085,21 @@ async function uploadPublicMedia(
         error?: { message?: string };
       } = {};
       try { payload = JSON.parse(xhr.responseText); } catch { /* Use the fallback below. */ }
+      const secureUrl = payload.secure_url;
+      const uploadedPublicId = payload.public_id;
       if (
         xhr.status < 200
         || xhr.status >= 300
-        || !payload.secure_url
-        || payload.public_id !== publicId
+        || typeof secureUrl !== 'string'
+        || uploadedPublicId !== publicId
         || payload.resource_type !== resourceType
       ) {
         reject(new Error(payload.error?.message || 'Cloudinary could not complete the media upload.'));
         return;
       }
       resolve({
-        url: payload.secure_url,
-        path: payload.public_id,
+        url: secureUrl,
+        path: uploadedPublicId,
       });
     };
     xhr.send(form);
