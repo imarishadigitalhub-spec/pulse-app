@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, BadgeCheck, Building2, Globe, MapPin } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, FileCheck2, Globe, MapPin, UploadCloud } from 'lucide-react';
 import {
   findPublicProfileByUsername,
   followOrganization,
+  submitOrganizationVerification,
+  uploadOrganizationVerificationDocument,
+  watchOrganizationApplications,
   inviteOrganizationMember,
   removeOrganizationMember,
   unfollowOrganization,
@@ -12,7 +15,7 @@ import {
   watchOrganizationFollowState,
   watchOrganizationMembers,
 } from '../../lib/pulse-data';
-import type { PulseOrganization, PulseOrganizationMember, PulseOrganizationRole } from '../../lib/pulse-data';
+import type { PulseOrganization, PulseOrganizationApplication, PulseOrganizationMember, PulseOrganizationRole } from '../../lib/pulse-data';
 
 type Props = {
   uid: string;
@@ -51,6 +54,10 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
   const [inviteUsername, setInviteUsername] = useState('');
   const [inviteRole, setInviteRole] = useState<Exclude<PulseOrganizationRole, 'owner'>>('editor');
   const [teamBusy, setTeamBusy] = useState(false);
+  const [applications, setApplications] = useState<PulseOrganizationApplication[]>([]);
+  const [verificationFile, setVerificationFile] = useState<File | null>(null);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationProgress, setVerificationProgress] = useState(0);
 
   useEffect(() => {
     setEditName(organization.name);
@@ -72,6 +79,18 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     return watchOrganizationMembers(
       organization.id,
       setMembers,
+      err => setError(err.message),
+    );
+  }, [organization.id, canManage]);
+
+  useEffect(() => {
+    if (!canManage) {
+      setApplications([]);
+      return;
+    }
+    return watchOrganizationApplications(
+      organization.id,
+      setApplications,
       err => setError(err.message),
     );
   }, [organization.id, canManage]);
@@ -98,6 +117,27 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Organization profile could not be saved.');
     } finally { setSavingProfile(false); }
+  }
+
+  async function submitVerification(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManage || !verificationFile || verificationBusy) return;
+    setVerificationBusy(true);
+    setVerificationProgress(0);
+    setError('');
+    try {
+      const path = await uploadOrganizationVerificationDocument(
+        uid,
+        organization.id,
+        verificationFile,
+        setVerificationProgress,
+      );
+      await submitOrganizationVerification(uid, organization.id, [path]);
+      setVerificationFile(null);
+      setVerificationProgress(0);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Verification evidence could not be submitted.');
+    } finally { setVerificationBusy(false); }
   }
 
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
@@ -192,6 +232,23 @@ export default function OrganizationProfile({ uid, organization, canPublish, can
         </form>
       )}
       {organization.verificationStatus !== 'verified' && <p className="pulse-org-unverified">Not verified yet. PULSE has not independently confirmed this organization.</p>}
+      {canManage && organization.verificationStatus !== 'verified' && (
+        <section className="pulse-org-verification">
+          <div className="pulse-org-team-heading"><div><strong><FileCheck2 size={15} /> Organization verification</strong><small>Submit official registration evidence for independent review.</small></div></div>
+          {applications[0]?.status === 'pending' ? (
+            <p className="pulse-org-verification-status"><Clock3 size={15} /> Verification application received and awaiting review.</p>
+          ) : (
+            <form onSubmit={submitVerification}>
+              {applications[0] && <p className="pulse-org-verification-status">Previous application: {applications[0].status.replaceAll('_', ' ')}. You may submit updated evidence.</p>}
+              <label className="pulse-org-file-picker">Registration document (PDF, JPG or PNG)
+                <input type="file" accept="application/pdf,image/jpeg,image/png" onChange={event => setVerificationFile(event.target.files?.[0] || null)} />
+              </label>
+              {verificationBusy && <div className="pulse-org-upload-progress"><span style={{ width: `${verificationProgress}%` }} /></div>}
+              <button type="submit" disabled={!verificationFile || verificationBusy}><UploadCloud size={14} /> {verificationBusy ? `Uploading ${verificationProgress}%` : 'Submit for verification'}</button>
+            </form>
+          )}
+        </section>
+      )}
       {organization.description && <p className="pulse-org-profile-description">{organization.description}</p>}
       {organization.mission && <div className="pulse-org-mission"><strong>Our mission</strong><p>{organization.mission}</p></div>}
       {canManage && (
