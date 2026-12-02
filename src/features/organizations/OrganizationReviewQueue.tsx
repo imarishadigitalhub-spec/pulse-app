@@ -25,7 +25,8 @@ export default function OrganizationReviewQueue({ uid, onBack }: Props) {
   ), []);
 
   async function openEvidence(path: string) {
-    const tab = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    const tab = window.open('about:blank', '_blank');
+    if (tab) tab.opener = null;
     try {
       const blob = await fetchPrivateVerificationDocument(path);
       const url = URL.createObjectURL(blob);
