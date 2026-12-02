@@ -61,6 +61,7 @@ import {
   watchFollowing,
   watchFollowers,
   watchNotifications,
+  watchUnreadNotificationCount,
   markNotificationRead,
   markAllNotificationsRead,
   followMember,
@@ -466,6 +467,7 @@ function App() {
   }, []);
   const [notificationFilter, setNotificationFilter] = useState<'All' | 'Unread' | 'Likes' | 'Comments' | 'Replies' | 'Comment likes' | 'Reposts' | 'Follows' | 'Mentions'>('All');
   const [notifications, setNotifications] = useState<PulseNotification[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [notificationBusy, setNotificationBusy] = useState(false);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [people, setPeople] = useState<PublicProfile[]>([]);
@@ -991,6 +993,7 @@ function App() {
       setOnlineMutualUids([]);
       setWavedUids([]);
       setNotifications([]);
+      setUnreadNotificationCount(0);
       setRelationshipProfiles({});
       setConversationProfiles({});
       setConversations([]);
@@ -1050,6 +1053,14 @@ function App() {
             user.uid,
             value => { if (active) setNotifications(value); },
             err => { if (active) setError('Notifications: ' + err.message); },
+          ),
+        );
+
+        subscriptions.push(
+          watchUnreadNotificationCount(
+            user.uid,
+            value => { if (active) setUnreadNotificationCount(value); },
+            err => { if (active) setError('Unread notifications: ' + err.message); },
           ),
         );
 
@@ -1459,11 +1470,7 @@ function App() {
     );
   }, [people, discoverSearch, blockedUids]);
 
-  const unreadNotificationCount = notifications.filter(
-    notification => notification.readAt == null,
-  ).length;
-
-  const visibleNotifications = useMemo(() => {
+remove derived unread count  const visibleNotifications = useMemo(() => {
     if (notificationFilter === 'All') return notifications;
     if (notificationFilter === 'Unread') {
       return notifications.filter(notification => notification.readAt == null);
@@ -1960,7 +1967,7 @@ function App() {
     setError('');
 
     try {
-      await markAllNotificationsRead(user.uid, notifications);
+      await markAllNotificationsRead(user.uid);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Notifications could not be marked as read.');
     } finally {
