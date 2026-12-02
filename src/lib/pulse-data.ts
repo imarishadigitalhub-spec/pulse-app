@@ -1404,6 +1404,7 @@ export async function publishImageGallery(
   files: File[],
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
+  organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
@@ -1429,7 +1430,7 @@ export async function publishImageGallery(
     ownerUid: uid,
     authorName: organization?.name || author.displayName,
     authorUsername: organization?.slug || author.username,
-    authorPhotoURL: organization?.logoURL || author.photoURL || '',
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
     ...(organization ? {
       organizationId: organization.id,
       publisherType: 'organization' as const,
@@ -1486,9 +1487,14 @@ export async function publishPost(
 
   await addDoc(collection(database(), 'posts'), {
     ownerUid: uid,
-    authorName: author.displayName,
-    authorUsername: author.username,
-    authorPhotoURL: author.photoURL || '',
+    authorName: organization?.name || author.displayName,
+    authorUsername: organization?.slug || author.username,
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
+    ...(organization ? {
+      organizationId: organization.id,
+      publisherType: 'organization' as const,
+      publishedByUid: uid,
+    } : {}),
     caption: value,
     postType,
     ...(mediaURL ? { mediaURL, mediaPath, mediaType } : {}),
@@ -1509,15 +1515,21 @@ export async function publishInteractivePost(
   caption: string,
   kind: 'poll' | 'event',
   details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
+  organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
   if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
   const base = {
     ownerUid: uid,
-    authorName: author.displayName,
-    authorUsername: author.username,
-    authorPhotoURL: author.photoURL || '',
+    authorName: organization?.name || author.displayName,
+    authorUsername: organization?.slug || author.username,
+    authorPhotoURL: organization ? (organization.logoURL || '') : (author.photoURL || ''),
+    ...(organization ? {
+      organizationId: organization.id,
+      publisherType: 'organization' as const,
+      publishedByUid: uid,
+    } : {}),
     caption: value,
     postType: kind,
     createdAt: serverTimestamp(),
