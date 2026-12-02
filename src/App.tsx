@@ -3945,7 +3945,7 @@ function App() {
                       <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
                         authorName={displayName} authorUsername={profile?.username || 'member'}
                         postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
-                        postCaption={selectedExplorePost.caption} detailMode
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
                     <div className="pulse-post-detail-reply-sort"><span>Conversation</span><button type="button" onClick={() => setShowSelectedPostQuotes(value => !value)}>{showSelectedPostQuotes ? 'Hide quotes' : 'View quotes'} ›</button></div>
