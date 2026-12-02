@@ -371,6 +371,31 @@ function notificationDate(value: unknown): string {
     timeStyle: 'short',
   }).format(date);
 }
+function notificationTimeAgo(value: unknown): string {
+  const milliseconds = timestampMillis(value);
+  if (!milliseconds) return 'now';
+  const elapsed = Math.max(0, Date.now() - milliseconds);
+  const minutes = Math.floor(elapsed / 60000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d`;
+  return new Date(milliseconds).toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+
+function notificationTimeGroup(notification: PulseNotification, now = new Date()): 'New' | 'Today' | 'This Week' | 'Earlier' {
+  if (notification.readAt == null) return 'New';
+  const milliseconds = timestampMillis(notification.createdAt);
+  if (!milliseconds) return 'Earlier';
+  const created = new Date(milliseconds);
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (milliseconds >= todayStart) return 'Today';
+  if (milliseconds >= todayStart - 6 * 86400000) return 'This Week';
+  return 'Earlier';
+}
+
 
 function App() {
   const [user, setUser] = useState<User | null>(auth?.currentUser ?? null);
@@ -4053,17 +4078,41 @@ function App() {
 
         {activeTab === 'Activity' && (
           <section className="pulse-standard-page pulse-activity-page">
-            <span className="pulse-eyebrow">YOUR PULSE COMMUNITY</span>
-            <div className="pulse-activity-heading">
-              <div>
-                <h1>What’s happening</h1>
-                <p className="pulse-lead">Catch up with your people, discover new connections and see what’s happening across PULSE.</p>
+            <div className="pulse-activity-sticky-header">
+              <div className="pulse-activity-topbar">
+                <h1>Activity</h1>
+                {unreadNotificationCount > 0 && (
+                  <button
+                    type="button"
+                    className="pulse-mark-read pulse-mark-read-top"
+                    disabled={notificationBusy}
+                    onClick={markAllActivityRead}
+                  >
+                    <CheckCheck size={15} /> Mark all read
+                  </button>
+                )}
               </div>
-              {unreadNotificationCount > 0 && (
-                <span className="pulse-activity-unread-count">
-                  {unreadNotificationCount} unread
-                </span>
-              )}
+              <div className="pulse-activity-sections" role="tablist" aria-label="Activity sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activitySection === 'Notifications'}
+                  className={activitySection === 'Notifications' ? 'active' : ''}
+                  onClick={() => setActivitySection('Notifications')}
+                >
+                  <Bell size={17} /> Notifications
+                  {unreadNotificationCount > 0 && <span>{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activitySection === 'Discover'}
+                  className={activitySection === 'Discover' ? 'active' : ''}
+                  onClick={() => setActivitySection('Discover')}
+                >
+                  <UsersRound size={17} /> Discover
+                </button>
+              </div>
             </div>
 
             {notificationPermission !== 'granted' &&
@@ -4080,50 +4129,16 @@ function App() {
                   </div>
                   <div className="pulse-notification-permission-actions">
                     {notificationPermission === 'default' && (
-                      <button
-                        type="button"
-                        className="pulse-profile-action primary"
-                        onClick={() => void enableBrowserNotifications()}
-                      >
+                      <button type="button" className="pulse-profile-action primary" onClick={() => void enableBrowserNotifications()}>
                         <Bell size={15} /> Enable notifications
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="pulse-notification-dismiss"
-                      onClick={() => setNotificationReminderDismissed(true)}
-                    >
+                    <button type="button" className="pulse-notification-dismiss" onClick={() => setNotificationReminderDismissed(true)}>
                       Dismiss
                     </button>
                   </div>
                 </div>
               )}
-
-            <div className="pulse-activity-sections" role="tablist" aria-label="Activity sections">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activitySection === 'Notifications'}
-                className={activitySection === 'Notifications' ? 'active' : ''}
-                onClick={() => setActivitySection('Notifications')}
-              >
-                <Bell size={17} />
-                Notifications
-                {unreadNotificationCount > 0 && (
-                  <span>{unreadNotificationCount}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={activitySection === 'Discover'}
-                className={activitySection === 'Discover' ? 'active' : ''}
-                onClick={() => setActivitySection('Discover')}
-              >
-                <UsersRound size={17} />
-                Discover
-              </button>
-            </div>
 
             {activitySection === 'Notifications' ? (
               <>
@@ -4141,79 +4156,106 @@ function App() {
                       </button>
                     ))}
                   </div>
-                  <button
-                    type="button"
-                    className="pulse-mark-read"
-                    disabled={notificationBusy || unreadNotificationCount === 0}
-                    onClick={markAllActivityRead}
-                  >
-                    <CheckCheck size={15} />
-                    Mark all as read
-                  </button>
                 </div>
 
                 {visibleNotifications.length > 0 ? (
                   <div className="pulse-notification-list">
-                    {visibleNotifications.map(notification => {
-                      const actor = peopleByUid.get(notification.actorUid);
-                      const isUnread = notification.readAt == null;
-                      const message = notification.type === 'follow'
-                        ? 'started following you'
-                        : notification.type === 'like'
-                          ? 'liked your post'
-                          : notification.type === 'comment'
-                            ? 'commented on your post'
-                            : notification.type === 'reply'
-                              ? 'replied to your comment'
-                              : notification.type === 'comment_like'
-                                ? 'liked your comment'
-                                : notification.type === 'mention'
-                                  ? 'mentioned you'
-                                  : 'reposted your post';
-
+                    {(['New', 'Today', 'This Week', 'Earlier'] as const).map(group => {
+                      const groupItems = visibleNotifications.filter(notification => notificationTimeGroup(notification) === group);
+                      if (groupItems.length === 0) return null;
                       return (
-                        <article
-                          className={`pulse-notification-item${isUnread ? ' unread' : ''}`}
-                          key={notification.id}
-                        >
-                          <button
-                            type="button"
-                            className="pulse-notification-main"
-                            onClick={() => {
-                              void markActivityRead(notification);
-                              if (notification.postId) {
-                                const notifiedPost = activePosts.find(post => post.id === notification.postId);
-                                setActiveTab('Explore');
-                                if (notifiedPost) {
-                                  setSelectedExplorePost(notifiedPost);
-                                  setShowSelectedPostQuotes(false);
-                                } else {
-                                  window.setTimeout(() => {
-                                    document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({
-                                      behavior: 'smooth', block: 'center',
-                                    });
-                                  }, 180);
-                                }
-                                return;
-                              }
-                              if (actor) openMemberProfile(actor);
-                            }}
-                          >
-                            {actor ? (
-                              <Avatar name={actor.displayName} photoURL={actor.photoURL} />
-                            ) : (
-                              <span className="pulse-notification-avatar">
-                                {notification.type === 'follow' ? <UserPlus size={19} /> : <Bell size={19} />}
-                              </span>
-                            )}
-                            <span className="pulse-notification-copy">
-                              <strong>{actor?.displayName || 'A PULSE member'}</strong>
-                              <span>{message}</span>
-                              <small>{notificationDate(notification.createdAt)}</small>
-                            </span>
-                          </button>
-                          {isUnread && <span className="pulse-notification-unread-dot" aria-label="Unread" />}
-                        </article>
+                        <section className="pulse-notification-group" key={group}>
+                          <h2>{group}</h2>
+                          {groupItems.map(notification => {
+                            const actor = peopleByUid.get(notification.actorUid);
+                            const isUnread = notification.readAt == null;
+                            const relatedPost = notification.postId
+                              ? activePosts.find(post => post.id === notification.postId)
+                              : undefined;
+                            const message = notification.type === 'follow'
+                              ? 'started following you'
+                              : notification.type === 'like'
+                                ? 'liked your post'
+                                : notification.type === 'comment'
+                                  ? 'commented on your post'
+                                  : notification.type === 'reply'
+                                    ? 'replied to your comment'
+                                    : notification.type === 'comment_like'
+                                      ? 'liked your comment'
+                                      : notification.type === 'mention'
+                                        ? 'mentioned you'
+                                        : 'reposted your post';
+                            const typeIcon = notification.type === 'follow'
+                              ? <UserPlus size={13} />
+                              : notification.type === 'like' || notification.type === 'comment_like'
+                                ? <Heart size={13} />
+                                : notification.type === 'repost'
+                                  ? <Repeat2 size={13} />
+                                  : notification.type === 'mention'
+                                    ? <AtSign size={13} />
+                                    : <MessageCircle size={13} />;
+                            const followingActor = Boolean(actor && followingUids.includes(actor.uid));
+                            return (
+                              <article className={`pulse-notification-item${isUnread ? ' unread' : ''}`} key={notification.id}>
+                                <button
+                                  type="button"
+                                  className="pulse-notification-main"
+                                  onClick={() => {
+                                    void markActivityRead(notification);
+                                    if (notification.postId) {
+                                      const notifiedPost = activePosts.find(post => post.id === notification.postId);
+                                      setActiveTab('Explore');
+                                      if (notifiedPost) {
+                                        setSelectedExplorePost(notifiedPost);
+                                        setShowSelectedPostQuotes(false);
+                                      } else {
+                                        window.setTimeout(() => {
+                                          document.getElementById('pulse-post-' + notification.postId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                        }, 180);
+                                      }
+                                      return;
+                                    }
+                                    if (actor) openMemberProfile(actor);
+                                  }}
+                                >
+                                  <span className="pulse-notification-avatar-wrap">
+                                    {actor
+                                      ? <Avatar name={actor.displayName} photoURL={actor.photoURL} />
+                                      : <span className="pulse-notification-avatar"><Bell size={19} /></span>}
+                                    <span className={`pulse-notification-type-badge ${notification.type}`}>{typeIcon}</span>
+                                  </span>
+                                  <span className="pulse-notification-copy">
+                                    <span className="pulse-notification-sentence">
+                                      <strong>{actor?.displayName || 'A PULSE member'}</strong>
+                                      <span>{message}</span>
+                                      <small>· {notificationTimeAgo(notification.createdAt)}</small>
+                                    </span>
+                                    {(notification.type === 'comment' || notification.type === 'reply' || notification.type === 'mention') && relatedPost?.caption && (
+                                      <span className="pulse-notification-quote">{relatedPost.caption.slice(0, 76)}{relatedPost.caption.length > 76 ? '…' : ''}</span>
+                                    )}
+                                  </span>
+                                  {relatedPost?.mediaURL ? (
+                                    <span className="pulse-notification-preview"><img src={relatedPost.mediaURL} alt="" /></span>
+                                  ) : relatedPost?.caption && notification.postId ? (
+                                    <span className="pulse-notification-preview pulse-notification-preview-text">{relatedPost.caption.slice(0, 24)}</span>
+                                  ) : null}
+                                </button>
+                                {notification.type === 'follow' && actor && (
+                                  followingActor ? (
+                                    <button type="button" className="pulse-notification-action" onClick={() => void openMessage(actor)}>
+                                      <Send size={13} /> Message
+                                    </button>
+                                  ) : (
+                                    <button type="button" className="pulse-notification-action primary" onClick={() => void toggleFollow(actor)}>
+                                      Follow back
+                                    </button>
+                                  )
+                                )}
+                                {isUnread && <span className="pulse-notification-unread-dot" aria-label="Unread" />}
+                              </article>
+                            );
+                          })}
+                        </section>
                       );
                     })}
                   </div>
@@ -4225,222 +4267,121 @@ function App() {
                       notificationFilter === 'Replies' ? <Reply size={30} /> :
                       notificationFilter === 'Follows' ? <UserPlus size={30} /> :
                       <AtSign size={30} />}
-                    <h2>
-                      {notificationFilter === 'All'
-                        ? 'You’re all caught up'
-                        : `No ${notificationFilter.toLowerCase()} yet`}
-                    </h2>
-                    <p>
-                      {notificationFilter === 'All'
-                        ? 'Likes, comments, replies, follows and other genuine interactions will appear here in real time.'
-                        : notificationFilter === 'Follows'
-                          ? 'When someone follows you, their activity will appear here.'
-                          : `${notificationFilter} notifications will appear when those real interaction features are available.`}
-                    </p>
+                    <h2>{notificationFilter === 'All' ? 'You’re all caught up' : `No ${notificationFilter.toLowerCase()} yet`}</h2>
+                    <p>{notificationFilter === 'All'
+                      ? 'Likes, comments, replies, follows and other genuine interactions will appear here in real time.'
+                      : notificationFilter === 'Follows'
+                        ? 'When someone follows you, their activity will appear here.'
+                        : `${notificationFilter} notifications will appear here when someone interacts with you.`}</p>
                   </div>
                 )}
               </>
             ) : (
               <div className="pulse-discover-panel">
-                {discoverShowAll ? (
-                  <>
-                    <div className="pulse-discover-intro">
-                      <div>
-                        <h2>Explore people</h2>
-                        <p>Find members and choose who you'd like to connect with.</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="pulse-discover-text-action"
-                        onClick={() => window.history.back()}
-                      >
-                        Back to Discover
-                      </button>
+                <div className="pulse-discover-intro">
+                  <div><h2>Discover</h2><p>Find people to connect with across your PULSE community.</p></div>
+                  <span>{people.length} members</span>
+                </div>
+                <label className="pulse-discover-search">
+                  <Search size={17} />
+                  <input
+                    type="search"
+                    value={discoverSearch}
+                    onChange={event => setDiscoverSearch(event.target.value)}
+                    placeholder="Search members by name or @handle..."
+                    aria-label="Search PULSE members"
+                  />
+                  {discoverSearch && <button type="button" onClick={() => setDiscoverSearch('')} aria-label="Clear search"><X size={16} /></button>}
+                </label>
+                {discoverShowAll || discoverSearch.trim() ? (
+                  <section className="pulse-discover-directory-section">
+                    <div className="pulse-discover-section-heading">
+                      <div><h3>All Members</h3><p>Follow or message people without leaving Discover.</p></div>
+                      <span>{people.filter(person => {
+                        const term = discoverSearch.trim().toLowerCase();
+                        return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
+                      }).length}</span>
                     </div>
-
-                    <label className="pulse-discover-search">
-                      <Search size={17} />
-                      <input
-                        type="search"
-                        value={discoverSearch}
-                        onChange={event => setDiscoverSearch(event.target.value)}
-                        placeholder="Search by name or username"
-                        aria-label="Search PULSE members"
-                      />
-                      {discoverSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setDiscoverSearch('')}
-                          aria-label="Clear search"
-                        >
-                          <X size={16} />
-                        </button>
-                      )}
-                    </label>
-
-                    {(() => {
-                      const term = discoverSearch.trim().toLowerCase();
-                      const members = people.filter(person =>
-                        !term ||
-                        person.displayName.toLowerCase().includes(term) ||
-                        person.username.toLowerCase().includes(term)
-                      );
-
-                      return members.length > 0 ? (
+                    <div className="pulse-discover-directory">
+                      {people.filter(person => {
+                        const term = discoverSearch.trim().toLowerCase();
+                        return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
+                      }).map(person => {
+                        const isFollowing = followingUids.includes(person.uid);
+                        const followsYou = followerUids.includes(person.uid);
+                        return (
+                          <article className="pulse-discover-directory-item" key={person.uid}>
+                            <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
+                              <Avatar name={person.displayName} photoURL={person.photoURL} />
+                              <span className="pulse-discover-person-copy">
+                                <strong>{person.displayName}</strong><span>@{person.username}</span>
+                                {followsYou && <small>Follows you</small>}
+                                {person.bio && <em>{person.bio}</em>}
+                              </span>
+                            </button>
+                            <div className="pulse-discover-row-actions">
+                              <button type="button" className={`pulse-profile-action${isFollowing ? '' : ' primary'}`} onClick={() => void toggleFollow(person)}>
+                                {isFollowing ? 'Following' : followsYou ? 'Follow back' : 'Follow'}
+                              </button>
+                              <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}>
+                                <Send size={15} />
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                    {people.length === 0 && <div className="pulse-discover-section-empty">No discoverable members are available yet.</div>}
+                  </section>
+                ) : (
+                  <>
+                    <section className="pulse-discover-directory-section">
+                      <div className="pulse-discover-section-heading">
+                        <div><h3>Follow Back</h3><p>People who already follow you.</p></div>
+                        <span>{peopleYouMayKnow.length}</span>
+                      </div>
+                      {peopleYouMayKnow.length > 0 ? (
                         <div className="pulse-discover-directory">
-                          {members.map(person => {
+                          {peopleYouMayKnow.slice(0, 8).map(person => (
+                            <article className="pulse-discover-directory-item" key={person.uid}>
+                              <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
+                                <Avatar name={person.displayName} photoURL={person.photoURL} />
+                                <span className="pulse-discover-person-copy"><strong>{person.displayName}</strong><span>@{person.username}</span><small>Follows you</small></span>
+                              </button>
+                              <div className="pulse-discover-row-actions">
+                                <button type="button" className="pulse-profile-action primary" onClick={() => void toggleFollow(person)}>Follow back</button>
+                                <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}><Send size={15} /></button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      ) : <div className="pulse-discover-section-empty">No new follow-back suggestions right now.</div>}
+                    </section>
+                    <section className="pulse-discover-directory-section">
+                      <div className="pulse-discover-section-heading">
+                        <div><h3>New on PULSE</h3><p>Recently joined discoverable members.</p></div>
+                        <button type="button" className="pulse-discover-text-action" onClick={openDiscoverDirectory}>See all <ArrowUpRight size={15} /></button>
+                      </div>
+                      {newOnPulse.length > 0 ? (
+                        <div className="pulse-discover-directory">
+                          {newOnPulse.slice(0, 5).map(person => {
                             const isFollowing = followingUids.includes(person.uid);
-                            const followsYou = followerUids.includes(person.uid);
-
                             return (
                               <article className="pulse-discover-directory-item" key={person.uid}>
-                                <button
-                                  type="button"
-                                  className="pulse-discover-person"
-                                  onClick={() => {
-                                    openMemberProfile(person);
-                                  }}
-                                >
+                                <button type="button" className="pulse-discover-person" onClick={() => openMemberProfile(person)}>
                                   <Avatar name={person.displayName} photoURL={person.photoURL} />
-                                  <span className="pulse-discover-person-copy">
-                                    <strong>{person.displayName}</strong>
-                                    <span>@{person.username}</span>
-                                    {followsYou && <small>Follows you</small>}
-                                  </span>
+                                  <span className="pulse-discover-person-copy"><strong>{person.displayName}</strong><span>@{person.username}</span></span>
                                 </button>
-                                <button
-                                  type="button"
-                                  className={`pulse-profile-action${isFollowing ? '' : ' primary'}`}
-                                  onClick={() => void toggleFollow(person)}
-                                >
-                                  {isFollowing ? 'Following' : followsYou ? 'Follow back' : 'Follow'}
-                                </button>
+                                <div className="pulse-discover-row-actions">
+                                  <button type="button" className={`pulse-profile-action${isFollowing ? '' : ' primary'}`} onClick={() => void toggleFollow(person)}>{isFollowing ? 'Following' : 'Follow'}</button>
+                                  <button type="button" className="pulse-discover-message" onClick={() => void openMessage(person)} aria-label={`Message ${person.displayName}`}><Send size={15} /></button>
+                                </div>
                               </article>
                             );
                           })}
                         </div>
-                      ) : (
-                        <div className="pulse-discover-section-empty">
-                          {term
-                            ? 'No members match that search. Try another name or username.'
-                            : 'No discoverable members are available yet.'}
-                        </div>
-                      );
-                    })()}
-                  </>
-                ) : (
-                  <>
-                    <div className="pulse-discover-intro">
-                      <div>
-                        <h2>Discover</h2>
-                        <p>Find people to connect with across your PULSE community.</p>
-                      </div>
-                      <span>{people.length} members</span>
-                    </div>
-
-                    <section className="pulse-discover-feature">
-                      <div className="pulse-discover-feature-heading">
-                        <div>
-                          <span className="pulse-discover-kicker">BUILD CONNECTIONS</span>
-                          <h3>People you may know</h3>
-                          <p>Members who already follow you.</p>
-                        </div>
-                        <span className="pulse-discover-count">{peopleYouMayKnow.length}</span>
-                      </div>
-
-                      {peopleYouMayKnow.length > 0 ? (
-                        <div className="pulse-discover-people-row">
-                          {peopleYouMayKnow.slice(0, 8).map(person => (
-                            <article className="pulse-discover-person-tile" key={person.uid}>
-                              <button
-                                type="button"
-                                className="pulse-discover-person-tile-profile"
-                                onClick={() => {
-                                  openMemberProfile(person);
-                                }}
-                              >
-                                <Avatar name={person.displayName} photoURL={person.photoURL} />
-                                <strong>{person.displayName}</strong>
-                                <span>@{person.username}</span>
-                                <small>Follows you</small>
-                              </button>
-                              <button
-                                type="button"
-                                className={`pulse-profile-action${followingUids.includes(person.uid) ? '' : ' primary'}`}
-                                onClick={() => void toggleFollow(person)}
-                              >
-                                {followingUids.includes(person.uid) ? 'Following' : 'Follow back'}
-                              </button>
-                            </article>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="pulse-discover-section-empty">
-                          No new follow-back suggestions right now. New connections will appear here.
-                        </div>
-                      )}
+                      ) : <div className="pulse-discover-section-empty">New member profiles will appear here when people join PULSE.</div>}
                     </section>
-
-                    <section className="pulse-discover-feature pulse-discover-new">
-                      <div className="pulse-discover-feature-heading">
-                        <div>
-                          <span className="pulse-discover-kicker">FRESH CONNECTIONS</span>
-                          <h3>New on PULSE</h3>
-                          <p>Recently joined discoverable members.</p>
-                        </div>
-                        <button
-                          type="button"
-                          className="pulse-discover-text-action"
-                          onClick={() => {
-                            openDiscoverDirectory();
-                          }}
-                        >
-                          See all <ArrowUpRight size={15} />
-                        </button>
-                      </div>
-
-                      {newOnPulse.length > 0 ? (
-                        <div className="pulse-discover-new-preview">
-                          {newOnPulse.slice(0, 3).map(person => (
-                            <button
-                              type="button"
-                              className="pulse-discover-new-person"
-                              key={person.uid}
-                              onClick={() => {
-                                openMemberProfile(person);
-                              }}
-                            >
-                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
-                              <span>
-                                <strong>{person.displayName}</strong>
-                                <small>@{person.username}</small>
-                              </span>
-                              <ChevronRight size={17} />
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="pulse-discover-section-empty">
-                          New member profiles will appear here when people join PULSE.
-                        </div>
-                      )}
-                    </section>
-
-                    <div className="pulse-discover-directory-link">
-                      <div>
-                        <strong>Looking for someone?</strong>
-                        <p>Search the discoverable PULSE community.</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="pulse-profile-action primary"
-                        onClick={() => {
-                          openDiscoverDirectory();
-                        }}
-                      >
-                        Explore people <ArrowUpRight size={15} />
-                      </button>
-                    </div>
                   </>
                 )}
               </div>
@@ -4700,7 +4641,12 @@ function App() {
             }}
             aria-current={activeTab === label ? 'page' : undefined}
           >
-            <Icon size={21} />
+            <span className="pulse-bottom-nav-icon">
+              <Icon size={21} />
+              {label === 'Activity' && unreadNotificationCount > 0 && (
+                <span className="pulse-bottom-nav-badge">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>
+              )}
+            </span>
             <span>{label}</span>
           </button>
         ))}
