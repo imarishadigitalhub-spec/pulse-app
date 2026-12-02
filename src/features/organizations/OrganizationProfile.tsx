@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowLeft, BadgeCheck, Building2, FileCheck2, Globe, MapPin, UploadCloud } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Building2, Clock3, FileCheck2, Globe, MapPin, UploadCloud } from 'lucide-react';
 import {
   findPublicProfileByUsername,
   followOrganization,
