@@ -229,6 +229,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
             actorUid: uid,
             type: replyingTo ? 'reply' : 'comment',
             postId,
+            ...(replyingTo ? { parentCommentId: replyingTo.id } : {}),
             relationshipId: commentRef.id,
             createdAt: serverTimestamp(),
             readAt: null,
