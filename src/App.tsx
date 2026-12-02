@@ -985,6 +985,9 @@ function App() {
       setPeople([]);
       setFollowingUids([]);
       setFollowerUids([]);
+      setBlockedUids([]);
+      setOnlineMutualUids([]);
+      setWavedUids([]);
       setNotifications([]);
       setRelationshipProfiles({});
       setConversationProfiles({});
