@@ -11,14 +11,14 @@ type CommentItem = { id: string; authorUid: string; authorName: string; authorUs
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
   postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void;
-  onOpenDetail?: () => void; detailMode?: boolean;
+  onOpenDetail?: () => void; detailMode?: boolean; authorPhotoURL?: string | null;
 };
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, detailMode = false }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, detailMode = false, authorPhotoURL }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -288,6 +288,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
           </div>
         ))}
         <form onSubmit={addComment}>
+          <span className="pulse-reply-composer-avatar" aria-hidden="true">{authorPhotoURL ? <img src={authorPhotoURL} alt="" /> : (authorName.trim().charAt(0).toUpperCase() || 'P')}</span>
           {replyingTo && <div className="pulse-replying-indicator">Replying to @{replyingTo.authorUsername}
             <button type="button" onClick={() => setReplyingTo(null)} aria-label="Cancel reply"><X size={14} /></button>
           </div>}
