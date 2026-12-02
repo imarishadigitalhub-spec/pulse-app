@@ -4220,8 +4220,9 @@ function App() {
                 ) : (
                   <div className="pulse-empty-card pulse-activity-empty">
                     {notificationFilter === 'All' ? <Bell size={30} /> :
-                      notificationFilter === 'Likes' ? <Heart size={30} /> :
+                      notificationFilter === 'Likes' || notificationFilter === 'Comment likes' ? <Heart size={30} /> :
                       notificationFilter === 'Comments' ? <MessageSquare size={30} /> :
+                      notificationFilter === 'Replies' ? <Reply size={30} /> :
                       notificationFilter === 'Follows' ? <UserPlus size={30} /> :
                       <AtSign size={30} />}
                     <h2>
@@ -4231,7 +4232,7 @@ function App() {
                     </h2>
                     <p>
                       {notificationFilter === 'All'
-                        ? 'New follows and other genuine interactions will appear here.'
+                        ? 'Likes, comments, replies, follows and other genuine interactions will appear here in real time.'
                         : notificationFilter === 'Follows'
                           ? 'When someone follows you, their activity will appear here.'
                           : `${notificationFilter} notifications will appear when those real interaction features are available.`}
