@@ -11,19 +11,20 @@ type CommentItem = { id: string; authorUid: string; authorName: string; authorUs
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
   postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void;
+  onOpenDetail?: () => void; detailMode?: boolean;
 };
 
 function notify(message: string) {
   window.dispatchEvent(new CustomEvent('pulse:toast', { detail: message }));
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, onOpenDetail, detailMode = false }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentItem | null>(null);
-  const [showComments, setShowComments] = useState(false);
+  const [showComments, setShowComments] = useState(detailMode);
   const [pending, setPending] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [bookmarked, setBookmarked] = useState(false);
@@ -201,7 +202,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   }
 
   return (
-    <div className="pulse-post-actions"
+    <div className={`pulse-post-actions ${detailMode ? "pulse-post-actions-detail" : ""}`}
+      onClick={event => event.stopPropagation()}
       onTouchStart={(event: TouchEvent<HTMLDivElement>) => {
         const touch = event.touches[0];
         if (touch) swipeStart.current = { x: touch.clientX, y: touch.clientY };
@@ -219,7 +221,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       }}>
 
       <div className="pulse-post-action-row" aria-label="Post actions">
-        <button type="button" className={showComments ? 'is-active' : ''} onClick={() => setShowComments(value => !value)}
+        <button type="button" className={showComments ? 'is-active' : ''} onClick={() => detailMode ? setShowComments(value => !value) : onOpenDetail?.()}
           aria-label={'Comments, ' + comments.length} title="Comments">
           <MessageCircle size={18} />{comments.length > 0 && <span>{comments.length}</span>}
         </button>
@@ -253,7 +255,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
         <div className="pulse-quote-composer-footer"><small>{quoteDraft.length}/2200</small>
           <button type="submit" disabled={quoteBusy}>{quoteBusy ? 'Publishing…' : 'Publish quote'}</button></div>
       </form>}
-      {showComments && <div className="pulse-post-comments">
+      {detailMode && showComments && <div className="pulse-post-comments pulse-post-detail-comments">
         {comments.filter(comment => !comment.replyToCommentId).map(comment => (
           <div className="pulse-comment-thread" key={comment.id}>
             <div className="pulse-post-comment">
@@ -262,8 +264,8 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
             </div>
             {comments.filter(reply => reply.replyToCommentId === comment.id).map(reply => (
               <div className="pulse-post-comment pulse-post-comment-reply" key={reply.id}>
-                <strong>@{reply.authorUsername || 'member'}</strong>
-                <span><small>Replying to @{reply.replyToAuthorUsername || comment.authorUsername}</small>{reply.text}</span>
+                <div className="pulse-post-comment-copy"><strong>@{reply.authorUsername || 'member'}</strong>
+                  <small>Replying to @{reply.replyToAuthorUsername || comment.authorUsername}</small><span>{reply.text}</span></div>
               </div>
             ))}
           </div>
