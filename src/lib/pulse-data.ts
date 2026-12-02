@@ -59,6 +59,7 @@ export type PulseOrganization = {
   visibility: 'public' | 'private';
   status: PulseOrganizationStatus;
   verificationStatus: PulseOrganizationVerificationStatus;
+  membershipRole?: PulseOrganizationRole;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -246,6 +247,14 @@ export function watchPublicOrganizations(
   );
 }
 
+export async function fetchOrganizationById(organizationId: string): Promise<PulseOrganization | null> {
+  if (!organizationId) return null;
+  const snapshot = await getDoc(doc(database(), 'organizations', organizationId));
+  return snapshot.exists()
+    ? ({ id: snapshot.id, ...snapshot.data() } as PulseOrganization)
+    : null;
+}
+
 export function watchOrganization(
   organizationId: string,
   callback: (organization: PulseOrganization | null) => void,
@@ -278,10 +287,16 @@ export function watchMyOrganizations(
           .map(item => item.ref.parent.parent?.id)
           .filter((id): id is string => Boolean(id)),
       )];
-      void Promise.all(organizationIds.map(async organizationId => {
+      void Promise.all(snapshot.docs.map(async membership => {
+        const organizationId = membership.ref.parent.parent?.id;
+        if (!organizationId) return null;
         const organizationSnapshot = await getDoc(doc(database(), 'organizations', organizationId));
         return organizationSnapshot.exists()
-          ? ({ id: organizationSnapshot.id, ...organizationSnapshot.data() } as PulseOrganization)
+          ? ({
+              id: organizationSnapshot.id,
+              ...organizationSnapshot.data(),
+              membershipRole: membership.data().role,
+            } as PulseOrganization)
           : null;
       })).then(values => callback(values.filter((item): item is PulseOrganization => Boolean(item))))
         .catch(error => onError?.(error instanceof Error ? error : new Error('Could not load organization workspaces.')));
