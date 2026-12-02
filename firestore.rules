@@ -29,6 +29,42 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
     }
 
+    function isPlatformSuperAdmin() {
+      return signedIn() && request.auth.token.platformSuperAdmin == true;
+    }
+
+    function validOrganizationType(value) {
+      return value in ['pbo_ngo', 'cbo', 'business', 'publisher', 'community_group', 'institution'];
+    }
+
+    function isOrgMember(orgId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function orgRole(orgId) {
+      return get(/databases/$(database)/documents/organizations/$(orgId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function isOrgOwner(orgId) {
+      return isOrgMember(orgId) && orgRole(orgId) == 'owner';
+    }
+
+    function canManageOrg(orgId) {
+      return isOrgMember(orgId) && orgRole(orgId) in ['owner', 'admin'];
+    }
+
+    function canPublishOrg(orgId) {
+      return isOrgMember(orgId) && orgRole(orgId) in ['owner', 'admin', 'editor'];
+    }
+
+    function isPublicOrganization(orgId) {
+      return exists(/databases/$(database)/documents/organizations/$(orgId))
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.status == 'active'
+        && get(/databases/$(database)/documents/organizations/$(orgId)).data.visibility == 'public';
+    }
+
     function validConversationAppearance(appearance, uid) {
       return appearance is map
         && appearance.keys().hasOnly([
@@ -626,6 +662,20 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
+        && (
+          !request.resource.data.keys().hasAny(['organizationId'])
+          || (
+            request.resource.data.organizationId is string
+            && request.resource.data.publisherType == 'organization'
+            && request.resource.data.publishedByUid == request.auth.uid
+            && canPublishOrg(request.resource.data.organizationId)
+            && get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.status == 'active'
+            && request.resource.data.authorName == get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.name
+            && request.resource.data.authorUsername == get(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.slug
+          )
+        )
+        && (!request.resource.data.keys().hasAny(['publisherType']) || request.resource.data.publisherType == 'organization')
+        && (!request.resource.data.keys().hasAny(['publishedByUid']) || request.resource.data.publishedByUid == request.auth.uid)
         && request.resource.data.authorName is string
         && request.resource.data.authorUsername is string
         && request.resource.data.authorPhotoURL is string
@@ -756,13 +806,20 @@ service cloud.firestore {
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType', 'mediaItems',
           'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
-          'quotedCaption', 'createdAt', 'expiresAt', 'cardStyle', 'locationTag'
+          'quotedCaption', 'createdAt', 'expiresAt', 'cardStyle', 'locationTag',
+          'organizationId', 'publisherType', 'publishedByUid'
         ]);
 
       // Post editing is not implemented yet. Owners may delete their posts.
       allow update: if false;
       allow delete: if signedIn()
-        && resource.data.ownerUid == request.auth.uid;
+        && (
+          resource.data.ownerUid == request.auth.uid
+          || (
+            resource.data.keys().hasAny(['organizationId'])
+            && canManageOrg(resource.data.organizationId)
+          )
+        );
 
       // Engagement is stored as one document per member to prevent duplicate likes/reposts.
       match /likes/{memberUid} {
@@ -874,6 +931,182 @@ service cloud.firestore {
           && request.resource.data.updatedAt is timestamp;
         allow delete: if signedIn() && request.auth.uid == memberUid;
       }
+    }
+
+    // Organisation identities are separate from personal accounts.
+    match /organizations/{orgId} {
+      allow read: if isPlatformSuperAdmin()
+        || isOrgMember(orgId)
+        || (resource.data.status == 'active' && resource.data.visibility == 'public');
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'name', 'slug', 'type', 'description', 'mission', 'website',
+          'county', 'town', 'area', 'logoURL', 'coverURL', 'ownerUid',
+          'visibility', 'status', 'verificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'name', 'slug', 'type', 'ownerUid', 'visibility', 'status',
+          'verificationStatus', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.slug is string
+        && request.resource.data.slug.matches('^[a-z0-9][a-z0-9-]{2,39}
+      allow read, write: if false;
+    }
+  }
+}
+)
+        && validOrganizationType(request.resource.data.type)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.status == 'active'
+        && request.resource.data.verificationStatus == 'unverified'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp
+        && (!request.resource.data.keys().hasAny(['description']) || (request.resource.data.description is string && request.resource.data.description.size() <= 1200))
+        && (!request.resource.data.keys().hasAny(['mission']) || (request.resource.data.mission is string && request.resource.data.mission.size() <= 1200))
+        && (!request.resource.data.keys().hasAny(['website']) || (request.resource.data.website is string && request.resource.data.website.size() <= 240))
+        && (!request.resource.data.keys().hasAny(['county']) || (request.resource.data.county is string && request.resource.data.county.size() <= 100))
+        && (!request.resource.data.keys().hasAny(['town']) || (request.resource.data.town is string && request.resource.data.town.size() <= 100))
+        && (!request.resource.data.keys().hasAny(['area']) || (request.resource.data.area is string && request.resource.data.area.size() <= 100))
+        && (!request.resource.data.keys().hasAny(['logoURL']) || (request.resource.data.logoURL is string && request.resource.data.logoURL.size() <= 2048))
+        && (!request.resource.data.keys().hasAny(['coverURL']) || (request.resource.data.coverURL is string && request.resource.data.coverURL.size() <= 2048));
+
+      allow update: if canManageOrg(orgId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.slug == resource.data.slug
+        && request.resource.data.type == resource.data.type
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.verificationStatus == resource.data.verificationStatus
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'description', 'mission', 'website', 'county', 'town',
+          'area', 'logoURL', 'coverURL', 'visibility', 'updatedAt'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.visibility in ['public', 'private']
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow read: if isPlatformSuperAdmin()
+          || (signedIn() && (memberUid == request.auth.uid || isOrgMember(orgId)));
+
+        allow create: if (
+          signedIn()
+          && memberUid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.role == 'owner'
+          && request.resource.data.status == 'active'
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'status', 'createdAt'])
+          && request.resource.data.createdAt is timestamp
+          && getAfter(/databases/$(database)/documents/organizations/$(orgId)).data.ownerUid == request.auth.uid
+        ) || (
+          canManageOrg(orgId)
+          && request.resource.data.uid == memberUid
+          && request.resource.data.role in ['admin', 'editor', 'analyst', 'moderator']
+          && request.resource.data.status == 'invited'
+          && request.resource.data.invitedByUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'role', 'status', 'createdAt', 'invitedByUid'])
+          && request.resource.data.createdAt is timestamp
+        );
+
+        allow update: if (
+          signedIn()
+          && memberUid == request.auth.uid
+          && resource.data.status == 'invited'
+          && request.resource.data.status == 'active'
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt'])
+          && request.resource.data.acceptedAt is timestamp
+        ) || (
+          isOrgOwner(orgId)
+          && resource.data.role != 'owner'
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role in ['admin', 'editor', 'analyst', 'moderator']
+          && request.resource.data.status in ['invited', 'active', 'suspended']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])
+          && request.resource.data.updatedAt is timestamp
+        ) || (
+          canManageOrg(orgId)
+          && orgRole(orgId) == 'admin'
+          && resource.data.role in ['editor', 'analyst', 'moderator']
+          && request.resource.data.role in ['editor', 'analyst', 'moderator']
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.status in ['invited', 'active', 'suspended']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'status', 'updatedAt'])
+          && request.resource.data.updatedAt is timestamp
+        );
+
+        allow delete: if (
+          isOrgOwner(orgId) && resource.data.role != 'owner'
+        ) || (
+          signedIn() && memberUid == request.auth.uid && resource.data.role != 'owner'
+        ) || (
+          canManageOrg(orgId)
+          && orgRole(orgId) == 'admin'
+          && resource.data.role in ['editor', 'analyst', 'moderator']
+        );
+      }
+
+      match /followers/{followerUid} {
+        allow read: if signedIn() && (isPublicOrganization(orgId) || isOrgMember(orgId));
+        allow create: if signedIn()
+          && followerUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.createdAt is timestamp
+          && isPublicOrganization(orgId);
+        allow delete: if signedIn() && followerUid == request.auth.uid;
+        allow update: if false;
+      }
+    }
+
+    match /organizationSlugs/{slug} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['organizationId', 'createdAt'])
+        && request.resource.data.organizationId is string
+        && request.resource.data.createdAt is timestamp
+        && getAfter(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.ownerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/organizations/$(request.resource.data.organizationId)).data.slug == slug;
+      allow update, delete: if false;
+    }
+
+    match /organizationApplications/{applicationId} {
+      allow read: if isPlatformSuperAdmin()
+        || (resource.data.organizationId is string && canManageOrg(resource.data.organizationId));
+      allow create: if signedIn()
+        && request.resource.data.organizationId is string
+        && canManageOrg(request.resource.data.organizationId)
+        && request.resource.data.submittedByUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.evidencePaths is list
+        && request.resource.data.evidencePaths.size() >= 1
+        && request.resource.data.evidencePaths.size() <= 10
+        && request.resource.data.keys().hasOnly([
+          'organizationId', 'submittedByUid', 'status', 'evidencePaths',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if isPlatformSuperAdmin()
+        && request.resource.data.organizationId == resource.data.organizationId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'reviewerUid', 'reviewNotes', 'reviewedAt', 'updatedAt'
+        ])
+        && request.resource.data.status in ['approved', 'rejected', 'needs_information']
+        && request.resource.data.reviewerUid == request.auth.uid
+        && request.resource.data.reviewNotes is string
+        && request.resource.data.reviewNotes.size() <= 2000
+        && request.resource.data.reviewedAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
     }
 
     // Everything else is denied unless a specific rule is added.
