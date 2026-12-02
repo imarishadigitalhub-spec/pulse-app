@@ -7722,3 +7722,7 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 
 .pulse-post-detail-comments form { flex-wrap: wrap; }
 .pulse-post-detail-comments .pulse-replying-indicator { width: 100%; }
+
+.pulse-reply-composer-avatar { flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: #1b3e70; color: #dbeafe; font-size: 12px; font-weight: 800; }
+.pulse-reply-composer-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pulse-post-detail-comments form input { flex: 1 1 150px; }
