@@ -1115,7 +1115,7 @@ export async function publishImageGallery(
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
 ): Promise<void> {
-  if (!uid) throw new Error('Sign in before publishing.');
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
   if (!files || files.length < 2 || files.length > 10) {
     throw new Error('Choose between 2 and 10 photos for a carousel.');
@@ -1160,7 +1160,7 @@ export async function publishPost(
   onProgress?: (percentage: number) => void,
   presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string } = {},
 ): Promise<void> {
-  if (!uid) throw new Error('Sign in before publishing.');
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
   if (!value && !file) throw new Error('Write something or choose a photo or video.');
   if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
@@ -1214,7 +1214,7 @@ export async function publishInteractivePost(
   kind: 'poll' | 'event',
   details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
 ): Promise<void> {
-  if (!uid) throw new Error('Sign in before publishing.');
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
   if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
   const base = {
