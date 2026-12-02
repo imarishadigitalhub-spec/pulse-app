@@ -82,11 +82,6 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       if (wasLiked) batch.delete(likeRef);
       else {
         batch.set(likeRef, { uid, createdAt: serverTimestamp() });
-        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
-          recipientUid: ownerUid, actorUid: uid, type: 'like', postId,
-          relationshipId: postId + '_' + uid + '_like',
-          createdAt: serverTimestamp(), readAt: null,
-        });
       }
       await batch.commit();
       if (!wasLiked && ownerUid && ownerUid !== uid) {
@@ -120,11 +115,6 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       if (wasReposted) batch.delete(repostRef);
       else {
         batch.set(repostRef, { uid, createdAt: serverTimestamp() });
-        if (ownerUid && ownerUid !== uid) batch.set(notificationRef, {
-          recipientUid: ownerUid, actorUid: uid, type: 'repost', postId,
-          relationshipId: postId + '_' + uid + '_repost',
-          createdAt: serverTimestamp(), readAt: null,
-        });
       }
       await batch.commit();
       if (!wasReposted && ownerUid && ownerUid !== uid) {
