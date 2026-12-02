@@ -323,7 +323,7 @@ service cloud.firestore {
               'like', 'comment', 'reply', 'comment_like', 'repost'
             ]
             && request.resource.data.keys().hasOnly([
-              'recipientUid', 'actorUid', 'type', 'postId', 'commentId',
+              'recipientUid', 'actorUid', 'type', 'postId', 'commentId', 'parentCommentId',
               'relationshipId', 'createdAt', 'readAt'
             ])
             && request.resource.data.postId is string
@@ -354,10 +354,11 @@ service cloud.firestore {
                 && request.resource.data.relationshipId is string
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
-                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId is string
-                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId))
+                && request.resource.data.parentCommentId is string
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId == request.resource.data.parentCommentId
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.parentCommentId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToAuthorUid == request.resource.data.recipientUid
-                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(get(/databases/$(database)/documents/posts/$(request.resource.data.relationshipId)).data.replyToCommentId)).data.authorUid == request.resource.data.recipientUid
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.parentCommentId)).data.authorUid == request.resource.data.recipientUid
               )
               || (
                 request.resource.data.type == 'comment_like'
