@@ -23,6 +23,12 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // A block in either direction disables new direct conversations and messages.
+    function isBlockedBetween(firstUid, secondUid) {
+      return exists(/databases/$(database)/documents/users/$(firstUid)/blockedUsers/$(secondUid))
+        || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
+    }
+
     function validConversationAppearance(appearance, uid) {
       return appearance is map
         && appearance.keys().hasOnly([
@@ -160,6 +166,17 @@ service cloud.firestore {
     // Private account information is accessible only to its owner.
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
+
+      match /blockedUsers/{blockedUid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && blockedUid != uid
+          && request.resource.data.keys().hasOnly(['blockedUid', 'createdAt'])
+          && request.resource.data.blockedUid == blockedUid
+          && request.resource.data.createdAt is timestamp;
+        allow delete: if isOwner(uid);
+        allow update: if false;
+      }
 
       match /savedPosts/{postId} {
         allow read: if isOwner(uid);
@@ -302,7 +319,7 @@ service cloud.firestore {
         && request.resource.data.recipientUid != request.auth.uid
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.type in [
-          'follow', 'like', 'comment', 'reply', 'comment_like', 'repost'
+          'follow', 'like', 'comment', 'reply', 'comment_like', 'mention', 'repost'
         ]
         && request.resource.data.createdAt is timestamp
         && request.resource.data.readAt == null
@@ -320,11 +337,11 @@ service cloud.firestore {
           )
           || (
             request.resource.data.type in [
-              'like', 'comment', 'reply', 'comment_like', 'repost'
+              'like', 'comment', 'reply', 'comment_like', 'mention', 'repost'
             ]
             && request.resource.data.keys().hasOnly([
               'recipientUid', 'actorUid', 'type', 'postId', 'commentId', 'parentCommentId',
-              'relationshipId', 'createdAt', 'readAt'
+              'mentionUsername', 'previewText', 'relationshipId', 'createdAt', 'readAt'
             ])
             && request.resource.data.postId is string
             && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId))
@@ -347,6 +364,8 @@ service cloud.firestore {
                 && request.resource.data.relationshipId is string
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+                && (!request.resource.data.keys().hasAny(['commentId']) || request.resource.data.commentId == request.resource.data.relationshipId)
+                && (!request.resource.data.keys().hasAny(['previewText']) || request.resource.data.previewText == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.text)
                 && !get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.keys().hasAny(['replyToCommentId'])
               )
               || (
@@ -354,11 +373,26 @@ service cloud.firestore {
                 && request.resource.data.relationshipId is string
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.authorUid == request.auth.uid
+                && (!request.resource.data.keys().hasAny(['commentId']) || request.resource.data.commentId == request.resource.data.relationshipId)
+                && (!request.resource.data.keys().hasAny(['previewText']) || request.resource.data.previewText == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.text)
                 && request.resource.data.parentCommentId is string
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToCommentId == request.resource.data.parentCommentId
                 && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.parentCommentId))
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.relationshipId)).data.replyToAuthorUid == request.resource.data.recipientUid
                 && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.parentCommentId)).data.authorUid == request.resource.data.recipientUid
+              )
+              || (
+                request.resource.data.type == 'mention'
+                && request.resource.data.commentId is string
+                && request.resource.data.relationshipId == request.resource.data.commentId
+                && request.resource.data.mentionUsername is string
+                && request.resource.data.mentionUsername.matches('^[a-z0-9_]{3,30}$')
+                && exists(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.authorUid == request.auth.uid
+                && (!request.resource.data.keys().hasAny(['previewText']) || request.resource.data.previewText == get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.text)
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)/comments/$(request.resource.data.commentId)).data.text.matches('(?s).*@' + request.resource.data.mentionUsername + '([^a-zA-Z0-9._]|$).*')
+                && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid))
+                && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.username == request.resource.data.mentionUsername
               )
               || (
                 request.resource.data.type == 'comment_like'
@@ -403,6 +437,7 @@ service cloud.firestore {
         && request.resource.data.participants[1] is string
         && request.resource.data.participants[0] != request.resource.data.participants[1]
         && request.auth.uid in request.resource.data.participants
+        && !isBlockedBetween(request.resource.data.participants[0], request.resource.data.participants[1])
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly([
@@ -417,6 +452,10 @@ service cloud.firestore {
         allow read: if isParticipant(conversationId);
 
         allow create: if isParticipant(conversationId)
+          && !isBlockedBetween(
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants[0],
+            get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants[1]
+          )
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.type in ['text', 'image', 'video', 'document']
           && request.resource.data.text is string

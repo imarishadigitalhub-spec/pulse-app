@@ -9,6 +9,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  startAfter,
   runTransaction,
   serverTimestamp,
   Timestamp,
@@ -67,6 +68,10 @@ export type PulseNotification = {
   type: 'follow' | 'like' | 'comment' | 'reply' | 'comment_like' | 'mention' | 'repost';
   relationshipId?: string;
   postId?: string;
+  commentId?: string;
+  parentCommentId?: string;
+  mentionUsername?: string;
+  previewText?: string;
   createdAt?: unknown;
   readAt?: unknown | null;
 };
@@ -97,6 +102,35 @@ export function watchNotifications(
   );
 }
 
+export async function fetchOlderNotifications(
+  uid: string,
+  cursorId: string,
+  pageSize = 50,
+): Promise<{ items: PulseNotification[]; hasMore: boolean }> {
+  if (!uid || !cursorId) return { items: [], hasMore: false };
+
+  const dbRef = database();
+  const cursorSnapshot = await getDoc(doc(dbRef, 'notifications', cursorId));
+  if (!cursorSnapshot.exists() || cursorSnapshot.data().recipientUid !== uid) {
+    return { items: [], hasMore: false };
+  }
+
+  const safePageSize = Math.max(1, Math.min(100, Math.floor(pageSize)));
+  const pageQuery = query(
+    collection(dbRef, 'notifications'),
+    where('recipientUid', '==', uid),
+    orderBy('createdAt', 'desc'),
+    startAfter(cursorSnapshot),
+    limit(safePageSize + 1),
+  );
+  const page = await getDocs(pageQuery);
+  const pageDocs = page.docs.slice(0, safePageSize);
+  return {
+    items: pageDocs.map(item => ({ id: item.id, ...item.data() })) as PulseNotification[],
+    hasMore: page.docs.length > safePageSize,
+  };
+}
+
 export async function markNotificationRead(
   uid: string,
   notificationId: string,
@@ -111,26 +145,42 @@ export async function markNotificationRead(
   );
 }
 
-export async function markAllNotificationsRead(
+export function watchUnreadNotificationCount(
   uid: string,
-  notifications: PulseNotification[],
-): Promise<void> {
+  callback: (count: number) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  return onSnapshot(
+    unreadQuery,
+    snapshot => callback(snapshot.size),
+    error => onError?.(error),
+  );
+}
+
+export async function markAllNotificationsRead(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in to update notifications.');
 
-  const unread = notifications
-    .filter(item => item.recipientUid === uid && item.readAt == null)
-    .slice(0, 100);
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  const unreadSnapshot = await getDocs(unreadQuery);
 
-  if (unread.length === 0) return;
-
-  const batch = writeBatch(database());
-  unread.forEach(item => {
-    batch.update(doc(database(), 'notifications', item.id), {
-      readAt: serverTimestamp(),
+  // Firestore batches are limited to 500 writes. Process 450 at a time so
+  // every unread alert is marked, not just the latest 100 loaded in the UI.
+  for (let offset = 0; offset < unreadSnapshot.docs.length; offset += 450) {
+    const batch = writeBatch(database());
+    unreadSnapshot.docs.slice(offset, offset + 450).forEach(item => {
+      batch.update(item.ref, { readAt: serverTimestamp() });
     });
-  });
-
-  await batch.commit();
+    await batch.commit();
+  }
 }
 
 export function watchFollowing(
@@ -165,6 +215,33 @@ export function watchFollowers(
     snapshot => callback(snapshot.docs.map(item => String(item.data().followerUid))),
     error => onError?.(error),
   );
+}
+
+export function watchBlockedMembers(
+  uid: string,
+  callback: (blockedUids: string[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(database(), 'users', uid, 'blockedUsers'),
+    snapshot => callback(snapshot.docs.map(item => item.id)),
+    error => onError?.(error),
+  );
+}
+
+export async function blockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) {
+    throw new Error('Choose another member to block.');
+  }
+  await setDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid), {
+    blockedUid: targetUid,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function unblockMember(uid: string, targetUid: string): Promise<void> {
+  if (!uid || !targetUid || uid === targetUid) return;
+  await deleteDoc(doc(database(), 'users', uid, 'blockedUsers', targetUid));
 }
 
 export async function followMember(
@@ -531,28 +608,45 @@ export async function setDiscoverability(
   });
 }
 
-export function watchDiscoverablePeople(
+export async function fetchDiscoverablePeoplePage(
   currentUid: string,
-  onPeople: (people: PublicProfile[]) => void,
-  onError?: (error: Error) => void,
-): Unsubscribe {
-  const peopleQuery = query(
-    collection(database(), 'publicProfiles'),
+  cursorId?: string | null,
+  pageSize = 50,
+): Promise<{ items: PublicProfile[]; nextCursorId: string | null; hasMore: boolean }> {
+  if (!currentUid) {
+    return { items: [], nextCursorId: null, hasMore: false };
+  }
+
+  const dbRef = database();
+  const constraints = [
     where('discoverable', '==', true),
-  );
+  ];
 
-  return onSnapshot(
-    peopleQuery,
-    snapshot => {
-      const people = snapshot.docs
-        .map(item => item.data() as PublicProfile)
-        .filter(person => person.uid !== currentUid)
-        .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  const cursorSnapshot = cursorId
+    ? await getDoc(doc(dbRef, 'publicProfiles', cursorId))
+    : null;
 
-      onPeople(people);
-    },
-    error => onError?.(error),
-  );
+  // A cursor is a positional snapshot, not a claim that the member is still
+  // discoverable. Keep using an existing cursor even if that profile changed
+  // visibility after the previous page was loaded.
+  if (cursorId && !cursorSnapshot?.exists()) {
+    return { items: [], nextCursorId: null, hasMore: false };
+  }
+
+  const pageQuery = cursorSnapshot
+    ? query(collection(dbRef, 'publicProfiles'), ...constraints, startAfter(cursorSnapshot), limit(pageSize + 1))
+    : query(collection(dbRef, 'publicProfiles'), ...constraints, limit(pageSize + 1));
+  const snapshot = await getDocs(pageQuery);
+  const pageDocs = snapshot.docs.slice(0, pageSize);
+  const items = pageDocs
+    .map(item => item.data() as PublicProfile)
+    .filter(person => person.uid !== currentUid);
+
+  return {
+    items,
+    nextCursorId: pageDocs.length ? pageDocs[pageDocs.length - 1].id : null,
+    hasMore: snapshot.docs.length > pageSize,
+  };
 }
 
 export function watchConversations(
@@ -1312,6 +1406,15 @@ export function watchExplorePosts(
   );
 }
 
+
+/** Fetch one post for a notification deep link even when it is outside the current Explore page. */
+export async function fetchPostById(postId: string): Promise<PulsePost | null> {
+  if (!postId) return null;
+  const snapshot = await getDoc(doc(database(), 'posts', postId));
+  return snapshot.exists()
+    ? ({ id: snapshot.id, ...snapshot.data() } as PulsePost)
+    : null;
+}
 
 /** Fetches the newest Explore posts directly from the server for pull-to-refresh. */
 export async function fetchLatestExplorePosts(): Promise<PulsePost[]> {

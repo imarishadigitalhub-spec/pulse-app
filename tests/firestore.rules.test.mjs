@@ -700,6 +700,43 @@ test('a reply notifies the parent comment author, not an arbitrary member', asyn
   }));
 });
 
+test('a comment mention notifies only the public profile whose handle is mentioned', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-mention').set({
+      ownerUid: 'outsider', postType: 'text', caption: 'Mention test',
+    });
+    await context.firestore().doc('posts/post-mention/comments/comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Hello @bob_2, see you soon', createdAt: new Date(),
+    });
+    await context.firestore().doc('publicProfiles/bob').set({
+      uid: 'bob', displayName: 'Bob', username: 'bob_2', discoverable: true,
+    });
+  });
+  await assertSucceeds(aliceDb.doc('notifications/valid-mention').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'Hello @bob_2, see you soon',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-mention').set({
+    recipientUid: 'outsider', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/unmentioned-member').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_3',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-preview').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'This is not the comment text',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+});
+
 test('a comment like notifies only the author of the liked comment', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-comment-like').set({
@@ -725,6 +762,47 @@ test('a comment like notifies only the author of the liked comment', async () =>
     relationshipId: 'comment_alice_comment_like',
     createdAt: new Date(), readAt: null,
   }));
+});
+
+test('members can create, read and remove only their own block records', async () => {
+  const ownBlock = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(ownBlock.set({ blockedUid: 'bob', createdAt: new Date() }));
+  await assertSucceeds(ownBlock.get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/bob').get());
+  await assertFails(bobDb.doc('users/alice/blockedUsers/outsider').set({
+    blockedUid: 'outsider', createdAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc('users/alice/blockedUsers/alice').set({
+    blockedUid: 'alice', createdAt: new Date(),
+  }));
+  await assertSucceeds(ownBlock.delete());
+});
+
+test('a block in either direction prevents new direct conversations and messages', async () => {
+  const aliceBlocksBob = aliceDb.doc('users/alice/blockedUsers/bob');
+  await assertSucceeds(aliceBlocksBob.set({ blockedUid: 'bob', createdAt: new Date() }));
+
+  await assertFails(aliceDb.doc('conversations/blocked-new-direct').set({
+    participants: ['alice', 'bob'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-alice`,
+  ).set({
+    senderId: 'alice', text: 'This must not be delivered', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(aliceBlocksBob.delete());
+
+  const bobBlocksAlice = bobDb.doc('users/bob/blockedUsers/alice');
+  await assertSucceeds(bobBlocksAlice.set({ blockedUid: 'alice', createdAt: new Date() }));
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/blocked-by-bob`,
+  ).set({
+    senderId: 'alice', text: 'This must also be rejected', type: 'text', createdAt: new Date(),
+  }));
+  await assertSucceeds(bobBlocksAlice.delete());
 });
 
 test('direct conversations require two distinct string participants and timestamps', async () => {

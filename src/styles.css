@@ -7801,3 +7801,322 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 @media (max-width: 600px) {
   .pulse-post-options-sheet { width: 100%; max-height: min(86dvh, 720px); border-radius: 22px 22px 14px 14px; }
 }
+
+
+/* Activity / Discover social refresh */
+.pulse-activity-page { display:flex; flex-direction:column; gap:0; padding-top:0; }
+.pulse-activity-sticky-header {
+  position:sticky; top:0; z-index:20; flex:0 0 auto;
+  margin:0 -16px 14px; padding:10px 16px 0;
+  background:rgba(10,10,11,.98); border-bottom:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(18px);
+}
+.pulse-activity-topbar { min-height:38px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pulse-activity-topbar h1 { margin:0; color:#f8fafc; font-size:21px; font-weight:760; letter-spacing:-.035em; }
+.pulse-mark-read-top { min-height:32px; padding:6px 9px; font-size:11px; }
+.pulse-activity-sticky-header .pulse-activity-sections {
+  position:static; margin:5px 0 0; padding:3px; border:0; border-radius:0; background:transparent;
+  border-bottom:0; gap:4px;
+}
+.pulse-activity-sticky-header .pulse-activity-sections button {
+  min-height:40px; border-radius:9px; font-size:12px;
+}
+.pulse-activity-page > .pulse-notification-permission { flex:0 0 auto; }
+.pulse-notification-toolbar { margin:2px 0 8px; }
+.pulse-notification-filters { flex-wrap:nowrap; overflow-x:auto; max-width:100%; padding:2px 1px 7px; scrollbar-width:none; }
+.pulse-notification-filters::-webkit-scrollbar { display:none; }
+.pulse-notification-filters button { flex:0 0 auto; }
+.pulse-notification-list { overflow:visible; border:0; border-radius:0; background:transparent; }
+.pulse-notification-group { margin:0; }
+.pulse-notification-group > h2 {
+  position:sticky; top:94px; z-index:3; margin:0; padding:10px 16px 7px;
+  background:rgba(10,10,11,.97); color:#dce5f4; font-size:12px; font-weight:750;
+}
+.pulse-notification-item {
+  min-height:68px; padding:10px 14px; gap:9px; border:0;
+  border-bottom:1px solid rgba(255,255,255,.065); border-radius:0; background:transparent;
+}
+.pulse-notification-item.unread { background:rgba(59,130,246,.09); }
+.pulse-notification-main { gap:11px; align-items:center; }
+.pulse-notification-avatar-wrap { position:relative; display:block; width:44px; height:44px; flex:0 0 44px; }
+.pulse-notification-avatar-wrap > .pulse-avatar,
+.pulse-notification-avatar-wrap > .pulse-notification-avatar { width:44px; height:44px; }
+.pulse-notification-type-badge {
+  position:absolute; right:-3px; bottom:-2px; width:19px; height:19px; display:grid; place-items:center;
+  border:2px solid #0a0a0b; border-radius:50%; background:#2563eb; color:white;
+}
+.pulse-notification-type-badge.like,.pulse-notification-type-badge.comment_like { background:#e11d48; }
+.pulse-notification-type-badge.comment,.pulse-notification-type-badge.reply { background:#2563eb; }
+.pulse-notification-type-badge.repost { background:#059669; }
+.pulse-notification-type-badge.follow { background:#7c3aed; }
+.pulse-notification-type-badge.mention { background:#0f766e; }
+.pulse-notification-copy { display:block; flex:1; min-width:0; line-height:1.35; }
+.pulse-notification-sentence { display:inline; color:#c4cbd8; font-size:12px; }
+.pulse-notification-sentence strong { display:inline; margin-right:4px; color:#f8fafc; font-size:12px; font-weight:750; }
+.pulse-notification-sentence > span { display:inline; }
+.pulse-notification-sentence small { display:inline; margin-left:4px; color:#8290a5; font-size:10px; white-space:nowrap; }
+.pulse-notification-quote { display:block; max-width:100%; margin-top:3px; overflow:hidden; color:#8f9db2; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.pulse-notification-preview { width:42px; height:42px; flex:0 0 42px; overflow:hidden; border-radius:7px; background:#182233; }
+.pulse-notification-preview img { width:100%; height:100%; object-fit:cover; }
+.pulse-notification-preview-text { display:flex; align-items:center; padding:4px; color:#aebbd0; font-size:8px; line-height:1.2; }
+.pulse-notification-action {
+  flex:0 0 auto; min-height:30px; padding:0 10px; border:1px solid #334155; border-radius:999px;
+  background:#151d2a; color:#d7e4f8; font-size:10px; font-weight:700; cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+}
+.pulse-notification-action.primary { border-color:#2563eb; background:#2563eb; color:white; }
+.pulse-notification-unread-dot { width:7px; height:7px; flex:0 0 7px; }
+.pulse-discover-panel { display:flex; flex-direction:column; gap:14px; }
+.pulse-discover-panel .pulse-discover-intro { margin:0; }
+.pulse-discover-panel .pulse-discover-intro h2 { margin:0; font-size:19px; }
+.pulse-discover-panel .pulse-discover-intro p { margin:3px 0 0; }
+.pulse-discover-panel .pulse-discover-search { margin:0; min-height:43px; }
+.pulse-discover-directory-section { min-width:0; }
+.pulse-discover-directory-section .pulse-discover-section-heading { margin:0 0 5px; }
+.pulse-discover-directory { border:0; border-radius:0; background:transparent; }
+.pulse-discover-directory-item {
+  min-height:66px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:9px 2px; border:0; border-bottom:1px solid rgba(255,255,255,.065); background:transparent;
+}
+.pulse-discover-directory-item .pulse-discover-person { flex:1; min-width:0; gap:10px; }
+.pulse-discover-directory-item .pulse-discover-person .pulse-avatar { width:43px; height:43px; flex-basis:43px; }
+.pulse-discover-person-copy { min-width:0; }
+.pulse-discover-person-copy strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pulse-discover-person-copy em { display:block; overflow:hidden; color:#8592a7; font-size:10px; font-style:normal; text-overflow:ellipsis; white-space:nowrap; }
+.pulse-discover-row-actions { display:flex; flex:0 0 auto; align-items:center; gap:6px; }
+.pulse-discover-row-actions .pulse-profile-action { min-height:31px; padding:0 10px; border-radius:999px; font-size:10px; }
+.pulse-discover-message {
+  width:32px; height:32px; display:grid; place-items:center; border:1px solid #344157; border-radius:50%;
+  background:#151e2c; color:#b9c9e0; cursor:pointer;
+}
+.pulse-discover-message:hover { border-color:#3b82f6; color:white; }
+.pulse-bottom-nav-icon { position:relative; display:inline-flex; }
+.pulse-bottom-nav-badge {
+  position:absolute; top:-7px; right:-12px; min-width:16px; height:16px; padding:0 4px;
+  display:grid; place-items:center; border:2px solid #0c0f18; border-radius:999px;
+  background:#ef4444; color:white; font-size:8px; font-weight:800; line-height:1;
+}
+@media (max-width:680px) {
+  .pulse-activity-sticky-header { margin-left:-12px; margin-right:-12px; padding-left:12px; padding-right:12px; }
+  .pulse-notification-item { padding:9px 3px; gap:6px; }
+  .pulse-notification-main { gap:9px; }
+  .pulse-notification-avatar-wrap,.pulse-notification-avatar-wrap > .pulse-avatar,.pulse-notification-avatar-wrap > .pulse-notification-avatar { width:41px; height:41px; }
+  .pulse-notification-avatar-wrap { flex-basis:41px; }
+  .pulse-notification-action { min-height:28px; padding:0 8px; font-size:9px; }
+  .pulse-notification-preview { width:36px; height:36px; flex-basis:36px; }
+  .pulse-notification-group > h2 { top:88px; padding-left:4px; }
+  .pulse-discover-directory-item { gap:6px; }
+  .pulse-discover-row-actions { gap:4px; }
+}
+
+
+/* Discover visual member cards */
+.pulse-discover-card-grid {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+  margin-top:12px;
+}
+.pulse-discover-card {
+  min-width:0;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+  border:1px solid rgba(255,255,255,.09);
+  border-radius:18px;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+}
+.pulse-discover-card-cover {
+  width:100%;
+  height:64px;
+  padding:0;
+  overflow:hidden;
+  border:0;
+  background:linear-gradient(115deg,rgba(37,99,235,.34),rgba(99,102,241,.18),rgba(14,165,233,.12));
+  cursor:pointer;
+}
+.pulse-discover-card-cover img { width:100%; height:100%; object-fit:cover; }
+.pulse-discover-card-cover span {
+  display:block;width:100%;height:100%;
+  background:linear-gradient(115deg,rgba(37,99,235,.34),rgba(99,102,241,.18),rgba(14,165,233,.12));
+}
+.pulse-discover-card-identity {
+  display:flex;flex-direction:column;align-items:center;
+  min-width:0;margin-top:-29px;padding:0 9px;
+  border:0;background:transparent;color:inherit;cursor:pointer;
+}
+.pulse-discover-card-avatar {
+  display:grid;place-items:center;width:60px;height:60px;
+  margin-bottom:7px;border:3px solid #10141d;border-radius:50%;
+  background:#10141d;
+}
+.pulse-discover-card-avatar .pulse-avatar { width:54px;height:54px; }
+.pulse-discover-card-identity strong {
+  max-width:100%;overflow:hidden;color:#f8fafc;font-size:12px;
+  font-weight:750;text-overflow:ellipsis;white-space:nowrap;
+}
+.pulse-discover-card-identity small {
+  max-width:100%;overflow:hidden;margin-top:2px;color:#94a3b8;
+  font-size:10px;text-overflow:ellipsis;white-space:nowrap;
+}
+.pulse-discover-card-context { display:flex;justify-content:center;min-height:24px;padding:7px 8px 0; }
+.pulse-discover-card-context span {
+  display:inline-flex;align-items:center;max-width:100%;padding:3px 8px;
+  border-radius:999px;background:rgba(148,163,184,.12);color:#aab8cb;
+  font-size:9px;font-weight:700;white-space:nowrap;
+}
+.pulse-discover-card-context .is-following-you { background:rgba(37,99,235,.18);color:#93c5fd; }
+.pulse-discover-card-bio {
+  display:-webkit-box;min-height:28px;margin:6px 10px 0;overflow:hidden;
+  color:#94a3b8;font-size:10px;line-height:1.4;text-align:center;
+  -webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+.pulse-discover-card-actions {
+  display:flex;align-items:center;gap:7px;margin-top:auto;padding:11px 9px 10px;
+}
+.pulse-discover-card-actions .pulse-profile-action { flex:1;min-width:0;min-height:32px;padding:0 7px;border-radius:10px;font-size:10px; }
+.pulse-discover-card-actions .pulse-discover-message { width:33px;height:32px;border-radius:10px; }
+.pulse-discover-no-results { margin:10px 0;padding:10px 2px;color:#94a3b8;font-size:12px; }
+@media (min-width:720px) {
+  .pulse-discover-card-grid { grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
+}
+@media (min-width:1100px) {
+  .pulse-discover-card-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
+
+/* Safety controls for member profiles */
+.pulse-profile-block-action {
+  min-height:36px;padding:0 12px;border:1px solid rgba(248,113,113,.32);
+  border-radius:999px;background:rgba(127,29,29,.12);color:#fca5a5;
+  font-size:11px;font-weight:700;cursor:pointer;
+}
+.pulse-profile-block-action:hover { border-color:rgba(248,113,113,.6);background:rgba(127,29,29,.22); }
+.pulse-profile-message-action:disabled { opacity:.45;cursor:not-allowed; }
+
+
+/* Live mutual-connection presence */
+.pulse-online-strip {
+  padding:12px 13px;border:1px solid rgba(34,197,94,.18);
+  border-radius:15px;background:linear-gradient(110deg,rgba(22,101,52,.13),rgba(15,23,42,.45));
+}
+.pulse-online-strip-heading { display:flex;align-items:center;gap:8px;margin-bottom:9px; }
+.pulse-online-strip-heading strong { color:#e2e8f0;font-size:12px;font-weight:750; }
+.pulse-online-strip-heading span { color:#8191a6;font-size:10px; }
+.pulse-online-strip-people { display:flex;gap:15px;overflow-x:auto;scrollbar-width:none; }
+.pulse-online-strip-people::-webkit-scrollbar { display:none; }
+.pulse-online-strip-people button { display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:5px;border:0;background:transparent;color:#cbd5e1;cursor:pointer; }
+.pulse-online-avatar { position:relative;display:block;width:42px;height:42px; }
+.pulse-online-avatar .pulse-avatar { width:42px;height:42px; }
+.pulse-online-avatar i,.pulse-online-live-dot {
+  position:absolute;width:11px;height:11px;border:2px solid #10141d;border-radius:50%;
+  background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.12);
+}
+.pulse-online-avatar i { right:-1px;bottom:0; }
+.pulse-online-strip-people small { max-width:64px;overflow:hidden;color:#9fb0c5;font-size:9px;text-overflow:ellipsis;white-space:nowrap; }
+.pulse-online-notification-strip {
+  display:flex;align-items:center;gap:9px;margin:3px 0 11px;padding:9px 11px;
+  border:1px solid rgba(34,197,94,.17);border-radius:12px;
+  background:rgba(22,101,52,.10);color:#a8b8cb;font-size:11px;
+}
+.pulse-online-notification-strip .pulse-online-live-dot { position:static;flex:0 0 9px;width:9px;height:9px;border:0; }
+.pulse-online-notification-strip strong { color:#e2e8f0; }
+.pulse-online-notification-strip button {
+  margin-left:auto;padding:5px 10px;border:1px solid rgba(34,197,94,.3);
+  border-radius:999px;background:rgba(22,101,52,.2);color:#bbf7d0;
+  font-size:10px;font-weight:700;cursor:pointer;
+}
+.pulse-discover-wave {
+  width:33px;height:32px;display:grid;place-items:center;
+  border:1px solid rgba(59,130,246,.24);border-radius:10px;
+  background:rgba(37,99,235,.12);color:#bfdbfe;font-size:15px;cursor:pointer;
+}
+.pulse-discover-wave:disabled { opacity:.5;cursor:not-allowed; }
+.pulse-online-notification-strip button:disabled,.pulse-online-strip-people button:disabled { opacity:.4;cursor:not-allowed; }
+
+
+/* Responsive desktop navigation rail; mobile keeps the existing bottom bar. */
+.pulse-desktop-nav { display:none; }
+@media (min-width: 768px) {
+  .pulse-live-app {
+    display:grid !important;
+    grid-template-columns:236px minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+    height:100dvh !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+    padding:0 !important;
+  }
+  .pulse-desktop-nav {
+    grid-column:1;grid-row:1 / span 2;
+    position:sticky;top:0;height:100dvh;min-height:0;
+    display:flex;flex-direction:column;gap:22px;
+    padding:22px 14px 16px;
+    border-right:1px solid rgba(255,255,255,.08);
+    background:#0b0e16;overflow-y:auto;z-index:90;
+  }
+  .pulse-desktop-brand {
+    display:flex;align-items:center;gap:11px;width:100%;
+    padding:8px 11px;border:0;background:transparent;color:#f8fafc;
+    text-align:left;font-size:20px;font-weight:850;letter-spacing:-.6px;cursor:pointer;
+  }
+  .pulse-desktop-brand .pulse-wordmark-icon { width:34px;height:34px; }
+  .pulse-desktop-nav-links { display:flex;flex-direction:column;gap:6px; }
+  .pulse-desktop-nav-links > button {
+    min-height:49px;width:100%;display:flex;align-items:center;gap:15px;
+    padding:0 13px;border:0;border-radius:13px;background:transparent;
+    color:#9aa6ba;font:inherit;font-size:14px;font-weight:650;text-align:left;cursor:pointer;
+  }
+  .pulse-desktop-nav-links > button:hover { background:rgba(255,255,255,.055);color:#e2e8f0; }
+  .pulse-desktop-nav-links > button.active { background:rgba(59,130,246,.15);color:#bfdbfe; }
+  .pulse-desktop-nav-icon { position:relative;display:inline-flex;align-items:center;justify-content:center;width:26px; }
+  .pulse-desktop-nav-badge {
+    position:absolute;top:-8px;right:-11px;min-width:17px;height:17px;
+    display:grid;place-items:center;padding:0 4px;border:2px solid #0b0e16;
+    border-radius:999px;background:#ef4444;color:white;font-size:8px;font-weight:800;
+  }
+  .pulse-desktop-account {
+    display:flex;align-items:center;gap:9px;margin-top:auto;padding:12px 8px 2px;
+    border-top:1px solid rgba(255,255,255,.08);
+  }
+  .pulse-desktop-account > span { display:flex;flex:1;min-width:0;flex-direction:column;gap:2px; }
+  .pulse-desktop-account strong { overflow:hidden;color:#e2e8f0;font-size:11px;text-overflow:ellipsis;white-space:nowrap; }
+  .pulse-desktop-account small { overflow:hidden;color:#8290a5;font-size:10px;text-overflow:ellipsis;white-space:nowrap; }
+  .pulse-desktop-account > button {
+    width:31px;height:31px;display:grid;place-items:center;border:0;border-radius:9px;
+    background:transparent;color:#9aa6ba;cursor:pointer;
+  }
+  .pulse-desktop-account > button:hover { background:rgba(255,255,255,.07);color:#fff; }
+  .pulse-topbar { grid-column:2;grid-row:1;width:100%; }
+  .pulse-content {
+    grid-column:2;grid-row:2;
+    width:100% !important;max-width:none !important;min-width:0;min-height:0;
+    margin:0 !important;padding:26px clamp(24px,4vw,58px) !important;
+    overflow-y:auto;overscroll-behavior:contain;
+  }
+  .pulse-content-activity .pulse-activity-page { width:100%;max-width:980px;margin:0 auto; }
+  .pulse-content:not(.pulse-content-chats) > .pulse-standard-page { width:100%;max-width:1180px;margin-left:auto;margin-right:auto; }
+  .pulse-bottom-nav { display:none !important; }
+  .pulse-content-chats.pulse-conversation-active { height:100% !important;min-height:0 !important; }
+}
+@media (min-width: 1180px) {
+  .pulse-live-app { grid-template-columns:256px minmax(0,1fr); }
+  .pulse-desktop-nav { padding-left:18px;padding-right:18px; }
+  .pulse-content-activity .pulse-activity-page { max-width:1040px; }
+}
+
+
+.pulse-notification-load-older,
+.pulse-notification-load-older-inline {
+  display:flex;justify-content:center;width:100%;padding:13px 8px;
+}
+.pulse-notification-load-older button,
+.pulse-notification-load-older-inline {
+  min-height:36px;padding:0 15px;border:1px solid rgba(148,163,184,.18);
+  border-radius:999px;background:rgba(255,255,255,.035);color:#b8c5d8;
+  font-size:11px;font-weight:700;cursor:pointer;
+}
+.pulse-notification-load-older button:hover,
+.pulse-notification-load-older-inline:hover { background:rgba(255,255,255,.08);color:#fff; }
+.pulse-notification-load-older button:disabled,
+.pulse-notification-load-older-inline:disabled { opacity:.55;cursor:wait; }
