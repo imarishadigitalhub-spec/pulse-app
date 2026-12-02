@@ -907,8 +907,8 @@ test('organization creation is atomic, public profiles are readable, and verific
     type: 'pbo_ngo',
     description: 'Community development and awareness.',
     ownerUid: 'alice',
-    visibility: 'public',
-    status: 'active',
+    visibility: 'private',
+    status: 'draft',
     verificationStatus: 'unverified',
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -922,6 +922,9 @@ test('organization creation is atomic, public profiles are readable, and verific
     organizationId: 'org-harbor', createdAt: new Date(),
   });
   await assertSucceeds(batch.commit());
+  await assertSucceeds(aliceDb.doc('organizations/org-harbor').update({
+    status: 'active', visibility: 'public', updatedAt: new Date(),
+  }));
 
   await assertSucceeds(bobDb.doc('organizations/org-harbor').get());
   await assertFails(outsiderDb.doc('organizations/org-harbor').update({
