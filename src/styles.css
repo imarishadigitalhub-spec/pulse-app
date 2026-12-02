@@ -8219,3 +8219,13 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-org-profile-actions { width:100%;padding:0 0 0 81px; }
   .pulse-create-publisher-select { align-items:stretch;flex-direction:column; }
 }
+
+
+/* Organization profile management */
+.pulse-org-edit-form { display:grid;gap:12px;margin:18px 15px;padding:16px;border:1px solid rgba(96,165,250,.2);border-radius:14px;background:rgba(255,255,255,.025); }
+.pulse-org-edit-form > strong { color:#eaf2ff;font-size:12px; }
+.pulse-org-edit-form label { display:flex;flex-direction:column;gap:6px;color:#cbd5e1;font-size:10px;font-weight:700; }
+.pulse-org-edit-form input,.pulse-org-edit-form textarea,.pulse-org-edit-form select { width:100%;min-width:0;padding:10px 11px;border:1px solid rgba(255,255,255,.1);border-radius:9px;outline:0;background:#111927;color:#f8fafc;font:inherit;font-size:11px; }
+.pulse-org-edit-form input:focus,.pulse-org-edit-form textarea:focus,.pulse-org-edit-form select:focus { border-color:rgba(96,165,250,.65); }
+.pulse-org-edit-form > button { min-height:38px;padding:0 13px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-size:11px;font-weight:750;cursor:pointer; }
+.pulse-org-edit-form > button:disabled { opacity:.6;cursor:wait; }
