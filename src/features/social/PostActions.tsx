@@ -33,7 +33,9 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   const [repostMenuOpen, setRepostMenuOpen] = useState(false);
   const [quoteComposerOpen, setQuoteComposerOpen] = useState(false);
   const [quoteDraft, setQuoteDraft] = useState('');
-  const [quoteBusy, setQuoteBusy] = useState(false);\n  const [commentLikes, setCommentLikes] = useState<Record<string, string[]>>({});\n  const composerInputRef = useRef<HTMLInputElement>(null);
+  const [quoteBusy, setQuoteBusy] = useState(false);
+  const [commentLikes, setCommentLikes] = useState<Record<string, string[]>>({});
+  const composerInputRef = useRef<HTMLInputElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -133,7 +135,32 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     } finally { setQuoteBusy(false); }
   }
 
-  useEffect(() => {\n    if (!db || !detailMode || comments.length === 0) return;\n    const unsubs = comments.map(comment => onSnapshot(collection(db, 'posts', postId, 'comments', comment.id, 'likes'), snap => {\n      setCommentLikes(current => ({ ...current, [comment.id]: snap.docs.map(item => item.id) }));\n    }));\n    return () => unsubs.forEach(unsub => unsub());\n  }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);\n\n  async function toggleCommentLike(comment: CommentItem) {\n    if (!db) return;\n    const liked = (commentLikes[comment.id] || []).includes(uid);\n    const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);\n    setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));\n    try {\n      if (liked) await deleteDoc(ref);\n      else await setDoc(ref, { uid, createdAt: serverTimestamp() });\n    } catch {\n      setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));\n      notify('Your comment like could not be saved.');\n    }\n  }\n\n  function beginReply(comment: CommentItem) {\n    setReplyingTo(comment);\n    composerInputRef.current?.focus();\n  }\n\n  async function addComment(event: FormEvent) {
+  useEffect(() => {
+    if (!db || !detailMode || comments.length === 0) return;
+    const unsubs = comments.map(comment => onSnapshot(collection(db, 'posts', postId, 'comments', comment.id, 'likes'), snap => {
+      setCommentLikes(current => ({ ...current, [comment.id]: snap.docs.map(item => item.id) }));
+    }));
+    return () => unsubs.forEach(unsub => unsub());
+  }, [comments.map(comment => comment.id).join('|'), detailMode, postId]);
+
+  async function toggleCommentLike(comment: CommentItem) {
+    if (!db) return;
+    const liked = (commentLikes[comment.id] || []).includes(uid);
+    const ref = doc(db, 'posts', postId, 'comments', comment.id, 'likes', uid);
+    setCommentLikes(current => ({ ...current, [comment.id]: liked ? (current[comment.id] || []).filter(id => id !== uid) : [...(current[comment.id] || []), uid] }));
+    try {
+      if (liked) await deleteDoc(ref);
+      else await setDoc(ref, { uid, createdAt: serverTimestamp() });
+    } catch {
+      setCommentLikes(current => ({ ...current, [comment.id]: liked ? [...(current[comment.id] || []), uid] : (current[comment.id] || []).filter(id => id !== uid) }));
+      notify('Your comment like could not be saved.');
+    }
+  }
+
+  function beginReply(comment: CommentItem) {
+    setReplyingTo(comment);
+    composerInputRef.current?.focus();
+  }\n\n  async function addComment(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
     if (!db || !text || pending) return;
