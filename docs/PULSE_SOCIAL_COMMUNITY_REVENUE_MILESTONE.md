@@ -94,10 +94,11 @@ Build revenue features only on top of verified identities, auditable campaign da
 - Existing PWA manifest/service-worker generation: `vite-plugin-pwa`.
 - Existing presence foundation: Firebase Realtime Database in `src/lib/pulse-presence.ts`, with per-user connection records and disconnect cleanup.
 - Existing notification inbox: top-level Firestore `notifications` collection queried by `recipientUid`.
-- Current notification listener is limited to 100 records and current mark-all-read only updates the loaded 100.
-- Current Discover subscription reads all discoverable public profiles without pagination.
-- Current codebase has no Firebase Cloud Functions source/deployment configuration, no FCM token/delivery implementation, and no organisation/business/publisher collections or role model.
-- Current direct-message rules must be extended with block/messaging preference enforcement before enabling one-tap messaging or Wave from new surfaces.
+- The live notification listener is limited to the newest 100 records; older Activity records are fetched in cursor-based pages, and mark-all-read queries the full unread inbox in safe write batches.
+- Discover now fetches discoverable profiles in bounded 50-member pages instead of downloading the entire public directory. Search covers loaded pages and the UI makes that scope clear.
+- The organisation/business/publisher identity foundation, memberships, invitations, verification applications, private evidence storage, organization directory/profile/workspace and publish-as-organization attribution are implemented on the current organization branch; they still require final emulator and multi-account verification.
+- The current codebase still has no trusted FCM delivery backend or Firebase Cloud Functions deployment configuration. Browser Notification permission is not FCM delivery.
+- Direct-message block enforcement is now present in Firestore rules and UI; messaging-preference controls and end-to-end two-account checks remain release gates.
 - Existing `functions/api` directory is Cloudflare Pages Functions; Firebase Functions, if introduced, must use a distinct configured source directory to avoid colliding with Cloudflare Pages routing.
 
 ## Delivery sequence
