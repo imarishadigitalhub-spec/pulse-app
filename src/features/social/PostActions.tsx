@@ -170,7 +170,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const commentRef = doc(collection(db, 'posts', postId, 'comments'));
     const notificationRef = doc(collection(db, 'notifications'));
     const optimistic: CommentItem = {
-      id: commentRef.id, authorUid: uid, authorName, authorUsername, text,
+      id: commentRef.id, authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
       ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
       createdAt: { toDate: () => new Date() },
     };
@@ -180,7 +180,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     try {
       const batch = writeBatch(db);
       batch.set(commentRef, {
-        authorUid: uid, authorName, authorUsername, text,
+        authorUid: uid, authorName, authorUsername, authorPhotoURL: authorPhotoURL || '', text,
         ...(replyingTo ? { replyToCommentId: replyingTo.id, replyToAuthorUid: replyingTo.authorUid, replyToAuthorUsername: replyingTo.authorUsername } : {}),
         createdAt: serverTimestamp(),
       });
