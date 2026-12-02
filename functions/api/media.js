@@ -118,7 +118,7 @@ export async function onRequestPost({ request, env }) {
   const resourceType = contentType.startsWith('video/') ? 'video' : 'image';
   const timestamp = Math.floor(Date.now() / 1000);
   const publicId = category + '/' + uid + '/' + crypto.randomUUID();
-  const parameters = { public_id: publicId, timestamp };
+  const parameters = { overwrite: 'false', public_id: publicId, timestamp };
   const signature = await signCloudinaryParameters(parameters, credentials.apiSecret);
 
   return json({
@@ -127,6 +127,7 @@ export async function onRequestPost({ request, env }) {
     timestamp,
     publicId,
     resourceType,
+    overwrite: false,
     signature,
   });
 }
@@ -139,42 +140,43 @@ export async function onRequestDelete({ request, env }) {
 
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Invalid delete request.' }, 400); }
-  const path = typeof body?.path === 'string' ? body.path : '';
-  const separator = path.indexOf(':');
-  const resourceType = path.slice(0, separator);
-  const publicId = path.slice(separator + 1);
+  const publicId = typeof body?.path === 'string' ? body.path : '';
+  const category = publicId.split('/')[0];
   if (
-    !['image', 'video'].includes(resourceType)
+    !['postMedia', 'profilePhotos', 'profileCovers'].includes(category)
     || !safeCloudinaryPath(publicId)
-    || !['postMedia/', 'profilePhotos/', 'profileCovers/'].some(prefix => publicId.startsWith(prefix + uid + '/'))
+    || !publicId.startsWith(category + '/' + uid + '/')
   ) {
     return json({ error: 'You can only remove your own PULSE media.' }, 403);
   }
 
-  const timestamp = Math.floor(Date.now() / 1000);
-  const parameters = { invalidate: 'true', public_id: publicId, timestamp };
-  const signature = await signCloudinaryParameters(parameters, credentials.apiSecret);
-  const form = new URLSearchParams({
-    public_id: publicId,
-    timestamp: String(timestamp),
-    invalidate: 'true',
-    api_key: credentials.apiKey,
-    signature,
-  });
-  const response = await fetch(
-    'https://api.cloudinary.com/v1_1/' + encodeURIComponent(credentials.cloudName) + '/' + resourceType + '/destroy',
-    {
-      method: 'POST',
-      headers: {
-        authorization: 'Basic ' + btoa(credentials.apiKey + ':' + credentials.apiSecret),
-        'content-type': 'application/x-www-form-urlencoded',
+  const resourceTypes = category === 'postMedia' ? ['image', 'video'] : ['image'];
+  for (const resourceType of resourceTypes) {
+    const timestamp = Math.floor(Date.now() / 1000);
+    const parameters = { invalidate: 'true', public_id: publicId, timestamp };
+    const signature = await signCloudinaryParameters(parameters, credentials.apiSecret);
+    const form = new URLSearchParams({
+      public_id: publicId,
+      timestamp: String(timestamp),
+      invalidate: 'true',
+      api_key: credentials.apiKey,
+      signature,
+    });
+    const response = await fetch(
+      'https://api.cloudinary.com/v1_1/' + encodeURIComponent(credentials.cloudName) + '/' + resourceType + '/destroy',
+      {
+        method: 'POST',
+        headers: {
+          authorization: 'Basic ' + btoa(credentials.apiKey + ':' + credentials.apiSecret),
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body: form,
       },
-      body: form,
-    },
-  );
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !['ok', 'not found'].includes(result.result)) {
-    return json({ error: 'Cloudinary could not remove this media file.' }, 502);
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) return json({ error: 'Cloudinary could not remove this media file.' }, 502);
+    if (result.result === 'ok') return json({ deleted: true });
+    if (result.result !== 'not found') return json({ error: 'Cloudinary could not remove this media file.' }, 502);
   }
   return json({ deleted: true });
 }
