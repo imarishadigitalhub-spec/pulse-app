@@ -716,6 +716,7 @@ test('a comment mention notifies only the public profile whose handle is mention
   await assertSucceeds(aliceDb.doc('notifications/valid-mention').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'mention',
     postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'Hello @bob_2, see you soon',
     relationshipId: 'comment', createdAt: new Date(), readAt: null,
   }));
   await assertFails(aliceDb.doc('notifications/forged-mention').set({
@@ -726,6 +727,12 @@ test('a comment mention notifies only the public profile whose handle is mention
   await assertFails(aliceDb.doc('notifications/unmentioned-member').set({
     recipientUid: 'bob', actorUid: 'alice', type: 'mention',
     postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_3',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-preview').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    previewText: 'This is not the comment text',
     relationshipId: 'comment', createdAt: new Date(), readAt: null,
   }));
 });
