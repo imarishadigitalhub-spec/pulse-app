@@ -31,7 +31,13 @@ service cloud.firestore {
 
 
     function isPlatformSuperAdmin() {
-      return signedIn() && request.auth.token.platformSuperAdmin == true;
+      return signedIn() && (
+        request.auth.token.platformSuperAdmin == true
+        || (
+          exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid))
+          && get(/databases/$(database)/documents/platformAdmins/$(request.auth.uid)).data.active == true
+        )
+      );
     }
 
     function validOrganizationType(value) {
@@ -1140,6 +1146,11 @@ service cloud.firestore {
         && request.resource.data.reviewedAt is timestamp
         && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
+    }
+
+    match /platformAdmins/{adminUid} {
+      allow read: if signedIn() && request.auth.uid == adminUid;
+      allow write: if false;
     }
 
     // Everything else is denied unless a specific rule is added.
