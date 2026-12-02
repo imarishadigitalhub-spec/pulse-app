@@ -3527,6 +3527,21 @@ function App() {
                   placeholder={createMode === 'poll' ? 'Ask a question…' : createMode === 'event' ? 'Describe your event…' : 'What would you like to share?'}
                   rows={5}
                 />
+                {createMode === 'post' && (
+                  <div className="pulse-create-text-options">
+                    <label>Text post style
+                      <select value={createCardStyle} onChange={event => setCreateCardStyle(event.target.value as typeof createCardStyle)}>
+                        <option value="default">Classic text</option>
+                        <option value="gradient-blue">Spotlight blue</option>
+                        <option value="community-alert">Community notice</option>
+                        <option value="emerald-glow">Community green</option>
+                      </select>
+                    </label>
+                    <label>Location tag <span>Optional</span>
+                      <input value={createLocationTag} onChange={event => setCreateLocationTag(event.target.value)} maxLength={120} placeholder="e.g. Kazandani Primary School" />
+                    </label>
+                  </div>
+                )}
 
                 {createMode === 'poll' && (
                   <div className="pulse-create-fields">
