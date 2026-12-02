@@ -8268,3 +8268,33 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-org-team-member { flex-wrap:wrap; }
   .pulse-org-team-member-info { min-width:calc(100% - 45px); }
 }
+
+
+.pulse-org-verification { margin:18px 0;padding:14px;border:1px solid rgba(96,165,250,.17);border-radius:14px;background:rgba(37,99,235,.045); }
+.pulse-org-verification .pulse-org-team-heading strong { display:flex;align-items:center;gap:6px; }
+.pulse-org-verification form { display:grid;gap:10px; }
+.pulse-org-file-picker { display:flex;flex-direction:column;gap:7px;color:#cbd5e1;font-size:10px;font-weight:700; }
+.pulse-org-file-picker input { width:100%;padding:9px;border:1px dashed rgba(148,163,184,.25);border-radius:9px;background:rgba(255,255,255,.025);color:#aab8cb;font-size:10px; }
+.pulse-org-verification form > button { display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:0 12px;border:1px solid rgba(59,130,246,.3);border-radius:9px;background:rgba(37,99,235,.18);color:#bfdbfe;font-size:10px;font-weight:750;cursor:pointer; }
+.pulse-org-verification-status { display:flex;align-items:center;gap:7px;color:#fcd34d;font-size:10px;line-height:1.5; }
+.pulse-org-upload-progress { height:5px;overflow:hidden;border-radius:99px;background:rgba(255,255,255,.1); }
+.pulse-org-upload-progress span { display:block;height:100%;border-radius:99px;background:#3b82f6;transition:width .2s ease; }
+.pulse-org-review-queue { width:100%;max-width:1040px;margin:0 auto 20px; }
+.pulse-org-review-queue h2 { margin:5px 0;color:#f8fafc;font-size:22px; }
+.pulse-org-review-queue > p { max-width:700px;color:#94a3b8;font-size:11px;line-height:1.6; }
+.pulse-org-review-list { display:grid;gap:13px;margin-top:18px; }
+.pulse-org-review-card { padding:15px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.025); }
+.pulse-org-review-heading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
+.pulse-org-review-heading > span:first-child { display:flex;min-width:0;flex-direction:column;gap:4px; }
+.pulse-org-review-heading strong { color:#f1f5f9;font-size:12px; }
+.pulse-org-review-heading small { color:#8494a9;font-size:9px; }
+.pulse-org-review-status { padding:5px 8px;border-radius:999px;background:rgba(245,158,11,.1);color:#fcd34d;font-size:9px;font-weight:800; }
+.pulse-org-evidence-list { display:flex;flex-wrap:wrap;gap:7px;margin:13px 0; }
+.pulse-org-evidence-list button { display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:7px 9px;border:1px solid rgba(96,165,250,.18);border-radius:8px;background:rgba(37,99,235,.08);color:#bfdbfe;font-size:9px;cursor:pointer; }
+.pulse-org-review-card label { display:flex;flex-direction:column;gap:6px;color:#cbd5e1;font-size:10px;font-weight:700; }
+.pulse-org-review-card textarea { width:100%;padding:9px;border:1px solid rgba(255,255,255,.1);border-radius:9px;background:#111827;color:#f8fafc;font:inherit;font-size:10px; }
+.pulse-org-review-actions { display:flex;flex-wrap:wrap;gap:7px;margin-top:12px; }
+.pulse-org-review-actions button { display:inline-flex;align-items:center;gap:6px;min-height:33px;padding:0 10px;border:1px solid rgba(34,197,94,.25);border-radius:8px;background:rgba(22,163,74,.1);color:#86efac;font-size:9px;font-weight:750;cursor:pointer; }
+.pulse-org-review-actions button.needs-info { border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.08);color:#fcd34d; }
+.pulse-org-review-actions button.reject { border-color:rgba(248,113,113,.25);background:rgba(127,29,29,.1);color:#fca5a5; }
+.pulse-org-review-actions button:disabled { opacity:.5;cursor:wait; }
