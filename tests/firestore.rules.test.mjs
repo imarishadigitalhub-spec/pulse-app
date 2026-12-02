@@ -700,6 +700,36 @@ test('a reply notifies the parent comment author, not an arbitrary member', asyn
   }));
 });
 
+test('a comment mention notifies only the public profile whose handle is mentioned', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/post-mention').set({
+      ownerUid: 'outsider', postType: 'text', caption: 'Mention test',
+    });
+    await context.firestore().doc('posts/post-mention/comments/comment').set({
+      authorUid: 'alice', authorName: 'Alice', authorUsername: 'alice',
+      text: 'Hello @bob_2, see you soon', createdAt: new Date(),
+    });
+    await context.firestore().doc('publicProfiles/bob').set({
+      uid: 'bob', displayName: 'Bob', username: 'bob_2', discoverable: true,
+    });
+  });
+  await assertSucceeds(aliceDb.doc('notifications/valid-mention').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-mention').set({
+    recipientUid: 'outsider', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_2',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+  await assertFails(aliceDb.doc('notifications/unmentioned-member').set({
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention',
+    postId: 'post-mention', commentId: 'comment', mentionUsername: 'bob_3',
+    relationshipId: 'comment', createdAt: new Date(), readAt: null,
+  }));
+});
+
 test('a comment like notifies only the author of the liked comment', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-comment-like').set({
