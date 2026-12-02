@@ -282,11 +282,6 @@ export function watchMyOrganizations(
   return onSnapshot(
     membershipsQuery,
     snapshot => {
-      const organizationIds = [...new Set(
-        snapshot.docs
-          .map(item => item.ref.parent.parent?.id)
-          .filter((id): id is string => Boolean(id)),
-      )];
       void Promise.all(snapshot.docs.map(async membership => {
         const organizationId = membership.ref.parent.parent?.id;
         if (!organizationId) return null;
