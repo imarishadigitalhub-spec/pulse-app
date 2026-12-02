@@ -11,9 +11,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  startAfter,
   Timestamp,
-  type QueryDocumentSnapshot,
   setDoc,
   updateDoc,
   where,
@@ -137,34 +135,22 @@ export function watchUnreadNotificationCount(
 export async function markAllNotificationsRead(uid: string): Promise<void> {
   if (!uid) throw new Error('Sign in to update notifications.');
 
-  const dbRef = database();
-  let cursor: QueryDocumentSnapshot | null = null;
-  let updatedCount = 0;
+  const unreadQuery = query(
+    collection(database(), 'notifications'),
+    where('recipientUid', '==', uid),
+    where('readAt', '==', null),
+  );
+  const unreadSnapshot = await getDocs(unreadQuery);
 
   // Firestore batches are limited to 500 writes. Process 450 at a time so
   // every unread alert is marked, not just the latest 100 loaded in the UI.
-  while (true) {
-    const constraints = [
-      where('recipientUid', '==', uid),
-      where('readAt', '==', null),
-      orderBy('createdAt', 'desc'),
-      ...(cursor ? [startAfter(cursor)] : []),
-      limit(450),
-    ];
-    const page = await getDocs(query(collection(dbRef, 'notifications'), ...constraints));
-    if (page.empty) break;
-
-    const batch = writeBatch(dbRef);
-    page.docs.forEach(item => {
+  for (let offset = 0; offset < unreadSnapshot.docs.length; offset += 450) {
+    const batch = writeBatch(database());
+    unreadSnapshot.docs.slice(offset, offset + 450).forEach(item => {
       batch.update(item.ref, { readAt: serverTimestamp() });
     });
     await batch.commit();
-    updatedCount += page.size;
-    cursor = page.docs[page.docs.length - 1];
-    if (page.size < 450) break;
   }
-
-  if (updatedCount === 0) return;
 }
 
 export function watchFollowing(
