@@ -47,15 +47,32 @@ async function verifyFirebaseUser(request, env) {
 }
 
 function cloudinaryCredentials(env) {
-  if (!env.CLOUDINARY_URL) return null;
+  const configuredValue = env.CLOUDINARY_URL;
+  if (typeof configuredValue !== 'string' || !configuredValue.trim()) return null;
+
+  // Cloudflare secrets are normally stored as the raw URL, but accept common
+  // copy/paste formats too (an env assignment, surrounding quotes, whitespace).
+  let raw = configuredValue.trim().replace(/^CLOUDINARY_URL\s*=\s*/i, '').trim();
+  if (
+    (raw.startsWith('"') && raw.endsWith('"'))
+    || (raw.startsWith("'") && raw.endsWith("'"))
+  ) {
+    raw = raw.slice(1, -1).trim();
+  }
+
   try {
-    const url = new URL(env.CLOUDINARY_URL);
+    const url = new URL(raw);
     if (url.protocol !== 'cloudinary:' || !url.hostname || !url.username || !url.password) return null;
-    return {
-      cloudName: url.hostname,
-      apiKey: decodeURIComponent(url.username),
-      apiSecret: decodeURIComponent(url.password),
-    };
+    let apiKey;
+    let apiSecret;
+    try {
+      apiKey = decodeURIComponent(url.username);
+      apiSecret = decodeURIComponent(url.password);
+    } catch {
+      return null;
+    }
+    if (!apiKey || !apiSecret) return null;
+    return { cloudName: url.hostname, apiKey, apiSecret };
   } catch {
     return null;
   }
