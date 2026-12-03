@@ -5,6 +5,7 @@ import PostActions from './PostActions';
 
 type Props = {
   posts: PulsePost[];
+  autoPlayVideos?: boolean;
   currentUid: string;
   currentName: string;
   currentUsername: string;
@@ -17,7 +18,7 @@ type Props = {
 
 function ShortVideoCard({
   post, currentUid, currentName, currentUsername, following,
-  author, onFollow, onOpenProfile,
+  author, onFollow, onOpenProfile, autoPlayVideos,
 }: {
   post: PulsePost;
   currentUid: string;
@@ -25,6 +26,7 @@ function ShortVideoCard({
   currentUsername: string;
   following: boolean;
   author?: PublicProfile;
+  autoPlayVideos: boolean;
   onFollow: (uid: string) => void;
   onOpenProfile: (profile: PublicProfile) => void;
 }) {
@@ -42,7 +44,7 @@ function ShortVideoCard({
 
     const observer = new IntersectionObserver(entries => {
       const visible = entries[0]?.isIntersecting && entries[0].intersectionRatio >= 0.68;
-      if (visible) {
+      if (visible && autoPlayVideos) {
         void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       } else {
         video.pause();
@@ -55,7 +57,7 @@ function ShortVideoCard({
       observer.disconnect();
       video.pause();
     };
-  }, [post.id, post.mediaURL]);
+  }, [post.id, post.mediaURL, autoPlayVideos]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
@@ -174,6 +176,7 @@ export default function ShortVideoFeed({
             currentUsername={currentUsername}
             following={followingUids.includes(post.ownerUid)}
             author={author}
+            autoPlayVideos={autoPlayVideos}
             onFollow={onFollow}
             onOpenProfile={onOpenProfile}
           />
