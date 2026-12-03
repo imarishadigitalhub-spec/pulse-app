@@ -836,27 +836,31 @@ export async function followMember(
     throw new Error('This member is not currently available to follow.');
   }
 
-  // The relationship and its notification are one atomic operation.
-  // Firestore rules verify that both writes belong to the same batch.
-  const batch = writeBatch(dbRef);
-  const notificationRef = doc(collection(dbRef, 'notifications'));
-
-  batch.set(relationshipRef, {
+  // Persist the social action independently: a recipient's notification
+  // preference must never prevent another member from following them.
+  await setDoc(relationshipRef, {
     followerUid: currentUid,
     followingUid: targetUid,
     createdAt: serverTimestamp(),
   });
 
-  batch.set(notificationRef, {
-    recipientUid: targetUid,
-    actorUid: currentUid,
-    type: 'follow',
-    relationshipId: `${currentUid}_${targetUid}`,
-    createdAt: serverTimestamp(),
-    readAt: null,
-  });
-
-  await batch.commit();
+  // One stable notification ID prevents duplicate follow alerts. Rules also
+  // check the recipient's private notification preferences before accepting it.
+  const relationshipId = `${currentUid}_${targetUid}`;
+  const notificationRef = doc(dbRef, 'notifications', `${relationshipId}_follow`);
+  try {
+    await setDoc(notificationRef, {
+      recipientUid: targetUid,
+      actorUid: currentUid,
+      type: 'follow',
+      relationshipId,
+      createdAt: serverTimestamp(),
+      readAt: null,
+    });
+  } catch {
+    // A disabled notification or temporary Activity write failure does not
+    // roll back the already-saved follow relationship.
+  }
 }
 
 export async function unfollowMember(
