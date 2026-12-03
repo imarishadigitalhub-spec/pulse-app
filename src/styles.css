@@ -8563,7 +8563,7 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
 
 /* Account-wide PULSE preferences */
 :root { --pulse-font-scale: 1; }
-html { font-size: calc(16px * var(--pulse-font-scale, 1)); }
+html { font-size: var(--pulse-font-size, 16px); }
 html[data-pulse-theme="system"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
   html[data-pulse-theme="system"] { color-scheme: light; }
@@ -8627,3 +8627,19 @@ html[data-pulse-reduced-motion="true"] *::after {
 }
 .pulse-settings-control-row input[type="range"] { accent-color: var(--accent-primary); }
 .pulse-theme-preview.theme-system { background: linear-gradient(135deg, #0b1120 50%, #fff 50%); color: #64748b; }
+
+html[data-pulse-theme="light"][data-pulse-high-contrast="true"] body,
+html[data-pulse-theme="light"][data-pulse-high-contrast="true"] .pulse-live-app {
+  color: #020617 !important;
+}
+html[data-pulse-theme="light"][data-pulse-high-contrast="true"] .pulse-settings-intro,
+html[data-pulse-theme="light"][data-pulse-high-contrast="true"] .pulse-settings-row-copy small,
+html[data-pulse-theme="light"][data-pulse-high-contrast="true"] .pulse-settings-control-row small {
+  color: #1e293b !important;
+}
+@media (prefers-color-scheme: light) {
+  html[data-pulse-theme="system"][data-pulse-high-contrast="true"] body,
+  html[data-pulse-theme="system"][data-pulse-high-contrast="true"] .pulse-live-app {
+    color: #020617 !important;
+  }
+}
