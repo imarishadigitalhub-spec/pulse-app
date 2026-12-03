@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionGroup, doc, query, where, writeBatch } from 'firebase/firestore';
+import { collectionGroup, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -555,7 +555,7 @@ test('members can query only their own organization membership documents', async
     where('uid', '==', 'alice'),
     where('status', '==', 'active'),
   );
-  const ownSnapshot = await assertSucceeds(ownMemberships.get());
+  const ownSnapshot = await assertSucceeds(getDocs(ownMemberships));
   assert.equal(ownSnapshot.size, 1);
   assert.equal(ownSnapshot.docs[0].id, 'alice');
 
