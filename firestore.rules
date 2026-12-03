@@ -433,6 +433,13 @@ service cloud.firestore {
           ))
           && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp);
 
+        allow create, update: if isOwner(uid)
+          && settingId == 'media'
+          && request.resource.data.keys().hasOnly(['autoPlayVideos', 'dataSaver', 'updatedAt'])
+          && (!request.resource.data.keys().hasAny(['autoPlayVideos']) || request.resource.data.autoPlayVideos is bool)
+          && (!request.resource.data.keys().hasAny(['dataSaver']) || request.resource.data.dataSaver is bool)
+          && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp);
+
         allow delete: if isOwner(uid);
       }
 
