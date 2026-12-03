@@ -156,7 +156,7 @@ function ShortVideoCard({
 }
 
 export default function ShortVideoFeed({
-  posts, currentUid, currentName, currentUsername, followingUids, people, ownProfile,
+  posts, autoPlayVideos = true, currentUid, currentName, currentUsername, followingUids, people, ownProfile,
   onFollow, onOpenProfile,
 }: Props) {
   const videoPosts = posts.filter(post => post.postType === 'video' && Boolean(post.mediaURL));
