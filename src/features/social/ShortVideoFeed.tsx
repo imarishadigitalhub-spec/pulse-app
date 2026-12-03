@@ -40,19 +40,31 @@ function ShortVideoCard({
     const video = videoRef.current;
     if (!card || !video) return;
 
-    const observer = new IntersectionObserver(entries => {
-      const visible = entries[0]?.isIntersecting && entries[0].intersectionRatio >= 0.68;
-      if (visible) {
+    let isVisible = false;
+    const syncPlayback = () => {
+      const dataSaverEnabled = document.documentElement.dataset.pulseDataSaver === 'true';
+      const shouldAutoplay = document.documentElement.dataset.pulseAutoplay !== 'false'
+        && !dataSaverEnabled;
+      // Keep the media element itself in sync when the account preference changes,
+      // not just the next React render of the feed.
+      video.preload = dataSaverEnabled ? 'none' : 'metadata';
+      if (isVisible && shouldAutoplay) {
         void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       } else {
         video.pause();
         setPlaying(false);
       }
+    };
+    const observer = new IntersectionObserver(entries => {
+      isVisible = Boolean(entries[0]?.isIntersecting && entries[0].intersectionRatio >= 0.68);
+      syncPlayback();
     }, { threshold: [0, 0.35, 0.68, 1] });
-
+    const preferenceObserver = new MutationObserver(syncPlayback);
+    preferenceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-pulse-autoplay', 'data-pulse-data-saver'] });
     observer.observe(card);
     return () => {
       observer.disconnect();
+      preferenceObserver.disconnect();
       video.pause();
     };
   }, [post.id, post.mediaURL]);
@@ -75,7 +87,7 @@ function ShortVideoCard({
         playsInline
         muted={muted}
         loop
-        preload="metadata"
+        preload={document.documentElement.dataset.pulseDataSaver === 'true' ? 'none' : 'metadata'}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onClick={() => {

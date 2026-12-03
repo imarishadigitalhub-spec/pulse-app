@@ -8559,3 +8559,102 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
     max-height: min(68dvh, 560px);
   }
 }
+
+
+/* Account-wide accessibility and theme preferences. */
+html[data-pulse-theme="light"] {
+  color-scheme: light;
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] body,
+html[data-pulse-theme="light"] #root {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] .app-shell {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] .sidebar,
+html[data-pulse-theme="light"] .pulse-settings-screen,
+html[data-pulse-theme="light"] .pulse-settings-sheet {
+  background: #fff;
+  color: #0f172a;
+  border-color: #dbe3ee;
+}
+html[data-pulse-theme="light"] .nav-item,
+html[data-pulse-theme="light"] .pulse-settings-row,
+html[data-pulse-theme="light"] .pulse-settings-intro {
+  color: #334155;
+}
+html[data-pulse-high-contrast="true"] body,
+html[data-pulse-high-contrast="true"] button,
+html[data-pulse-high-contrast="true"] input,
+html[data-pulse-high-contrast="true"] select,
+html[data-pulse-high-contrast="true"] textarea {
+  text-shadow: none;
+}
+html[data-pulse-high-contrast="true"] button,
+html[data-pulse-high-contrast="true"] input,
+html[data-pulse-high-contrast="true"] select,
+html[data-pulse-high-contrast="true"] textarea,
+html[data-pulse-high-contrast="true"] a {
+  outline-offset: 3px;
+}
+html[data-pulse-high-contrast="true"] .pulse-settings-row,
+html[data-pulse-high-contrast="true"] .pulse-settings-control-row,
+html[data-pulse-high-contrast="true"] .pulse-settings-info-row {
+  border-color: currentColor;
+}
+html[data-pulse-reduced-motion="true"] *,
+html[data-pulse-reduced-motion="true"] *::before,
+html[data-pulse-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-pulse-theme="dark"] body,
+html[data-pulse-theme="dark"] #root,
+html[data-pulse-theme="dark"] .app-shell {
+  background: #000;
+}
+html[data-pulse-theme="dark"] .sidebar,
+html[data-pulse-theme="dark"] .pulse-settings-screen,
+html[data-pulse-theme="dark"] .pulse-settings-sheet {
+  background: #050505;
+  border-color: #242424;
+}
+
+
+/* Account data export */
+.pulse-settings-export {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #29364b;
+  border-radius: 16px;
+  background: rgba(30, 41, 59, .34);
+}
+.pulse-settings-export h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.pulse-settings-export p {
+  margin: 0 0 14px;
+  color: #a9b6c9;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pulse-settings-export .pulse-settings-primary {
+  width: 100%;
+}
+html[data-pulse-theme="light"] .pulse-settings-export {
+  background: #fff;
+  border-color: #d8e0eb;
+}
+html[data-pulse-theme="light"] .pulse-settings-export p {
+  color: #526176;
+}

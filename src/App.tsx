@@ -3942,6 +3942,13 @@ function App() {
                     <input
                       value={messageText}
                       onChange={event => setMessageText(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' && !event.shiftKey
+                          && document.documentElement.dataset.pulseChatEnterToSend !== 'false') {
+                          event.preventDefault();
+                          void sendMessage();
+                        }
+                      }}
                       placeholder="Write a message…"
                       maxLength={5000}
                     />
@@ -4775,7 +4782,6 @@ function App() {
                   />
                 ) : (
                   <OrganizationDirectory
-                    onCreate={() => setOrganizationWorkspaceOpen(true)}
                     onSelect={organization => setSelectedOrganization(organization)}
                   />
                 )}
@@ -5027,6 +5033,7 @@ function App() {
 
       <SettingsHub
         open={settingsHubOpen}
+        userId={user.uid}
         onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
         username={profile?.username || user.uid.slice(0, 10)}
         email={user.email}
