@@ -122,8 +122,6 @@ import type { PulseMessageReply } from './lib/pulse-data';
 import PulsePostCard from './features/social/PulsePostCard';
 import PostActions from './features/social/PostActions';
 import PostRichText from './features/social/PostRichText';
-import ImageCarousel from './features/social/ImageCarousel';
-import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
