@@ -8626,3 +8626,4 @@ html[data-pulse-reduced-motion="true"] *::after {
   color: #f8fafc;
 }
 .pulse-settings-control-row input[type="range"] { accent-color: var(--accent-primary); }
+.pulse-theme-preview.theme-system { background: linear-gradient(135deg, #0b1120 50%, #fff 50%); color: #64748b; }
