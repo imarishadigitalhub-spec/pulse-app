@@ -1250,6 +1250,16 @@ export type PulseNotificationPreferences = {
   reposts: boolean;
 };
 
+export type PulseAppearancePreferences = {
+  theme: 'pulse' | 'dark' | 'light' | 'system';
+  accent: string;
+};
+
+export const DEFAULT_APPEARANCE_PREFERENCES: PulseAppearancePreferences = {
+  theme: 'pulse',
+  accent: '#3B82F6',
+};
+
 export const DEFAULT_PRIVACY_PREFERENCES: PulsePrivacyPreferences = {
   allowDirectMessages: true,
   readReceipts: true,
@@ -1327,6 +1337,48 @@ export async function updateNotificationPreferences(
   if (!uid) throw new Error('Sign in before changing notification settings.');
   await setDoc(doc(database(), 'users', uid, 'settings', 'notifications'), {
     ...preferences,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export function watchAppearancePreferences(
+  uid: string,
+  onPreferences: (preferences: PulseAppearancePreferences) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'users', uid, 'settings', 'appearance'),
+    snapshot => onPreferences({
+      ...DEFAULT_APPEARANCE_PREFERENCES,
+      ...(snapshot.exists() ? snapshot.data() : {}),
+    } as PulseAppearancePreferences),
+    error => onError?.(error),
+  );
+}
+
+export async function updateAppearancePreferences(
+  uid: string,
+  preferences: Partial<PulseAppearancePreferences>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before changing appearance settings.');
+  }
+  const update: Partial<PulseAppearancePreferences> = {};
+  if (preferences.theme !== undefined) {
+    if (!['pulse', 'dark', 'light', 'system'].includes(preferences.theme)) {
+      throw new Error('Choose a supported PULSE theme.');
+    }
+    update.theme = preferences.theme;
+  }
+  if (preferences.accent !== undefined) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(preferences.accent)) {
+      throw new Error('Choose a valid six-digit accent color.');
+    }
+    update.accent = preferences.accent.toUpperCase();
+  }
+  if (!Object.keys(update).length) return;
+  await setDoc(doc(database(), 'users', uid, 'settings', 'appearance'), {
+    ...update,
     updatedAt: serverTimestamp(),
   }, { merge: true });
 }
