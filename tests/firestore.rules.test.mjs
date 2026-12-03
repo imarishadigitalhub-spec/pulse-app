@@ -559,8 +559,8 @@ test('members can query only their own organization membership documents', async
   assert.equal(ownSnapshot.size, 1);
   assert.equal(ownSnapshot.docs[0].id, 'alice');
 
-  await assertFails(getDoc(doc(aliceDb, 'organizations/org-one/members/bob')));
-  await assertFails(getDoc(doc(aliceDb, 'organizations/org-one/members/outsider')));
+  await assertFails(aliceDb.doc('organizations/org-one/members/bob').get());
+  await assertFails(aliceDb.doc('organizations/org-one/members/outsider').get());
 });
 
 test('personal members can publish single-image and video posts with their own media paths', async () => {
