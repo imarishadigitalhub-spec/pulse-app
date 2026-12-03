@@ -5032,7 +5032,6 @@ function App() {
         onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
         username={profile?.username || user.uid.slice(0, 10)}
         email={user.email}
-        followerCount={activeProfile?.followersCount ?? displayedFollowerUids.length}
         discoverable={Boolean(profile?.discoverable)}
         onDiscoverabilityChange={value => void toggleDiscoverability(value)}
         privacyPreferences={privacyPreferences}
