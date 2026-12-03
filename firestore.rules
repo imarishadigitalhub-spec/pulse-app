@@ -61,6 +61,33 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
     }
 
+    function directMessagesAllowed(participants) {
+      let recipientUid = participants[0] == request.auth.uid
+        ? participants[1]
+        : participants[0];
+      let preferencePath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
+      return !exists(preferencePath)
+        || get(preferencePath).data.allowDirectMessages != false;
+    }
+
+    function readReceiptsAllowed(readerUid) {
+      let preferencePath = /databases/$(database)/documents/users/$(readerUid)/settings/privacy;
+      return !exists(preferencePath)
+        || get(preferencePath).data.readReceipts != false;
+    }
+
+    function notificationAllowed(recipientUid, notificationType) {
+      let preferencePath = /databases/$(database)/documents/users/$(recipientUid)/settings/notifications;
+      return !exists(preferencePath)
+        || (
+          (!(notificationType in ['like', 'comment_like']) || get(preferencePath).data.likes != false)
+          && (!(notificationType in ['comment', 'reply']) || get(preferencePath).data.comments != false)
+          && (notificationType != 'follow' || get(preferencePath).data.follows != false)
+          && (notificationType != 'mention' || get(preferencePath).data.mentions != false)
+          && (notificationType != 'repost' || get(preferencePath).data.reposts != false)
+        );
+    }
+
 
     function isPlatformSuperAdmin() {
       return signedIn() && (
@@ -351,6 +378,33 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      match /settings/{settingId} {
+        allow read: if isOwner(uid);
+
+        allow create, update: if isOwner(uid)
+          && (
+            (
+              settingId == 'privacy'
+              && request.resource.data.keys().hasOnly(['allowDirectMessages', 'readReceipts', 'updatedAt'])
+              && (!request.resource.data.keys().hasAny(['allowDirectMessages']) || request.resource.data.allowDirectMessages is bool)
+              && (!request.resource.data.keys().hasAny(['readReceipts']) || request.resource.data.readReceipts is bool)
+              && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
+            )
+            || (
+              settingId == 'notifications'
+              && request.resource.data.keys().hasOnly(['likes', 'comments', 'follows', 'mentions', 'reposts', 'updatedAt'])
+              && (!request.resource.data.keys().hasAny(['likes']) || request.resource.data.likes is bool)
+              && (!request.resource.data.keys().hasAny(['comments']) || request.resource.data.comments is bool)
+              && (!request.resource.data.keys().hasAny(['follows']) || request.resource.data.follows is bool)
+              && (!request.resource.data.keys().hasAny(['mentions']) || request.resource.data.mentions is bool)
+              && (!request.resource.data.keys().hasAny(['reposts']) || request.resource.data.reposts is bool)
+              && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
+            )
+          );
+
+        allow delete: if isOwner(uid);
+      }
+
       match /devices/{deviceId} {
         allow read, write: if isOwner(uid);
       }
@@ -395,6 +449,7 @@ service cloud.firestore {
       // This keeps a notification failure from rolling back a like or comment.
       allow create: if signedIn()
         && request.resource.data.recipientUid is string
+        && notificationAllowed(request.resource.data.recipientUid, request.resource.data.type)
         && request.resource.data.recipientUid != request.auth.uid
         && request.resource.data.actorUid == request.auth.uid
         && request.resource.data.type in [
@@ -517,6 +572,7 @@ service cloud.firestore {
         && request.resource.data.participants[0] != request.resource.data.participants[1]
         && request.auth.uid in request.resource.data.participants
         && !isBlockedBetween(request.resource.data.participants[0], request.resource.data.participants[1])
+        && directMessagesAllowed(request.resource.data.participants)
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp
         && request.resource.data.keys().hasOnly([
@@ -535,6 +591,7 @@ service cloud.firestore {
             get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants[0],
             get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants[1]
           )
+          && directMessagesAllowed(get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants)
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.type in ['text', 'image', 'video', 'document']
           && request.resource.data.text is string
@@ -687,6 +744,7 @@ service cloud.firestore {
 
         allow create, update: if isParticipant(conversationId)
           && request.auth.uid == readerUid
+          && readReceiptsAllowed(readerUid)
           && request.resource.data.uid == readerUid
           && request.resource.data.lastReadAt is timestamp
           && request.resource.data.updatedAt is timestamp
