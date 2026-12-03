@@ -119,6 +119,7 @@ import ShortVideoFeed from './features/social/ShortVideoFeed';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
+import OrganizationReviewQueue from './features/organizations/OrganizationReviewQueue';
 import SettingsHub from './features/settings/SettingsHub';
 import VerifiedBadge, { type VerificationTier } from './features/settings/VerifiedBadge';
 
@@ -783,6 +784,7 @@ function App() {
   const [conversationSearch, setConversationSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'pinned'>('all');
   const [settingsHubOpen, setSettingsHubOpen] = useState(() => window.location.pathname.startsWith('/settings'));
+  const [organizationReviewOpen, setOrganizationReviewOpen] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
 
   const [sending, setSending] = useState(false);
@@ -4981,8 +4983,14 @@ function App() {
         onOpenOrganizationWorkspace={openOrganizationWorkspace}
         isPlatformAdmin={isPlatformAdmin}
         isOwnProfile={isViewingOwnProfile}
+        onOpenVerificationQueue={() => { setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
         shareUrl={`${window.location.origin}${window.location.pathname}?profile=${activeProfile?.uid || user.uid}`}
       />
+      {organizationReviewOpen && isPlatformAdmin && (
+        <div className="pulse-org-review-overlay">
+          <OrganizationReviewQueue uid={user.uid} onBack={() => setOrganizationReviewOpen(false)} />
+        </div>
+      )}
       {editingProfile && isViewingOwnProfile && (
         <div className="pulse-profile-edit-overlay" role="dialog" aria-modal="true" aria-label="Edit profile">
           <form className="pulse-profile-edit-modal" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
