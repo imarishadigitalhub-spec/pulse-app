@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { doc, writeBatch } from 'firebase/firestore';
+import { collectionGroup, doc, query, where, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -529,6 +529,63 @@ test('comment replies cannot forge the parent author', async () => {
     text: 'Forged reply', replyToCommentId: 'root-comment',
     replyToAuthorUid: 'outsider', replyToAuthorUsername: 'outsider',
     createdAt: new Date(),
+  }));
+});
+
+
+test('members can query only their own organization membership documents', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('organizations/org-one').set({
+      name: 'Organization One', slug: 'organization-one', status: 'active', visibility: 'private',
+    });
+    await firestore.doc('organizations/org-one/members/alice').set({
+      uid: 'alice', role: 'owner', status: 'active', createdAt: new Date(),
+    });
+    await firestore.doc('organizations/org-one/members/bob').set({
+      uid: 'bob', role: 'editor', status: 'active', createdAt: new Date(),
+    });
+    await firestore.doc('organizations/org-one/members/outsider').set({
+      uid: 'outsider', role: 'editor', status: 'invited', createdAt: new Date(),
+    });
+  });
+
+  const ownMemberships = query(
+    collectionGroup(aliceDb, 'members'),
+    where('uid', '==', 'alice'),
+    where('status', '==', 'active'),
+  );
+  const ownSnapshot = await assertSucceeds(ownMemberships.get());
+  assert.equal(ownSnapshot.size, 1);
+  assert.equal(ownSnapshot.docs[0].id, 'alice');
+
+  await assertFails(aliceDb.collection('organizations/org-one/members/bob').get());
+  await assertFails(aliceDb.collection('organizations/org-one/members/outsider').get());
+});
+
+test('personal members can publish single-image and video posts with their own media paths', async () => {
+  await assertSucceeds(aliceDb.doc('posts/personal-image').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice', authorPhotoURL: '',
+    caption: 'A photo from the community', postType: 'image',
+    mediaURL: 'https://res.cloudinary.com/demo/image/upload/postMedia/alice/photo.jpg',
+    mediaPath: 'postMedia/alice/photo.jpg', mediaType: 'image/jpeg',
+    createdAt: new Date(), expiresAt: null,
+  }));
+
+  await assertSucceeds(aliceDb.doc('posts/personal-video').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice', authorPhotoURL: '',
+    caption: 'A short community video', postType: 'video',
+    mediaURL: 'https://res.cloudinary.com/demo/video/upload/postMedia/alice/clip.mp4',
+    mediaPath: 'postMedia/alice/clip.mp4', mediaType: 'video/mp4',
+    createdAt: new Date(), expiresAt: null,
+  }));
+
+  await assertFails(aliceDb.doc('posts/foreign-image').set({
+    ownerUid: 'alice', authorName: 'Alice', authorUsername: 'alice', authorPhotoURL: '',
+    caption: 'Not my media', postType: 'image',
+    mediaURL: 'https://res.cloudinary.com/demo/image/upload/postMedia/bob/photo.jpg',
+    mediaPath: 'postMedia/bob/photo.jpg', mediaType: 'image/jpeg',
+    createdAt: new Date(), expiresAt: null,
   }));
 });
 
