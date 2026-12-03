@@ -61,13 +61,14 @@ service cloud.firestore {
       return exists(entitlementPath) && get(entitlementPath).data.active == true;
     }
     function validGlobalPreferences(uid, data) {
-      return data.keys().hasOnly(['theme','accent','locale','fontScale','highContrast','reducedMotion','autoplayMedia','dataSaver','chatEnterToSend','updatedAt'])
-        && data.keys().hasAll(['theme','accent','locale','fontScale','highContrast','reducedMotion','autoplayMedia','dataSaver','chatEnterToSend','updatedAt'])
+      return data.keys().hasOnly(['theme','accent','locale','fontScale','fontFamily','highContrast','reducedMotion','autoplayMedia','dataSaver','chatEnterToSend','updatedAt'])
+        && data.keys().hasAll(['theme','accent','locale','fontScale','fontFamily','highContrast','reducedMotion','autoplayMedia','dataSaver','chatEnterToSend','updatedAt'])
         && data.theme in ['pulse','dark','light','system']
         && data.accent is string
-        && (data.accent == '#3B82F6' || (pulsePlusActive(uid) && data.accent.matches('^#[0-9A-Fa-f]{6}$')))
+        && (data.accent in ['#3B82F6','#8B5CF6'] || (pulsePlusActive(uid) && data.accent.matches('^#[0-9A-Fa-f]{6}$')))
         && data.locale in ['en','sw']
         && data.fontScale is number && data.fontScale >= 0.85 && data.fontScale <= 1.5
+        && data.fontFamily in ['inter','system','arial','georgia']
         && data.highContrast is bool && data.reducedMotion is bool
         && data.autoplayMedia is bool && data.dataSaver is bool && data.chatEnterToSend is bool
         && data.updatedAt is timestamp;

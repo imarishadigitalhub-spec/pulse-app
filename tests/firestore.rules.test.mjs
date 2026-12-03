@@ -1232,6 +1232,7 @@ test('members can save validated global preferences across devices', async () =>
     accent: '#3B82F6',
     locale: 'sw',
     fontScale: 1.1,
+    fontFamily: 'inter',
     highContrast: true,
     reducedMotion: false,
     autoplayMedia: true,
@@ -1255,13 +1256,15 @@ test('members can save validated global preferences across devices', async () =>
 test('global preferences reject invalid values and client-injected premium claims', async () => {
   const preferences = aliceDb.doc('users/alice/settings/preferences');
   const valid = {
-    theme: 'pulse', accent: '#3B82F6', locale: 'en', fontScale: 1,
+    theme: 'pulse', accent: '#3B82F6', locale: 'en', fontScale: 1, fontFamily: 'inter',
     highContrast: false, reducedMotion: false, autoplayMedia: true,
     dataSaver: false,
     chatEnterToSend: true, updatedAt: new Date(),
   };
   await assertFails(preferences.set({ ...valid, locale: 'fr' }));
   await assertFails(preferences.set({ ...valid, fontScale: 4 }));
+  await assertFails(preferences.set({ ...valid, fontFamily: 'comic-sans' }));
+  await assertSucceeds(preferences.set({ ...valid, accent: '#8B5CF6' }));
   await assertFails(preferences.set({ ...valid, isPulsePlus: true }));
   await assertFails(preferences.set({ ...valid, accent: '#F59E0B' }));
   await assertFails(preferences.set({ ...valid, chatEnterToSend: 'yes' }));
@@ -1281,6 +1284,7 @@ test('premium appearance values require a server-issued active PULSE+ entitlemen
     accent: '#F59E0B',
     locale: 'en',
     fontScale: 1,
+    fontFamily: 'inter',
     highContrast: false,
     reducedMotion: false,
     autoplayMedia: true,
