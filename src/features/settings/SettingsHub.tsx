@@ -86,6 +86,8 @@ export default function SettingsHub(props: Props) {
   const isPulsePlus = false; // Subscription status must come from verified billing, never local storage.
   const [premiumPrompt, setPremiumPrompt] = useState(false);
   const [exportingData, setExportingData] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheUsage, setCacheUsage] = useState<string>('Checking…');
   const [applicationTier, setApplicationTier] = useState<'business' | 'pbo' | 'government'>('pbo');
 
   // SettingsHub stays mounted while closed. Re-read the route whenever it opens
@@ -136,8 +138,9 @@ export default function SettingsHub(props: Props) {
     root.dataset.pulseAutoplay = String(autoplayMedia);
     root.dataset.pulseDataSaver = String(dataSaver);
     root.dataset.pulseChatEnterToSend = String(chatEnterToSend);
+    root.dataset.pulseLocale = locale;
     return () => media.removeEventListener?.('change', applyTheme);
-  }, [theme, accent, fontScale, highContrast, reducedMotion, autoplayMedia, dataSaver, chatEnterToSend]);
+  }, [theme, accent, locale, fontScale, highContrast, reducedMotion, autoplayMedia, dataSaver, chatEnterToSend]);
 
   useEffect(() => {
     if (!open) return;
@@ -156,6 +159,32 @@ export default function SettingsHub(props: Props) {
   const persistPreference = (patch: Partial<PulseGlobalPreferences>) => {
     if (!userId) return;
     void saveGlobalPreferences(userId, patch).catch(error => window.dispatchEvent(new CustomEvent('pulse:toast', { detail: error instanceof Error ? error.message : 'Your setting could not be saved.' })));
+  };
+  const refreshCacheUsage = async () => {
+    try {
+      const estimate = await navigator.storage?.estimate?.();
+      if (!estimate || typeof estimate.usage !== 'number') { setCacheUsage('Unavailable on this browser'); return; }
+      const mb = estimate.usage / (1024 * 1024);
+      setCacheUsage(mb < 1 ? `${Math.round(estimate.usage / 1024)} KB` : `${mb.toFixed(1)} MB`);
+    } catch { setCacheUsage('Unavailable on this browser'); }
+  };
+  useEffect(() => { void refreshCacheUsage(); }, []);
+  const clearAppCache = async () => {
+    if (!('caches' in window) || clearingCache) {
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Offline cache clearing is not supported by this browser.' }));
+      return;
+    }
+    setClearingCache(true);
+    try {
+      const names = await window.caches.keys();
+      const appCaches = names.filter(name => name.startsWith('workbox-'));
+      const results = await Promise.all(appCaches.map(name => window.caches.delete(name)));
+      const removed = results.filter(Boolean).length;
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: removed ? `Cleared ${removed} PULSE offline cache(s). Reload the app to refresh offline assets.` : 'No PULSE offline cache was found to clear.' }));
+      await refreshCacheUsage();
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: error instanceof Error ? error.message : 'The offline cache could not be cleared.' }));
+    } finally { setClearingCache(false); }
   };
   const downloadAccountData = async () => {
     if (!userId || !db || exportingData) return;
@@ -279,7 +308,7 @@ export default function SettingsHub(props: Props) {
             {page === 'chat' && <><h2>Chat &amp; Timeline</h2><div className="pulse-settings-control-row"><span><strong>Timeline autoplay</strong><small>Allow short videos to start automatically when visible in the video feed.</small></span>{toggle('Timeline autoplay',autoplayMedia,value=>{setAutoplayMedia(value);persistPreference({autoplayMedia:value});})}</div><div className="pulse-settings-control-row"><span><strong>Press Enter to send</strong><small>Send a chat message with Enter instead of using the send button.</small></span>{toggle('Press Enter to send',chatEnterToSend,value=>{setChatEnterToSend(value);persistPreference({chatEnterToSend:value});})}</div>{row('Chat appearance','Manage wallpaper and message bubbles',MessageCircle,()=>window.dispatchEvent(new CustomEvent('pulse:toast',{detail:'Open a conversation to customize its appearance'})))}<p className="pulse-settings-note">Timeline autoplay and Enter-to-send are saved to your account. Wallpaper and message-bubble appearance remain independently managed inside each conversation.</p></>}
             {page === 'appearance' && <><h2>Appearance</h2><p className="pulse-settings-intro">Choose a theme and accent that follow your account across devices.</p><div className="pulse-settings-theme-grid">{([{id:'pulse',name:'Pulse Navy',desc:'Deep navy default',Icon:Moon},{id:'dark',name:'Lights Out',desc:'Pure black OLED',Icon:Moon},{id:'light',name:'Light',desc:'Clean white',Icon:Sun},{id:'system',name:'System',desc:'Follow device setting',Icon:Settings2}] as const).map(item=><button key={item.id} className={theme===item.id?'selected':''} onClick={()=>{setTheme(item.id);persistPreference({theme:item.id});}}><span className={`pulse-theme-preview theme-${item.id}`}><item.Icon size={21}/></span><strong>{item.name}</strong><small>{item.desc}</small>{theme===item.id&&<Check size={16}/>}</button>)}</div><h3>Overlay colors</h3><p className="pulse-settings-intro">Pulse Blue is free. Other colors are included with PULSE+.</p><div className="pulse-settings-accent-grid">{accents.map(item=><button key={item.value} className={accent===item.value?'selected':''} onClick={()=>{if(item.premium&&!isPulsePlus){setPremiumPrompt(true);return;}setAccent(item.value);persistPreference({accent:item.value});}}><i style={{background:item.value}}/><span>{item.name}</span>{item.premium&&!isPulsePlus?<LockKeyhole size={14}/>:accent===item.value?<Check size={15}/>:null}</button>)}</div></>}
             {page === 'accessibility' && <><h2>{translateSettingsLabel(locale, "Accessibility & languages")}</h2><div className="pulse-settings-control-row"><span><strong>{translateSettingsLabel(locale, 'Interface language')}</strong><small>{translateSettingsLabel(locale, 'Saved to your account; some screens still need translation.')}</small></span><select value={locale} onChange={event=>{const value=event.target.value as PulseGlobalPreferences['locale'];setLocale(value);persistPreference({locale:value});}}><option value="en">English</option><option value="sw">Kiswahili</option></select></div><div className="pulse-settings-control-row"><span><strong>{translateSettingsLabel(locale, 'Text size')}</strong><small>{translateSettingsLabel(locale, 'Adjust app-wide text scale.')}</small></span><input aria-label="Text size" type="range" min="0.85" max="1.5" step="0.05" value={fontScale} onChange={event=>{const value=Number(event.target.value);setFontScale(value);persistPreference({fontScale:value});}} /></div><div className="pulse-settings-control-row"><span><strong>{translateSettingsLabel(locale, 'High contrast')}</strong><small>{translateSettingsLabel(locale, 'Increase contrast for key interface elements.')}</small></span>{toggle('High contrast',highContrast,value=>{setHighContrast(value);persistPreference({highContrast:value});})}</div><div className="pulse-settings-control-row"><span><strong>{translateSettingsLabel(locale, 'Reduce motion')}</strong><small>{translateSettingsLabel(locale, 'Reduce non-essential interface animations.')}</small></span>{toggle('Reduce motion',reducedMotion,value=>{setReducedMotion(value);persistPreference({reducedMotion:value});})}</div><p className="pulse-settings-note">{translateSettingsLabel(locale, 'Kiswahili coverage is still being completed. These accessibility preferences are now persisted account-wide.')}</p></>}
-            {page === 'storage' && <><h2>Storage &amp; data</h2><div className="pulse-settings-control-row"><span><strong>Data Saver</strong><small>Reduce automatic playback and media preloading in the short-video feed.</small></span>{toggle('Data Saver',dataSaver,value=>{setDataSaver(value);persistPreference({dataSaver:value});})}</div><div className="pulse-settings-info-row"><span>Media quality controls</span><strong>Not yet available</strong></div><button className="pulse-settings-secondary" disabled><Download size={16}/> Clear cached media (not available yet)</button><div className="pulse-settings-export"><h3>Your account data</h3><p>Download a JSON copy of your profile, posts, messages, notifications, follows, saved items and account settings. Media files themselves are not bundled.</p><button className="pulse-settings-primary" type="button" onClick={() => void downloadAccountData()} disabled={exportingData || !userId}>{exportingData ? 'Preparing your export…' : 'Download my PULSE data'}</button></div><p className="pulse-settings-note">Data Saver currently disables short-video autoplay and sets its media preload to none. Image quality, adaptive streaming and cache management are not implemented yet.</p></>}
+            {page === 'storage' && <><h2>{translateSettingsLabel(locale, 'Storage & data')}</h2><div className="pulse-settings-control-row"><span><strong>{translateSettingsLabel(locale, 'Data Saver')}</strong><small>{translateSettingsLabel(locale, 'Reduce automatic playback and media preloading in the short-video feed.')}</small></span>{toggle('Data Saver',dataSaver,value=>{setDataSaver(value);persistPreference({dataSaver:value});})}</div><div className="pulse-settings-info-row"><span>{translateSettingsLabel(locale, 'App storage estimate')}</span><strong>{cacheUsage}</strong></div><button className="pulse-settings-secondary" type="button" onClick={() => void clearAppCache()} disabled={clearingCache || !('caches' in window)}><Download size={16}/> {clearingCache ? translateSettingsLabel(locale, 'Clearing offline cache…') : translateSettingsLabel(locale, 'Clear offline app cache')}</button><p className="pulse-settings-note">{translateSettingsLabel(locale, 'This clears PULSE service-worker offline asset caches only. It does not delete account data, uploaded media or browser cookies.')}</p><div className="pulse-settings-info-row"><span>{translateSettingsLabel(locale, 'Video quality')}</span><strong>{translateSettingsLabel(locale, 'Automatic source quality')}</strong></div><p className="pulse-settings-note">{translateSettingsLabel(locale, 'Manual resolution selection is not supported by the current video delivery pipeline. Data Saver reduces preload and disables automatic playback.')}</p><div className="pulse-settings-export"><h3>{translateSettingsLabel(locale, 'Your account data')}</h3><p>{translateSettingsLabel(locale, 'Download a JSON copy of your profile, posts, messages, notifications, follows, saved items and account settings. Media files themselves are not bundled.')}</p><button className="pulse-settings-primary" type="button" onClick={() => void downloadAccountData()} disabled={exportingData || !userId}>{exportingData ? translateSettingsLabel(locale, 'Preparing your export…') : translateSettingsLabel(locale, 'Download my PULSE data')}</button></div></>}
           </div>
           {premiumPrompt && <div className="pulse-settings-modal-backdrop" onClick={()=>setPremiumPrompt(false)}><div className="pulse-settings-upgrade-modal" onClick={event=>event.stopPropagation()}><button className="pulse-settings-modal-close" onClick={()=>setPremiumPrompt(false)}><X size={19}/></button><Sparkles size={25}/><h3>Unlock PULSE+</h3><p>Premium accent colors and creator features are part of PULSE+ Individual.</p><strong>KES 350 / month</strong><small>Subscription checkout is not connected yet.</small><button className="pulse-settings-primary" onClick={()=>setPremiumPrompt(false)}>Got it</button></div></div>}
         </section>
