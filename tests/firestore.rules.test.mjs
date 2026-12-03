@@ -1267,3 +1267,33 @@ test('members cannot read or modify another member appearance preferences', asyn
     updatedAt: new Date(),
   }));
 });
+
+
+test('members can save their own video autoplay and data saver preferences', async () => {
+  const media = aliceDb.doc('users/alice/settings/media');
+  await assertSucceeds(media.set({
+    autoPlayVideos: false,
+    dataSaver: true,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(media.update({ dataSaver: false, updatedAt: new Date() }));
+});
+
+test('media preferences reject non-boolean values and unknown fields', async () => {
+  const media = aliceDb.doc('users/alice/settings/media');
+  await assertFails(media.set({
+    autoPlayVideos: 'yes',
+    updatedAt: new Date(),
+  }));
+  await assertFails(media.set({
+    autoPlayVideos: true,
+    dataSaver: false,
+    unlimitedDownloads: true,
+    updatedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('users/alice/settings/media').set({
+    autoPlayVideos: false,
+    dataSaver: true,
+    updatedAt: new Date(),
+  }));
+});
