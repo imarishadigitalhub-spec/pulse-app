@@ -1,4 +1,4 @@
-import { doc, onSnapshot, serverTimestamp, setDoc, type Unsubscribe } from 'firebase/firestore';
+import { doc, onSnapshot, runTransaction, serverTimestamp, type Unsubscribe } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 
 export type PulseGlobalPreferences = {
@@ -10,6 +10,7 @@ export type PulseGlobalPreferences = {
   reducedMotion: boolean;
   autoplayMedia: boolean;
   dataSaver: boolean;
+  chatEnterToSend: boolean;
 };
 
 export const DEFAULT_GLOBAL_PREFERENCES: PulseGlobalPreferences = {
@@ -21,6 +22,7 @@ export const DEFAULT_GLOBAL_PREFERENCES: PulseGlobalPreferences = {
   reducedMotion: false,
   autoplayMedia: true,
   dataSaver: false,
+  chatEnterToSend: true,
 };
 
 function preferencesRef(uid: string) {
@@ -50,6 +52,7 @@ export function watchGlobalPreferences(
         reducedMotion: data.reducedMotion === true,
         autoplayMedia: data.autoplayMedia !== false,
         dataSaver: data.dataSaver === true,
+        chatEnterToSend: data.chatEnterToSend !== false,
       });
     },
     error => onError?.(error),
@@ -60,5 +63,15 @@ export async function saveGlobalPreferences(
   uid: string,
   patch: Partial<PulseGlobalPreferences>,
 ): Promise<void> {
-  await setDoc(preferencesRef(uid), { ...DEFAULT_GLOBAL_PREFERENCES, ...patch, updatedAt: serverTimestamp() }, { merge: true });
+  const ref = preferencesRef(uid);
+  await runTransaction(db!, async transaction => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists() ? snapshot.data() : {};
+    transaction.set(ref, {
+      ...DEFAULT_GLOBAL_PREFERENCES,
+      ...current,
+      ...patch,
+      updatedAt: serverTimestamp(),
+    });
+  });
 }
