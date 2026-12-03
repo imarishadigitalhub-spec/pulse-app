@@ -120,6 +120,7 @@ export type PublicProfile = {
   location?: string;
   bio: string;
   discoverable: boolean;
+  verificationTier?: 'individual' | 'business' | 'pbo' | 'government';
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -835,27 +836,31 @@ export async function followMember(
     throw new Error('This member is not currently available to follow.');
   }
 
-  // The relationship and its notification are one atomic operation.
-  // Firestore rules verify that both writes belong to the same batch.
-  const batch = writeBatch(dbRef);
-  const notificationRef = doc(collection(dbRef, 'notifications'));
-
-  batch.set(relationshipRef, {
+  // Persist the social action independently: a recipient's notification
+  // preference must never prevent another member from following them.
+  await setDoc(relationshipRef, {
     followerUid: currentUid,
     followingUid: targetUid,
     createdAt: serverTimestamp(),
   });
 
-  batch.set(notificationRef, {
-    recipientUid: targetUid,
-    actorUid: currentUid,
-    type: 'follow',
-    relationshipId: `${currentUid}_${targetUid}`,
-    createdAt: serverTimestamp(),
-    readAt: null,
-  });
-
-  await batch.commit();
+  // One stable notification ID prevents duplicate follow alerts. Rules also
+  // check the recipient's private notification preferences before accepting it.
+  const relationshipId = `${currentUid}_${targetUid}`;
+  const notificationRef = doc(dbRef, 'notifications', `${relationshipId}_follow`);
+  try {
+    await setDoc(notificationRef, {
+      recipientUid: targetUid,
+      actorUid: currentUid,
+      type: 'follow',
+      relationshipId,
+      createdAt: serverTimestamp(),
+      readAt: null,
+    });
+  } catch {
+    // A disabled notification or temporary Activity write failure does not
+    // roll back the already-saved follow relationship.
+  }
 }
 
 export async function unfollowMember(
@@ -983,6 +988,7 @@ export type PulsePost = {
   quotedAuthorUsername?: string;
   quotedCaption?: string;
   createdAt?: unknown;
+  repostedAt?: unknown;
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
@@ -1229,6 +1235,100 @@ export function watchProfile(
     },
     error => onError?.(error),
   );
+}
+
+export type PulsePrivacyPreferences = {
+  allowDirectMessages: boolean;
+  readReceipts: boolean;
+};
+
+export type PulseNotificationPreferences = {
+  likes: boolean;
+  comments: boolean;
+  follows: boolean;
+  mentions: boolean;
+  reposts: boolean;
+};
+
+export const DEFAULT_PRIVACY_PREFERENCES: PulsePrivacyPreferences = {
+  allowDirectMessages: true,
+  readReceipts: true,
+};
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: PulseNotificationPreferences = {
+  likes: true,
+  comments: true,
+  follows: true,
+  mentions: true,
+  reposts: true,
+};
+
+export function watchPrivacyPreferences(
+  uid: string,
+  onPreferences: (preferences: PulsePrivacyPreferences) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'users', uid, 'settings', 'privacy'),
+    snapshot => onPreferences({
+      ...DEFAULT_PRIVACY_PREFERENCES,
+      ...(snapshot.exists() ? snapshot.data() : {}),
+    } as PulsePrivacyPreferences),
+    error => onError?.(error),
+  );
+}
+
+export function watchNotificationPreferences(
+  uid: string,
+  onPreferences: (preferences: PulseNotificationPreferences) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'users', uid, 'settings', 'notifications'),
+    snapshot => onPreferences({
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      ...(snapshot.exists() ? snapshot.data() : {}),
+    } as PulseNotificationPreferences),
+    error => onError?.(error),
+  );
+}
+
+export async function updatePrivacyPreferences(
+  uid: string,
+  preferences: Partial<PulsePrivacyPreferences>,
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before changing privacy settings.');
+  const dbRef = database();
+  await setDoc(doc(dbRef, 'users', uid, 'settings', 'privacy'), {
+    ...preferences,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+
+  // Turning read receipts off also removes previously shared read positions.
+  if (preferences.readReceipts === false) {
+    const conversations = await getDocs(query(
+      collection(dbRef, 'conversations'),
+      where('participants', 'array-contains', uid),
+    ));
+    for (let offset = 0; offset < conversations.docs.length; offset += 450) {
+      const batch = writeBatch(dbRef);
+      conversations.docs.slice(offset, offset + 450).forEach(conversation => {
+        batch.delete(doc(dbRef, 'conversations', conversation.id, 'readReceipts', uid));
+      });
+      await batch.commit();
+    }
+  }
+}
+
+export async function updateNotificationPreferences(
+  uid: string,
+  preferences: Partial<PulseNotificationPreferences>,
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before changing notification settings.');
+  await setDoc(doc(database(), 'users', uid, 'settings', 'notifications'), {
+    ...preferences,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
 }
 
 export async function setDiscoverability(
@@ -1661,20 +1761,26 @@ export async function markConversationRead(
 ): Promise<void> {
   if (!uid || !conversationId) return;
 
-  const timestamp = serverTimestamp();
+  const privacySnapshot = await getDoc(doc(database(), 'users', uid, 'settings', 'privacy'));
+  const readReceiptsEnabled = privacySnapshot.exists()
+    ? privacySnapshot.data().readReceipts !== false
+    : true;
 
-  await Promise.all([
+  const writes: Promise<unknown>[] = [
     setDoc(
       doc(database(), 'users', uid, 'conversationPreferences', conversationId),
-      { lastReadAt: timestamp, updatedAt: serverTimestamp() },
+      { lastReadAt: serverTimestamp(), updatedAt: serverTimestamp() },
       { merge: true },
     ),
-    setDoc(
+  ];
+  if (readReceiptsEnabled) {
+    writes.push(setDoc(
       doc(database(), 'conversations', conversationId, 'readReceipts', uid),
       { uid, lastReadAt: serverTimestamp(), updatedAt: serverTimestamp() },
       { merge: true },
-    ),
-  ]);
+    ));
+  }
+  await Promise.all(writes);
 }
 
 export async function startDirectConversation(
@@ -2226,6 +2332,65 @@ export function watchMemberPosts(
 
       items.sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
       onPosts(items);
+    },
+    error => onError?.(error),
+  );
+}
+
+/**
+ * Watches the real repost subcollections for one member and resolves each
+ * repost back to its original post. The repost record remains the source of
+ * truth; this does not create duplicate post documents.
+ */
+export function watchMemberReposts(
+  uid: string,
+  onPosts: (items: PulsePost[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  if (!uid) {
+    onPosts([]);
+    return () => undefined;
+  }
+
+  let active = true;
+  let latestRequest = 0;
+  const repostsQuery = query(
+    collectionGroup(database(), 'reposts'),
+    where('uid', '==', uid),
+    limit(100),
+  );
+
+  return onSnapshot(
+    repostsQuery,
+    snapshot => {
+      const requestId = ++latestRequest;
+      void Promise.all(snapshot.docs.map(async repost => {
+        const postRef = repost.ref.parent.parent;
+        if (!postRef) return null;
+        const postSnapshot = await getDoc(postRef);
+        if (!postSnapshot.exists()) return null;
+        return {
+          id: postSnapshot.id,
+          ...postSnapshot.data(),
+          repostedAt: repost.data().createdAt,
+        } as PulsePost;
+      })).then(items => {
+        if (!active || requestId !== latestRequest) return;
+        const millis = (value: unknown): number => {
+          if (value instanceof Timestamp) return value.toMillis();
+          if (value && typeof value === 'object' && 'toMillis' in value) {
+            const candidate = value as { toMillis?: () => number };
+            return candidate.toMillis?.() ?? 0;
+          }
+          return 0;
+        };
+        onPosts(items.filter((item): item is PulsePost => Boolean(item))
+          .sort((a, b) => millis(b.repostedAt ?? b.createdAt) - millis(a.repostedAt ?? a.createdAt)));
+      }).catch(error => {
+        if (active && requestId === latestRequest) {
+          onError?.(error instanceof Error ? error : new Error('Could not load repost history.'));
+        }
+      });
     },
     error => onError?.(error),
   );

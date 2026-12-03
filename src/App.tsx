@@ -12,7 +12,6 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
-  Settings,
   Trash2,
   LogOut,
   MessageCircle,
@@ -57,6 +56,13 @@ import {
   uploadProfileCover,
   removeProfileCover,
   watchMemberPosts,
+  watchMemberReposts,
+  watchPrivacyPreferences,
+  watchNotificationPreferences,
+  updatePrivacyPreferences,
+  updateNotificationPreferences,
+  DEFAULT_PRIVACY_PREFERENCES,
+  DEFAULT_NOTIFICATION_PREFERENCES,
   setDiscoverability,
   watchFollowing,
   watchFollowers,
@@ -100,6 +106,8 @@ import {
   watchOwnProfile,
   watchProfile,
   type PublicProfile,
+  type PulsePrivacyPreferences,
+  type PulseNotificationPreferences,
   type PulseConversation,
   type PulseMessage,
   type PulsePost,
@@ -111,16 +119,17 @@ import {
   type PulseOrganization,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
+import PulsePostCard from './features/social/PulsePostCard';
 import PostActions from './features/social/PostActions';
 import PostRichText from './features/social/PostRichText';
-import ImageCarousel from './features/social/ImageCarousel';
-import LinkPreview from './features/social/LinkPreview';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
 import OrganizationReviewQueue from './features/organizations/OrganizationReviewQueue';
+import SettingsHub from './features/settings/SettingsHub';
+import VerifiedBadge, { type VerificationTier } from './features/settings/VerifiedBadge';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -513,6 +522,9 @@ function App() {
   const [viewedFollowingUids, setViewedFollowingUids] = useState<string[]>([]);
   const [viewedFollowerUids, setViewedFollowerUids] = useState<string[]>([]);
   const [profileTimelinePosts, setProfileTimelinePosts] = useState<PulsePost[]>([]);
+  const [profileRepostPosts, setProfileRepostPosts] = useState<PulsePost[]>([]);
+  const [privacyPreferences, setPrivacyPreferences] = useState<PulsePrivacyPreferences>(DEFAULT_PRIVACY_PREFERENCES);
+  const [notificationPreferences, setNotificationPreferences] = useState<PulseNotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Reposts' | 'Media'>('Posts');
   const [profileMediaFilter, setProfileMediaFilter] = useState<'All' | 'Photos' | 'Videos'>('All');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -782,7 +794,8 @@ function App() {
 
   const [conversationSearch, setConversationSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'pinned'>('all');
-  const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
+  const [settingsHubOpen, setSettingsHubOpen] = useState(() => window.location.pathname.startsWith('/settings'));
+
   const [showNewChat, setShowNewChat] = useState(false);
 
   const [sending, setSending] = useState(false);
@@ -933,7 +946,7 @@ function App() {
       // Close transient account UI before allowing the browser to leave PULSE.
       if (accountMenuOpen) setAccountMenuOpen(false);
       if (showNewChat) setShowNewChat(false);
-      if (profileSettingsOpen) setProfileSettingsOpen(false);
+      if (settingsHubOpen) setSettingsHubOpen(false);
     }
 
     window.addEventListener('popstate', handleBrowserBack);
@@ -947,7 +960,7 @@ function App() {
     appearanceOpen,
     accountMenuOpen,
     showNewChat,
-    profileSettingsOpen,
+    settingsHubOpen,
   ]);
 
   useEffect(() => {
@@ -962,6 +975,29 @@ function App() {
       setAuthReady(true);
     });
   }, []);
+
+  // Open shared member profiles from their shareable ?profile=UID link.
+  useEffect(() => {
+    if (!user?.uid) return;
+    const sharedProfileUid = new URLSearchParams(window.location.search).get('profile');
+    if (!sharedProfileUid) return;
+    if (sharedProfileUid === user.uid) {
+      setViewedProfile(null);
+      setActiveTab('Profile');
+      return;
+    }
+    let active = true;
+    const unsubscribe = watchProfile(
+      sharedProfileUid,
+      value => {
+        if (!active) return;
+        if (value) { setViewedProfile(value); setActiveTab('Profile'); }
+        else setError('This shared PULSE profile is unavailable.');
+      },
+      err => { if (active) setError('Could not open shared profile: ' + err.message); },
+    );
+    return () => { active = false; unsubscribe(); };
+  }, [user?.uid]);
 
   // Each signed-in device maintains its own Realtime Database connection.
   useEffect(() => {
@@ -1428,6 +1464,44 @@ function App() {
   }, [user, viewedProfile?.uid]);
 
   useEffect(() => {
+    if (!user) {
+      setProfileRepostPosts([]);
+      return;
+    }
+    const targetUid = viewedProfile?.uid ?? user.uid;
+    setProfileRepostPosts([]);
+    let active = true;
+    const unsubscribe = watchMemberReposts(
+      targetUid,
+      items => { if (active) setProfileRepostPosts(items); },
+      error => { if (active) setError('Profile reposts: ' + error.message); },
+    );
+    return () => { active = false; unsubscribe(); };
+  }, [user, viewedProfile?.uid]);
+
+  useEffect(() => {
+    if (!user) {
+      setPrivacyPreferences(DEFAULT_PRIVACY_PREFERENCES);
+      setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
+      return;
+    }
+    const unsubscribePrivacy = watchPrivacyPreferences(
+      user.uid,
+      setPrivacyPreferences,
+      error => setError('Privacy preferences: ' + error.message),
+    );
+    const unsubscribeNotifications = watchNotificationPreferences(
+      user.uid,
+      setNotificationPreferences,
+      error => setError('Notification preferences: ' + error.message),
+    );
+    return () => {
+      unsubscribePrivacy();
+      unsubscribeNotifications();
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
     if (!viewedProfile || viewedProfile.uid === user?.uid) {
       setViewedFollowingUids([]);
       setViewedFollowerUids([]);
@@ -1771,7 +1845,7 @@ function App() {
   }, [activePosts, postEngagement]);
 
   const visibleProfilePosts = useMemo(() => {
-    if (profileContentTab === 'Reposts') return [];
+    if (profileContentTab === 'Reposts') return profileRepostPosts;
     if (profileContentTab === 'Media') {
       return profilePosts.filter(post => {
         if (profileMediaFilter === 'Photos') return post.postType === 'image';
@@ -1780,7 +1854,7 @@ function App() {
       });
     }
     return profilePosts;
-  }, [profilePosts, profileContentTab, profileMediaFilter]);
+  }, [profilePosts, profileRepostPosts, profileContentTab, profileMediaFilter]);
 
   const isViewingOwnProfile = !viewedProfile || viewedProfile.uid === user?.uid;
   const activeProfile = isViewingOwnProfile ? profile : viewedProfile;
@@ -2014,7 +2088,6 @@ function App() {
     setDiscoverKind('Organizations');
     setSelectedOrganization(null);
     setOrganizationWorkspaceOpen(true);
-    setProfileSettingsOpen(false);
     setActiveTab('Activity');
   }
 
@@ -2363,14 +2436,14 @@ function App() {
     }
   }
 
-  async function toggleDiscoverability() {
+  async function toggleDiscoverability(nextValue?: boolean) {
     if (!user || !profile || privacyBusy) return;
 
     setPrivacyBusy(true);
     setError('');
 
     try {
-      await setDiscoverability(user.uid, !profile.discoverable);
+      await setDiscoverability(user.uid, typeof nextValue === 'boolean' ? nextValue : !profile.discoverable);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Privacy setting could not be updated.');
     } finally {
@@ -2526,11 +2599,10 @@ function App() {
                 setEditBio(profile?.bio ?? '');
                 setEditLocation(profile?.location ?? '');
                 setEditingProfile(true);
-                setProfileSettingsOpen(true);
                 setActiveTab('Profile');
                 setAccountMenuOpen(false);
               }}>
-                <Settings size={16} /> Edit profile
+                <SquarePen size={16} /> Edit profile
               </button>
               <button
                 type="button"
@@ -4241,80 +4313,28 @@ function App() {
               {exploreDisplayPosts.map(post => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
                 return (
-                  <article className="pulse-post-card pulse-post-card-x" id={'pulse-post-' + post.id} key={post.id}
-                    role="group" tabIndex={0} aria-label={'Open post by ' + (post.authorName || 'PULSE member')}
-                    onClick={event => { if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return; setSelectedExplorePost(post); }}
-                    onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setSelectedExplorePost(post); } }}>
-                    <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile"
-                      onClick={() => { if (author) openMemberProfile(author); }}>
-                      <Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />
-                    </button>
-                    <div className="pulse-post-main">
-                      <div className="pulse-post-x-header">
-                        <button type="button" className="pulse-post-author-button" onClick={() => { if (author) openMemberProfile(author); }}>
-                          <strong>{post.authorName || 'PULSE member'}</strong>
-                          <span>@{post.authorUsername || 'member'}</span>
-                        </button>
-                        <span className="pulse-post-dot">·</span><time>{timestampLabel(post.createdAt) || 'Recently'}</time>
-                        {author && author.uid !== user.uid && !followingUids.includes(author.uid) && (
-                          <button
-                            type="button"
-                            className="pulse-post-follow"
-                            onClick={() => void toggleFollow(author)}
-                            aria-label={`Follow ${author.displayName}`}
-                          >
-                            <UserPlus size={13} aria-hidden="true" /> Follow
-                          </button>
-                        )}
-                        {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
-                        <button type="button" className="pulse-post-more" aria-label="More post options"
-                          onClick={() => setError('More post options will be available in a future update.')}>···</button>
-                      </div>
-                      {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
-                      {post.caption && (
-                        <div className={'pulse-post-caption-wrap pulse-text-card-' + (post.cardStyle || 'default')}>
-                          <p className="pulse-post-caption">
-                            <PostRichText text={post.caption}
-                              onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
-                              onMention={username => { const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase()); if (mentioned) openMemberProfile(mentioned); else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); } }} />
-                          </p>
-                        </div>
-                      )}
-                      {(() => {
-                        const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
-                        return firstLink ? <LinkPreview url={firstLink} /> : null;
-                      })()}
-                      {post.quotedPostId && (
-                        <div className="pulse-quoted-post">
-                          <small>Quoted post</small>
-                          <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
-                          <p>{post.quotedCaption || 'Original post'}</p>
-                        </div>
-                      )}
-                      {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
-                        <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={url => setViewingPostImage({ url, caption: post.caption })} />
-                      ) : post.postType === 'image' && post.mediaURL ? (
-                        <button type="button" className="pulse-post-image-open"
-                          onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })}
-                          aria-label="Expand photo">
-                          <img className="pulse-post-media" src={post.mediaURL}
-                            alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
-                        </button>
-                      ) : null}
-                      {post.postType === 'video' && post.mediaURL && (
-                        <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL}
-                          controls playsInline preload="metadata" />
-                      )}
-                      {(post.postType === 'poll' || post.postType === 'event') && (
-                        <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
-                          pollOptions={post.pollOptions} pollEndsAt={post.pollEndsAt} eventDate={post.eventDate} eventLocation={post.eventLocation} />
-                      )}
-                      <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
-                        authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
-                        postAuthorUsername={post.authorUsername} postCaption={post.caption}
-                        onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }} onOpenDetail={() => setSelectedExplorePost(post)} />
-                    </div>
-                  </article>
+                  <PulsePostCard
+                    key={post.id}
+                    post={post}
+                    uid={user.uid}
+                    viewerName={displayName}
+                    viewerUsername={profile?.username || 'member'}
+                    author={author}
+                    avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />}
+                    following={Boolean(author && followingUids.includes(author.uid))}
+                    onOpenAuthor={() => { if (author) openMemberProfile(author); }}
+                    onFollow={() => { if (author) void toggleFollow(author); }}
+                    onOpenDetail={() => setSelectedExplorePost(post)}
+                    onOpenImage={url => setViewingPostImage({ url, caption: post.caption })}
+                    onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
+                    onMention={username => {
+                      const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase());
+                      if (mentioned) openMemberProfile(mentioned);
+                      else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); }
+                    }}
+                    onMoreOptions={() => setError('Post pinning and additional post controls are not available yet.')}
+                    onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
+                  />
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
@@ -4779,69 +4799,17 @@ function App() {
                     setEditBio(profile?.bio ?? '');
                     setEditLocation(profile?.location ?? '');
                     setEditingProfile(true);
-                    setProfileSettingsOpen(true);
                   }}>
                     <SquarePen size={20} />
                   </button>
                 )}
-                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => setProfileSettingsOpen(value => !value)}>
+                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => { window.history.pushState({ ...(window.history.state || {}), pulseSettings: true }, '', '/settings/menu'); setSettingsHubOpen(true); }}>
                   <MoreVertical size={21} />
                 </button>
               </div>
             </header>
 
-            {isViewingOwnProfile && (
-              <section className="pulse-profile-settings">
-                <button type="button" className="pulse-profile-settings-trigger" aria-expanded={profileSettingsOpen} onClick={() => setProfileSettingsOpen(value => !value)}>
-                  <span><strong><Settings size={17} /> Profile settings</strong><small>Edit your details, photo and discoverability</small></span>
-                  <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
-                </button>
-                {profileSettingsOpen && (
-                  <div className="pulse-profile-settings-content">
-                    {isPlatformAdmin && organizationReviewOpen && (
-                      <OrganizationReviewQueue uid={user.uid} onBack={() => setOrganizationReviewOpen(false)} />
-                    )}
-                    {isPlatformAdmin && (
-                      <div className="pulse-settings-card pulse-org-settings-card">
-                        <div className="pulse-settings-heading"><div><strong>Organization verification</strong><p>Review registration evidence and approve legitimate organization identities.</p></div></div>
-                        <button type="button" onClick={() => setOrganizationReviewOpen(true)}>Open verification queue</button>
-                      </div>
-                    )}
-                    <div className="pulse-settings-card pulse-org-settings-card">
-                      <div className="pulse-settings-heading"><div><strong>Organization pages</strong><p>Manage your PBO, community, business or publisher identity.</p></div></div>
-                      <button type="button" onClick={openOrganizationWorkspace}>Open organization workspace</button>
-                    </div>
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
-                      {!editingProfile ? (
-                        <button onClick={() => {
-                          setEditDisplayName(profile?.displayName ?? displayName);
-                          setEditUsername(profile?.username ?? '');
-                          setEditBio(profile?.bio ?? '');
-                          setEditLocation(profile?.location ?? '');
-                          setEditingProfile(true);
-                        }}>Edit profile details</button>
-                      ) : (
-                        <form className="pulse-profile-edit-form" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
-                          <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
-                          <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
-                          <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
-                          <label>Location<input value={editLocation} onChange={event => setEditLocation(event.target.value)} maxLength={80} placeholder="e.g. Mombasa, Kenya" /></label>
-                          <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
-                        </form>
-                      )}
-                    </div>
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><ShieldCheck size={20} /><div><strong>Discoverability</strong><p>Control whether other PULSE members can find your public profile.</p></div></div>
-                      <button className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`} onClick={() => void toggleDiscoverability()} disabled={privacyBusy || !profile} aria-pressed={Boolean(profile?.discoverable)}>
-                        <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span><span className="pulse-toggle-track"><i /></span>
-                      </button>
-                      <p className="pulse-privacy-explanation">{profile?.discoverable ? 'Your public profile can be found by other members. Your email address remains private.' : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}</p>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
@@ -4904,7 +4872,15 @@ function App() {
 
               <div className="pulse-profile-name-line">
                 <h1>{activeProfile?.displayName || displayName}</h1>
-                {Boolean((activeProfile as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified) && <BadgeCheck size={20} className="pulse-profile-verified" aria-label="Verified account" />}
+                {(() => {
+                  const verificationTier = (activeProfile as (PublicProfile & { verificationTier?: string; isVerified?: boolean }) | null)?.verificationTier;
+                  const validTier = ['individual', 'business', 'pbo', 'government'].includes(verificationTier || '');
+                  return validTier
+                    ? <VerifiedBadge type={verificationTier as VerificationTier} size={20} />
+                    : Boolean((activeProfile as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified)
+                      ? <BadgeCheck size={20} className="pulse-profile-verified" aria-label="Verified account" />
+                      : null;
+                })()}
               </div>
               <p className="pulse-profile-username">@{activeProfile?.username || profile?.username || user.uid.slice(0, 10)}</p>
               {activeProfile?.bio && <p className="pulse-profile-bio">{activeProfile.bio}</p>}
@@ -4981,31 +4957,124 @@ function App() {
               </div>
             )}
 
-            <div className={`pulse-profile-post-grid ${profileContentTab === 'Posts' ? 'is-timeline' : profileContentTab === 'Media' ? 'is-media' : 'is-reposts'}`}>
-              {visibleProfilePosts.map(post => (
-                <article className="pulse-profile-post-tile" key={post.id}>
-                  {post.postType === 'image' && post.mediaURL ? <img src={post.mediaURL} alt="Profile post" loading="lazy" /> :
-                    post.postType === 'video' && post.mediaURL ? <video src={post.mediaURL} controls preload="metadata" /> :
-                    <p>{post.caption || 'Post'}</p>}
-                  {profileContentTab === 'Posts' && (
-                    <PostActions postId={post.id} uid={user.uid} authorName={activeProfile?.displayName || displayName} authorUsername={activeProfile?.username || 'member'} />
-                  )}
-                </article>
-              ))}
-              {visibleProfilePosts.length === 0 && (
-                <div className="pulse-profile-no-posts">
-                  {profileContentTab === 'Reposts' ? 'No reposts yet.' :
-                    profileContentTab === 'Posts' ? (isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.') :
-                    `No ${profileMediaFilter === 'All' ? 'media' : profileMediaFilter.toLowerCase()} shared yet.`}
-                </div>
-              )}
-            </div>
+            {profileContentTab === 'Media' ? (
+              <div className="pulse-profile-media-grid">
+                {visibleProfilePosts.map(post => (
+                  <button type="button" className="pulse-profile-media-tile" key={post.id}
+                    onClick={() => setSelectedExplorePost(post)}
+                    aria-label={`Open ${post.postType === 'video' ? 'video' : 'photo'} post`}>
+                    {post.postType === 'image' && post.mediaURL
+                      ? <img src={post.mediaURL} alt={post.caption || 'Profile media'} loading="lazy" />
+                      : post.postType === 'video' && post.mediaURL
+                        ? <><video src={post.mediaURL} muted playsInline preload="metadata" /><span className="pulse-profile-media-play"><Film size={22} fill="currentColor" /></span></>
+                        : null}
+                  </button>
+                ))}
+                {visibleProfilePosts.length === 0 && (
+                  <div className="pulse-profile-no-posts">
+                    No {profileMediaFilter === 'All' ? 'media' : profileMediaFilter.toLowerCase()} shared yet.
+                  </div>
+                )}
+              </div>
+            ) : (profileContentTab === 'Posts' || profileContentTab === 'Reposts') ? (
+              <div className="pulse-profile-post-timeline">
+                {visibleProfilePosts.map(post => {
+                  const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                  const repostContext = profileContentTab === 'Reposts'
+                    ? (isViewingOwnProfile ? 'You reposted' : `Reposted by @${activeProfile?.username || 'member'}`)
+                    : undefined;
+                  return (
+                    <PulsePostCard
+                      key={post.id}
+                      post={post}
+                      uid={user.uid}
+                      viewerName={displayName}
+                      viewerUsername={profile?.username || 'member'}
+                      author={author}
+                      avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />}
+                      following={Boolean(author && followingUids.includes(author.uid))}
+                      className="pulse-profile-post-card"
+                      repostContext={repostContext}
+                      onOpenAuthor={() => { if (author) openMemberProfile(author); }}
+                      onFollow={() => { if (author) void toggleFollow(author); }}
+                      onOpenDetail={() => setSelectedExplorePost(post)}
+                      onOpenImage={url => setViewingPostImage({ url, caption: post.caption })}
+                      onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
+                      onMention={username => {
+                        const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase());
+                        if (mentioned) openMemberProfile(mentioned);
+                        else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); }
+                      }}
+                      onMoreOptions={() => setError('Post pinning and additional post controls are not available yet.')}
+                      onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
+                    />
+                  );
+                })}
+                {visibleProfilePosts.length === 0 && (
+                  <div className="pulse-profile-no-posts">
+                    {profileContentTab === 'Reposts'
+                      ? (isViewingOwnProfile ? 'You have not reposted anything yet.' : 'This member has not reposted anything yet.')
+                      : (isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.')}
+                  </div>
+                )}
+              </div>
+            ) : null}
 
 
           </section>
         )}
       </main>
 
+      <SettingsHub
+        open={settingsHubOpen}
+        onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
+        username={profile?.username || user.uid.slice(0, 10)}
+        email={user.email}
+        discoverable={Boolean(profile?.discoverable)}
+        onDiscoverabilityChange={value => void toggleDiscoverability(value)}
+        privacyPreferences={privacyPreferences}
+        notificationPreferences={notificationPreferences}
+        onPrivacyPreferenceChange={(key, value) => {
+          void updatePrivacyPreferences(user.uid, { [key]: value } as Partial<PulsePrivacyPreferences>)
+            .catch(error => setError(error instanceof Error ? error.message : 'Privacy setting could not be saved.'));
+        }}
+        onNotificationPreferenceChange={(key, value) => {
+          void updateNotificationPreferences(user.uid, { [key]: value } as Partial<PulseNotificationPreferences>)
+            .catch(error => setError(error instanceof Error ? error.message : 'Notification preference could not be saved.'));
+        }}
+        onEditProfile={() => {
+          if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/');
+          setEditDisplayName(profile?.displayName ?? displayName);
+          setEditUsername(profile?.username ?? '');
+          setEditBio(profile?.bio ?? '');
+          setEditLocation(profile?.location ?? '');
+          setSettingsHubOpen(false);
+          setEditingProfile(true);
+        }}
+        onOpenOrganizationWorkspace={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); openOrganizationWorkspace(); }}
+        isPlatformAdmin={isPlatformAdmin}
+        isOwnProfile={isViewingOwnProfile}
+        onOpenVerificationQueue={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
+        onOpenActivityCenter={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setActiveTab('Activity'); }}
+        shareUrl={`${window.location.origin}/?profile=${activeProfile?.uid || user.uid}`}
+      />
+      {organizationReviewOpen && isPlatformAdmin && (
+        <div className="pulse-org-review-overlay">
+          <OrganizationReviewQueue uid={user.uid} onBack={() => setOrganizationReviewOpen(false)} />
+        </div>
+      )}
+      {editingProfile && isViewingOwnProfile && (
+        <div className="pulse-profile-edit-overlay" role="dialog" aria-modal="true" aria-label="Edit profile">
+          <form className="pulse-profile-edit-modal" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
+            <header><strong>Edit profile</strong><button type="button" onClick={() => setEditingProfile(false)} aria-label="Close edit profile"><X size={20}/></button></header>
+            <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
+            <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
+            <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
+            <label>Location<input value={editLocation} onChange={event => setEditLocation(event.target.value)} maxLength={80} placeholder="e.g. Mombasa, Kenya" /></label>
+            <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
+          </form>
+        </div>
+      )}
       {!(activeTab === 'Chats' && selectedId) && (
       <nav className="pulse-bottom-nav" aria-label="Main navigation">
         {tabs.map(({ label, icon: Icon }) => (
