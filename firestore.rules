@@ -752,7 +752,9 @@ service cloud.firestore {
             'uid', 'lastReadAt', 'updatedAt'
           ]);
 
-        allow delete: if false;
+        // Members may remove their own previously shared receipt when opting out.
+        allow delete: if isParticipant(conversationId)
+          && request.auth.uid == readerUid;
       }
     }
 
