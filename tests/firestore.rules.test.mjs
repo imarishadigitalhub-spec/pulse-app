@@ -1236,6 +1236,7 @@ test('members can save validated global preferences across devices', async () =>
     reducedMotion: false,
     autoplayMedia: true,
     dataSaver: false,
+    chatEnterToSend: true,
     updatedAt: new Date(),
   }));
   await assertSucceeds(preferences.get());
@@ -1251,7 +1252,8 @@ test('global preferences reject invalid values and client-injected premium claim
   const valid = {
     theme: 'pulse', accent: '#3B82F6', locale: 'en', fontScale: 1,
     highContrast: false, reducedMotion: false, autoplayMedia: true,
-    dataSaver: false, updatedAt: new Date(),
+    dataSaver: false,
+    chatEnterToSend: true, updatedAt: new Date(),
   };
   await assertFails(preferences.set({ ...valid, locale: 'fr' }));
   await assertFails(preferences.set({ ...valid, fontScale: 4 }));
@@ -1277,6 +1279,7 @@ test('premium appearance values require a server-issued active PULSE+ entitlemen
     reducedMotion: false,
     autoplayMedia: true,
     dataSaver: false,
+    chatEnterToSend: true,
     updatedAt: new Date(),
   }));
   await assertSucceeds(aliceDb.doc('users/alice/entitlements/pulsePlus').get());
