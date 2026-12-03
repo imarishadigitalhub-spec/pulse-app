@@ -15,6 +15,38 @@ service cloud.firestore {
         && item.type.matches('image/.*');
     }
 
+
+    // Fast, narrowly scoped authorization path for personal media posts.
+    // Keeping this separate avoids evaluating organization, gallery, poll,
+    // quote and event branches for a simple personal image/video upload.
+    function validPersonalMediaPost(data) {
+      return signedIn()
+        && data.ownerUid == request.auth.uid
+        && !data.keys().hasAny(['organizationId', 'publisherType', 'publishedByUid'])
+        && data.authorName is string
+        && data.authorUsername is string
+        && data.authorPhotoURL is string
+        && data.caption is string
+        && data.caption.size() <= 2200
+        && data.postType in ['image', 'video']
+        && data.mediaURL is string
+        && data.mediaURL.size() > 0
+        && data.mediaPath is string
+        && data.mediaPath.matches('postMedia/' + request.auth.uid + '/.*')
+        && data.mediaType is string
+        && (
+          (data.postType == 'image' && data.mediaType.matches('image/.*'))
+          || (data.postType == 'video' && data.mediaType.matches('video/.*'))
+        )
+        && data.createdAt is timestamp
+        && (!data.keys().hasAny(['expiresAt']) || data.expiresAt == null || data.expiresAt is timestamp)
+        && data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
+          'createdAt', 'expiresAt'
+        ]);
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -670,6 +702,8 @@ service cloud.firestore {
     // Only the author can create, update or delete their own post.
     match /posts/{postId} {
       allow read: if signedIn();
+
+      allow create: if validPersonalMediaPost(request.resource.data);
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
