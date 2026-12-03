@@ -8559,3 +8559,70 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
     max-height: min(68dvh, 560px);
   }
 }
+
+
+/* Account-wide PULSE preferences */
+:root { --pulse-font-scale: 1; }
+html { font-size: calc(16px * var(--pulse-font-scale, 1)); }
+html[data-pulse-theme="system"] { color-scheme: dark; }
+@media (prefers-color-scheme: light) {
+  html[data-pulse-theme="system"] { color-scheme: light; }
+  html[data-pulse-theme="system"] body,
+  html[data-pulse-theme="system"] .pulse-live-app {
+    background: #f8fafc !important;
+    color: #0f172a;
+  }
+  html[data-pulse-theme="system"] .pulse-topbar,
+  html[data-pulse-theme="system"] .pulse-bottom-nav,
+  html[data-pulse-theme="system"] .pulse-profile-topbar,
+  html[data-pulse-theme="system"] .pulse-social-profile-page,
+  html[data-pulse-theme="system"] .pulse-standard-page {
+    background: #fff !important;
+    color: #0f172a !important;
+  }
+  html[data-pulse-theme="system"] .pulse-profile-topbar > strong,
+  html[data-pulse-theme="system"] .pulse-profile-name-line h1 {
+    color: #0f172a;
+  }
+}
+html[data-pulse-theme="light"] { color-scheme: light; }
+html[data-pulse-theme="dark"],
+html[data-pulse-theme="pulse"] { color-scheme: dark; }
+html[data-pulse-high-contrast="true"] body,
+html[data-pulse-high-contrast="true"] .pulse-live-app {
+  color: #fff;
+}
+html[data-pulse-high-contrast="true"] .pulse-settings-intro,
+html[data-pulse-high-contrast="true"] .pulse-settings-row-copy small,
+html[data-pulse-high-contrast="true"] .pulse-settings-control-row small,
+html[data-pulse-high-contrast="true"] .pulse-profile-username,
+html[data-pulse-high-contrast="true"] .pulse-profile-metadata {
+  color: #e2e8f0 !important;
+}
+html[data-pulse-high-contrast="true"] button:focus-visible,
+html[data-pulse-high-contrast="true"] a:focus-visible,
+html[data-pulse-high-contrast="true"] input:focus-visible,
+html[data-pulse-high-contrast="true"] select:focus-visible,
+html[data-pulse-high-contrast="true"] textarea:focus-visible {
+  outline-width: 3px;
+  outline-offset: 3px;
+}
+html[data-pulse-reduced-motion="true"] *,
+html[data-pulse-reduced-motion="true"] *::before,
+html[data-pulse-reduced-motion="true"] *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
+.pulse-settings-control-row select,
+.pulse-settings-control-row input[type="range"] { max-width: 48%; }
+.pulse-settings-control-row select {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #334155;
+  border-radius: 9px;
+  background: #111b2b;
+  color: #f8fafc;
+}
+.pulse-settings-control-row input[type="range"] { accent-color: var(--accent-primary); }
