@@ -1223,3 +1223,47 @@ test('unspecified preference fields retain the secure default behavior', async (
   }));
   await assertSucceeds(createFollowNotificationAsAlice());
 });
+
+
+test('members can save only supported account appearance preferences', async () => {
+  const appearance = aliceDb.doc('users/alice/settings/appearance');
+  await assertSucceeds(appearance.set({
+    theme: 'dark',
+    accent: '#3B82F6',
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(appearance.update({ theme: 'system', updatedAt: new Date() }));
+});
+
+test('members cannot write invalid appearance themes or colors', async () => {
+  const appearance = aliceDb.doc('users/alice/settings/appearance');
+  await assertFails(appearance.set({
+    theme: 'ultraviolet',
+    accent: '#3B82F6',
+    updatedAt: new Date(),
+  }));
+  await assertFails(appearance.set({
+    theme: 'dark',
+    accent: 'not-a-color',
+    updatedAt: new Date(),
+  }));
+  await assertFails(appearance.set({
+    theme: 'dark',
+    accent: '#3B82F6',
+    isPulsePlus: true,
+    updatedAt: new Date(),
+  }));
+});
+
+test('members cannot read or modify another member appearance preferences', async () => {
+  await assertSucceeds(aliceDb.doc('users/alice/settings/appearance').set({
+    theme: 'light',
+    accent: '#3B82F6',
+    updatedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('users/alice/settings/appearance').get());
+  await assertFails(bobDb.doc('users/alice/settings/appearance').update({
+    theme: 'dark',
+    updatedAt: new Date(),
+  }));
+});
