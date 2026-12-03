@@ -5055,7 +5055,7 @@ function App() {
         isPlatformAdmin={isPlatformAdmin}
         isOwnProfile={isViewingOwnProfile}
         onOpenVerificationQueue={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
-        onOpenActivityCenter={() => { setSettingsHubOpen(false); setActiveTab('Activity'); }}
+        onOpenActivityCenter={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setActiveTab('Activity'); }}
         shareUrl={`${window.location.origin}/?profile=${activeProfile?.uid || user.uid}`}
       />
       {organizationReviewOpen && isPlatformAdmin && (
