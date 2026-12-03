@@ -55,6 +55,24 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // PULSE+ trusted entitlement and global preferences contract.
+    function pulsePlusActive(uid) {
+      let entitlementPath = /databases/$(database)/documents/users/$(uid)/entitlements/pulsePlus;
+      return exists(entitlementPath) && get(entitlementPath).data.active == true;
+    }
+    function validGlobalPreferences(uid, data) {
+      return data.keys().hasOnly(['theme','accent','locale','fontScale','highContrast','reducedMotion','autoplayMedia','dataSaver','updatedAt'])
+        && data.keys().hasAll(['theme','accent','locale','fontScale','highContrast','reducedMotion','autoplayMedia','dataSaver','updatedAt'])
+        && data.theme in ['pulse','dark','light','system']
+        && data.accent is string
+        && (data.accent == '#3B82F6' || (pulsePlusActive(uid) && data.accent.matches('^#[0-9A-Fa-f]{6}$')))
+        && data.locale in ['en','sw']
+        && data.fontScale is number && data.fontScale >= 0.85 && data.fontScale <= 1.5
+        && data.highContrast is bool && data.reducedMotion is bool
+        && data.autoplayMedia is bool && data.dataSaver is bool
+        && data.updatedAt is timestamp;
+    }
+
     // A block in either direction disables new direct conversations and messages.
     function isBlockedBetween(firstUid, secondUid) {
       return exists(/databases/$(database)/documents/users/$(firstUid)/blockedUsers/$(secondUid))
@@ -390,13 +408,22 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      match /entitlements/{entitlementId} {
+        allow read: if isOwner(uid);
+        allow create, update, delete: if false;
+      }
+
       match /settings/{settingId} {
         allow read: if isOwner(uid);
 
         allow create, update: if isOwner(uid)
           && (
             (
-              settingId == 'privacy'
+              settingId == 'preferences'
+              && validGlobalPreferences(uid, request.resource.data)
+            )
+            || (
+                            settingId == 'privacy'
               && request.resource.data.keys().hasOnly(['allowDirectMessages', 'readReceipts', 'updatedAt'])
               && (!request.resource.data.keys().hasAny(['allowDirectMessages']) || request.resource.data.allowDirectMessages is bool)
               && (!request.resource.data.keys().hasAny(['readReceipts']) || request.resource.data.readReceipts is bool)
