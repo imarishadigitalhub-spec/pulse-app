@@ -1190,3 +1190,22 @@ test('notification preferences prevent creating opted-out in-app activity record
 
   await assertFails(createFollowNotificationAsAlice('follow-notification-opted-out'));
 });
+
+test('members can remove only their own previously shared read receipts', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().doc(
+      `conversations/${conversationId}/readReceipts/alice`,
+    ).set({
+      uid: 'alice',
+      lastReadAt: new Date(),
+      updatedAt: new Date(),
+    });
+  });
+
+  await assertSucceeds(aliceDb.doc(
+    `conversations/${conversationId}/readReceipts/alice`,
+  ).delete());
+  await assertFails(bobDb.doc(
+    `conversations/${conversationId}/readReceipts/alice`,
+  ).delete());
+});
