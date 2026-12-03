@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionGroup, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { collectionGroup, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -551,16 +551,16 @@ test('members can query only their own organization membership documents', async
   });
 
   const ownMemberships = query(
-    collectionGroup(aliceDb, 'members'),
-    where('uid', '==', 'alice'),
-    where('status', '==', 'active'),
+    collectionGroup(outsiderDb, 'members'),
+    where('uid', '==', 'outsider'),
+    where('status', '==', 'invited'),
   );
   const ownSnapshot = await assertSucceeds(getDocs(ownMemberships));
   assert.equal(ownSnapshot.size, 1);
-  assert.equal(ownSnapshot.docs[0].id, 'alice');
+  assert.equal(ownSnapshot.docs[0].id, 'outsider');
 
-  await assertFails(aliceDb.doc('organizations/org-one/members/bob').get());
-  await assertFails(aliceDb.doc('organizations/org-one/members/outsider').get());
+  await assertFails(outsiderDb.doc('organizations/org-one/members/alice').get());
+  await assertFails(outsiderDb.doc('organizations/org-one/members/bob').get());
 });
 
 test('personal members can publish single-image and video posts with their own media paths', async () => {
