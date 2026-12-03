@@ -4,7 +4,7 @@ import {
   ArrowLeft, Search, ChevronRight, UserRound, Shield, LockKeyhole, Bell,
   BadgeCheck, Wallet, MessageCircle, Palette, Accessibility, Database,
   Moon, Sun, Sparkles, Building2, Users, Landmark, Share2, X, Check,
-  Gift, Megaphone, Languages, Download, Settings2, FileText,
+  Download, Settings2, FileText,
 } from 'lucide-react';
 
 type SettingsPage = 'menu' | 'home' | 'account' | 'security' | 'privacy' | 'content' | 'parental' | 'activity' | 'help' | 'notifications' | 'subscription' | 'monetization' | 'chat' | 'appearance' | 'accessibility' | 'storage';
@@ -14,7 +14,6 @@ type Props = {
   onClose: () => void;
   username: string;
   email?: string | null;
-  followerCount: number;
   discoverable: boolean;
   onDiscoverabilityChange: (value: boolean) => void;
   privacyPreferences: PulsePrivacyPreferences;
@@ -62,7 +61,7 @@ function readPreference<T>(key: string, fallback: T): T {
 }
 
 export default function SettingsHub(props: Props) {
-  const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, privacyPreferences, notificationPreferences, onPrivacyPreferenceChange, onNotificationPreferenceChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue, onOpenActivityCenter } = props;
+  const { open, onClose, username, email, discoverable, onDiscoverabilityChange, privacyPreferences, notificationPreferences, onPrivacyPreferenceChange, onNotificationPreferenceChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue, onOpenActivityCenter } = props;
   const [page, setPage] = useState<SettingsPage>(() => {
     const path = window.location.pathname;
     if (path === '/settings') return 'home';
