@@ -60,5 +60,5 @@ export async function saveGlobalPreferences(
   uid: string,
   patch: Partial<PulseGlobalPreferences>,
 ): Promise<void> {
-  await setDoc(preferencesRef(uid), { ...patch, updatedAt: serverTimestamp() }, { merge: true });
+  await setDoc(preferencesRef(uid), { ...DEFAULT_GLOBAL_PREFERENCES, ...patch, updatedAt: serverTimestamp() }, { merge: true });
 }
