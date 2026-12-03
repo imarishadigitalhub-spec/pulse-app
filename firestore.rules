@@ -423,7 +423,7 @@ service cloud.firestore {
               && validGlobalPreferences(uid, request.resource.data)
             )
             || (
-                            settingId == 'privacy'
+              settingId == 'privacy'
               && request.resource.data.keys().hasOnly(['allowDirectMessages', 'readReceipts', 'updatedAt'])
               && (!request.resource.data.keys().hasAny(['allowDirectMessages']) || request.resource.data.allowDirectMessages is bool)
               && (!request.resource.data.keys().hasAny(['readReceipts']) || request.resource.data.readReceipts is bool)
