@@ -2005,21 +2005,48 @@ export async function publishPost(
     const firebaseError = error as { code?: string; message?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
     const projectId = database().app.options.projectId || 'unknown';
-    const mediaOwnerMatches = !mediaPath || mediaPath.startsWith(`postMedia/${uid}/`);
+    const mediaOwnerMatches = Boolean(mediaPath && mediaPath.startsWith(`postMedia/${uid}/`));
+    const authUidMatches = auth?.currentUser?.uid === uid;
+    const mediaTypeMatches = postType === 'image'
+      ? Boolean(mediaType?.startsWith('image/'))
+      : postType === 'video'
+        ? Boolean(mediaType?.startsWith('video/'))
+        : true;
+    const authorFieldsValid = typeof postDocument.authorName === 'string'
+      && typeof postDocument.authorUsername === 'string'
+      && typeof postDocument.authorPhotoURL === 'string'
+      && typeof postDocument.caption === 'string';
+    const organizationFieldsAbsent = !['organizationId', 'publisherType', 'publishedByUid']
+      .some(field => Object.prototype.hasOwnProperty.call(postDocument, field));
+    const allowedFields = new Set([
+      'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'caption',
+      'postType', 'mediaURL', 'mediaPath', 'mediaType', 'createdAt', 'expiresAt',
+    ]);
+    const onlyAllowedFields = Object.keys(postDocument).every(field => allowedFields.has(field));
     // Keep diagnostics useful without exposing media URLs, tokens, or private profile data.
+    const checks = {
+      authUidMatches,
+      mediaOwnerMatches,
+      mediaTypeMatches,
+      authorFieldsValid,
+      organizationFieldsAbsent,
+      onlyAllowedFields,
+      hasMediaURL: Boolean(mediaURL),
+    };
+    const checkSummary = Object.entries(checks)
+      .map(([name, passed]) => `${name}=${passed ? 'pass' : 'FAIL'}`)
+      .join(', ');
     console.error('[PULSE publish] Firestore post creation failed', {
       code,
       projectId,
       postType,
-      authenticatedUidMatches: auth?.currentUser?.uid === uid,
-      hasMedia: Boolean(mediaURL),
-      mediaOwnerMatches,
+      ...checks,
       mediaType,
       fieldNames: Object.keys(postDocument),
     });
     throw new Error(
       `PULSE uploaded your media, but Firestore could not save the post (${code}). `
-      + `Project: ${projectId}. Media path ownership check: ${mediaOwnerMatches ? 'passed' : 'failed'}. `
+      + `Project: ${projectId}. Checks: ${checkSummary}. `
       + 'No post was created. Please send this diagnostic message to support.',
     );
   }
