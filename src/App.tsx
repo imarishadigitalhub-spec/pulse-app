@@ -782,7 +782,7 @@ function App() {
 
   const [conversationSearch, setConversationSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'pinned'>('all');
-  const [settingsHubOpen, setSettingsHubOpen] = useState(false);
+  const [settingsHubOpen, setSettingsHubOpen] = useState(() => window.location.pathname.startsWith('/settings'));
   const [showNewChat, setShowNewChat] = useState(false);
 
   const [sending, setSending] = useState(false);
@@ -4783,7 +4783,7 @@ function App() {
                     <SquarePen size={20} />
                   </button>
                 )}
-                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => setSettingsHubOpen(true)}>
+                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => { window.history.pushState({ ...(window.history.state || {}), pulseSettings: true }, '', '/settings/menu'); setSettingsHubOpen(true); }}>
                   <MoreVertical size={21} />
                 </button>
               </div>
@@ -4964,7 +4964,7 @@ function App() {
 
       <SettingsHub
         open={settingsHubOpen}
-        onClose={() => setSettingsHubOpen(false)}
+        onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
         username={profile?.username || user.uid.slice(0, 10)}
         email={user.email}
         followerCount={activeProfile?.followersCount ?? displayedFollowerUids.length}
