@@ -476,10 +476,11 @@ service cloud.firestore {
               'recipientUid', 'actorUid', 'type', 'relationshipId', 'createdAt', 'readAt'
             ])
             && request.resource.data.relationshipId == request.auth.uid + '_' + request.resource.data.recipientUid
-            && !exists(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
-            && existsAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
-            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followerUid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followingUid == request.resource.data.recipientUid
+            && notificationId == request.resource.data.relationshipId + '_follow'
+            && !exists(/databases/$(database)/documents/notifications/$(notificationId))
+            && exists(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId))
+            && get(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followerUid == request.auth.uid
+            && get(/databases/$(database)/documents/followRelationships/$(request.resource.data.relationshipId)).data.followingUid == request.resource.data.recipientUid
           )
           || (
             request.resource.data.type in [
