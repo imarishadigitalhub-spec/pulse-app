@@ -1255,9 +1255,19 @@ export type PulseAppearancePreferences = {
   accent: string;
 };
 
+export type PulseMediaPreferences = {
+  autoPlayVideos: boolean;
+  dataSaver: boolean;
+};
+
 export const DEFAULT_APPEARANCE_PREFERENCES: PulseAppearancePreferences = {
   theme: 'pulse',
   accent: '#3B82F6',
+};
+
+export const DEFAULT_MEDIA_PREFERENCES: PulseMediaPreferences = {
+  autoPlayVideos: true,
+  dataSaver: false,
 };
 
 export const DEFAULT_PRIVACY_PREFERENCES: PulsePrivacyPreferences = {
@@ -1381,6 +1391,42 @@ export async function updateAppearancePreferences(
   if (!Object.keys(update).length) return;
   await setDoc(doc(database(), 'users', uid, 'settings', 'appearance'), {
     ...update,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+
+export function watchMediaPreferences(
+  uid: string,
+  onPreferences: (preferences: PulseMediaPreferences) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'users', uid, 'settings', 'media'),
+    snapshot => onPreferences({
+      ...DEFAULT_MEDIA_PREFERENCES,
+      ...(snapshot.exists() ? snapshot.data() : {}),
+    } as PulseMediaPreferences),
+    error => onError?.(error),
+  );
+}
+
+export async function updateMediaPreferences(
+  uid: string,
+  preferences: Partial<PulseMediaPreferences>,
+): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before changing media preferences.');
+  }
+  if (preferences.autoPlayVideos !== undefined && typeof preferences.autoPlayVideos !== 'boolean') {
+    throw new Error('Video autoplay preference must be enabled or disabled.');
+  }
+  if (preferences.dataSaver !== undefined && typeof preferences.dataSaver !== 'boolean') {
+    throw new Error('Data Saver preference must be enabled or disabled.');
+  }
+  if (preferences.autoPlayVideos === undefined && preferences.dataSaver === undefined) return;
+  await setDoc(doc(database(), 'users', uid, 'settings', 'media'), {
+    ...preferences,
     updatedAt: serverTimestamp(),
   }, { merge: true });
 }
