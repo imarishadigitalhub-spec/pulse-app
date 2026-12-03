@@ -1929,7 +1929,16 @@ export async function publishPost(
     mediaType = contentType;
   }
 
-  await addDoc(collection(database(), 'posts'), {
+  // Validate the exact media metadata before asking Firestore to create the post.
+  // This catches a mismatched Cloudinary path/type separately from a Firestore denial.
+  if (file && (!mediaURL || !mediaPath || !mediaType)) {
+    throw new Error('PULSE uploaded the media but did not receive complete media details. Please try again.');
+  }
+  if (mediaPath && !mediaPath.startsWith(`postMedia/${uid}/`)) {
+    throw new Error('PULSE uploaded the image to an unexpected media path. The post was not published.');
+  }
+
+  const postDocument = {
     ownerUid: uid,
     authorName: organization?.name || author.displayName,
     authorUsername: organization?.slug || author.username,
@@ -1948,7 +1957,32 @@ export async function publishPost(
       : null,
     ...(postType === 'text' && presentation.cardStyle && presentation.cardStyle !== 'default' ? { cardStyle: presentation.cardStyle } : {}),
     ...(postType === 'text' && presentation.locationTag ? { locationTag: presentation.locationTag.slice(0, 120) } : {}),
-  });
+  };
+
+  try {
+    await addDoc(collection(database(), 'posts'), postDocument);
+  } catch (error) {
+    const firebaseError = error as { code?: string; message?: string };
+    const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
+    const projectId = database().app.options.projectId || 'unknown';
+    const mediaOwnerMatches = !mediaPath || mediaPath.startsWith(`postMedia/${uid}/`);
+    // Keep diagnostics useful without exposing media URLs, tokens, or private profile data.
+    console.error('[PULSE publish] Firestore post creation failed', {
+      code,
+      projectId,
+      postType,
+      authenticatedUidMatches: auth?.currentUser?.uid === uid,
+      hasMedia: Boolean(mediaURL),
+      mediaOwnerMatches,
+      mediaType,
+      fieldNames: Object.keys(postDocument),
+    });
+    throw new Error(
+      `PULSE uploaded your media, but Firestore could not save the post (${code}). `
+      + `Project: ${projectId}. Media path ownership check: ${mediaOwnerMatches ? 'passed' : 'failed'}. `
+      + 'No post was created. Please send this diagnostic message to support.',
+    );
+  }
 }
 
 
