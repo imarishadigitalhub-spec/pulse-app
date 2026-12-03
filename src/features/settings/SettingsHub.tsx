@@ -21,6 +21,7 @@ type Props = {
   onOpenOrganizationWorkspace: () => void;
   isPlatformAdmin: boolean;
   shareUrl: string;
+  isOwnProfile: boolean;
 };
 
 const sections: Array<{ id: Exclude<SettingsPage, 'menu' | 'home'>; title: string; detail: string; icon: typeof UserRound; keywords: string }> = [
@@ -51,7 +52,7 @@ function readPreference<T>(key: string, fallback: T): T {
 }
 
 export default function SettingsHub(props: Props) {
-  const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl } = props;
+  const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile } = props;
   const [page, setPage] = useState<SettingsPage>('menu');
   const [search, setSearch] = useState('');
   const [theme, setTheme] = useState<'pulse' | 'dark' | 'light'>(() => readPreference('theme', 'pulse'));
@@ -112,9 +113,9 @@ export default function SettingsHub(props: Props) {
     <div className="pulse-settings-overlay" role="dialog" aria-modal="true" aria-label="PULSE settings">
       {page === 'menu' ? (
         <><button className="pulse-settings-scrim" aria-label="Close menu" onClick={onClose}/><section className="pulse-settings-sheet"><div className="pulse-settings-sheet-handle"/><div className="pulse-settings-sheet-head"><strong>Profile options</strong><button onClick={onClose} aria-label="Close"><X size={20}/></button></div>
-          {row('Settings and privacy', 'Account, privacy, notifications and appearance', Settings2, () => navigate('home'))}
-          {row('PULSE+ & Verification Badges', 'Plans and account verification', BadgeCheck, () => navigate('subscription'))}
-          {row('Monetization & Earnings', 'Creator tools and payout information', Wallet, () => navigate('monetization'))}
+          {isOwnProfile && row('Settings and privacy', 'Account, privacy, notifications and appearance', Settings2, () => navigate('home'))}
+          {isOwnProfile && row('PULSE+ & Verification Badges', 'Plans and account verification', BadgeCheck, () => navigate('subscription'))}
+          {isOwnProfile && row('Monetization & Earnings', 'Creator tools and payout information', Wallet, () => navigate('monetization'))}
           {row('Share profile', 'Share your PULSE profile link', Share2, () => void shareProfile())}
         </section></>
       ) : (
