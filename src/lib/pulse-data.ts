@@ -988,6 +988,7 @@ export type PulsePost = {
   quotedAuthorUsername?: string;
   quotedCaption?: string;
   createdAt?: unknown;
+  repostedAt?: unknown;
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
@@ -2368,7 +2369,11 @@ export function watchMemberReposts(
         if (!postRef) return null;
         const postSnapshot = await getDoc(postRef);
         if (!postSnapshot.exists()) return null;
-        return { id: postSnapshot.id, ...postSnapshot.data() } as PulsePost;
+        return {
+          id: postSnapshot.id,
+          ...postSnapshot.data(),
+          repostedAt: repost.data().createdAt,
+        } as PulsePost;
       })).then(items => {
         if (!active || requestId !== latestRequest) return;
         const millis = (value: unknown): number => {
@@ -2380,7 +2385,7 @@ export function watchMemberReposts(
           return 0;
         };
         onPosts(items.filter((item): item is PulsePost => Boolean(item))
-          .sort((a, b) => millis(b.createdAt) - millis(a.createdAt)));
+          .sort((a, b) => millis(b.repostedAt ?? b.createdAt) - millis(a.repostedAt ?? a.createdAt)));
       }).catch(error => {
         if (active && requestId === latestRequest) {
           onError?.(error instanceof Error ? error : new Error('Could not load repost history.'));
