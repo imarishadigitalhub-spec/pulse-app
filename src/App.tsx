@@ -121,6 +121,8 @@ import OrganizationDirectory from './features/organizations/OrganizationDirector
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
 import OrganizationReviewQueue from './features/organizations/OrganizationReviewQueue';
+import SettingsHub from './features/settings/SettingsHub';
+import VerifiedBadge, { type VerificationTier } from './features/settings/VerifiedBadge';
 
 
 type Tab = 'Chats' | 'Explore' | 'Create' | 'Activity' | 'Profile';
@@ -782,7 +784,7 @@ function App() {
 
   const [conversationSearch, setConversationSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'pinned'>('all');
-  const [profileSettingsOpen, setProfileSettingsOpen] = useState(false);
+  const [settingsHubOpen, setSettingsHubOpen] = useState(false);
   const [showNewChat, setShowNewChat] = useState(false);
 
   const [sending, setSending] = useState(false);
@@ -933,7 +935,7 @@ function App() {
       // Close transient account UI before allowing the browser to leave PULSE.
       if (accountMenuOpen) setAccountMenuOpen(false);
       if (showNewChat) setShowNewChat(false);
-      if (profileSettingsOpen) setProfileSettingsOpen(false);
+      if (settingsHubOpen) setSettingsHubOpen(false);
     }
 
     window.addEventListener('popstate', handleBrowserBack);
@@ -947,7 +949,7 @@ function App() {
     appearanceOpen,
     accountMenuOpen,
     showNewChat,
-    profileSettingsOpen,
+    settingsHubOpen,
   ]);
 
   useEffect(() => {
@@ -2363,14 +2365,14 @@ function App() {
     }
   }
 
-  async function toggleDiscoverability() {
+  async function toggleDiscoverability(nextValue?: boolean) {
     if (!user || !profile || privacyBusy) return;
 
     setPrivacyBusy(true);
     setError('');
 
     try {
-      await setDiscoverability(user.uid, !profile.discoverable);
+      await setDiscoverability(user.uid, typeof nextValue === 'boolean' ? nextValue : !profile.discoverable);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Privacy setting could not be updated.');
     } finally {
@@ -4779,69 +4781,17 @@ function App() {
                     setEditBio(profile?.bio ?? '');
                     setEditLocation(profile?.location ?? '');
                     setEditingProfile(true);
-                    setProfileSettingsOpen(true);
                   }}>
                     <SquarePen size={20} />
                   </button>
                 )}
-                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => setProfileSettingsOpen(value => !value)}>
+                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => setSettingsHubOpen(true)}>
                   <MoreVertical size={21} />
                 </button>
               </div>
             </header>
 
-            {isViewingOwnProfile && (
-              <section className="pulse-profile-settings">
-                <button type="button" className="pulse-profile-settings-trigger" aria-expanded={profileSettingsOpen} onClick={() => setProfileSettingsOpen(value => !value)}>
-                  <span><strong><Settings size={17} /> Profile settings</strong><small>Edit your details, photo and discoverability</small></span>
-                  <ChevronDown size={18} className={profileSettingsOpen ? 'pulse-chevron-open' : ''} />
-                </button>
-                {profileSettingsOpen && (
-                  <div className="pulse-profile-settings-content">
-                    {isPlatformAdmin && organizationReviewOpen && (
-                      <OrganizationReviewQueue uid={user.uid} onBack={() => setOrganizationReviewOpen(false)} />
-                    )}
-                    {isPlatformAdmin && (
-                      <div className="pulse-settings-card pulse-org-settings-card">
-                        <div className="pulse-settings-heading"><div><strong>Organization verification</strong><p>Review registration evidence and approve legitimate organization identities.</p></div></div>
-                        <button type="button" onClick={() => setOrganizationReviewOpen(true)}>Open verification queue</button>
-                      </div>
-                    )}
-                    <div className="pulse-settings-card pulse-org-settings-card">
-                      <div className="pulse-settings-heading"><div><strong>Organization pages</strong><p>Manage your PBO, community, business or publisher identity.</p></div></div>
-                      <button type="button" onClick={openOrganizationWorkspace}>Open organization workspace</button>
-                    </div>
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><div><strong>Edit your profile</strong><p>Update your display name, username and biography.</p></div></div>
-                      {!editingProfile ? (
-                        <button onClick={() => {
-                          setEditDisplayName(profile?.displayName ?? displayName);
-                          setEditUsername(profile?.username ?? '');
-                          setEditBio(profile?.bio ?? '');
-                          setEditLocation(profile?.location ?? '');
-                          setEditingProfile(true);
-                        }}>Edit profile details</button>
-                      ) : (
-                        <form className="pulse-profile-edit-form" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
-                          <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
-                          <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
-                          <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
-                          <label>Location<input value={editLocation} onChange={event => setEditLocation(event.target.value)} maxLength={80} placeholder="e.g. Mombasa, Kenya" /></label>
-                          <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
-                        </form>
-                      )}
-                    </div>
-                    <div className="pulse-settings-card">
-                      <div className="pulse-settings-heading"><ShieldCheck size={20} /><div><strong>Discoverability</strong><p>Control whether other PULSE members can find your public profile.</p></div></div>
-                      <button className={`pulse-privacy-toggle ${profile?.discoverable ? 'enabled' : ''}`} onClick={() => void toggleDiscoverability()} disabled={privacyBusy || !profile} aria-pressed={Boolean(profile?.discoverable)}>
-                        <span>{profile?.discoverable ? 'Discoverable' : 'Hidden from Explore'}</span><span className="pulse-toggle-track"><i /></span>
-                      </button>
-                      <p className="pulse-privacy-explanation">{profile?.discoverable ? 'Your public profile can be found by other members. Your email address remains private.' : 'Your profile is excluded from member discovery. You can turn discoverability back on at any time.'}</p>
-                    </div>
-                  </div>
-                )}
-              </section>
-            )}
+
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
@@ -4904,7 +4854,15 @@ function App() {
 
               <div className="pulse-profile-name-line">
                 <h1>{activeProfile?.displayName || displayName}</h1>
-                {Boolean((activeProfile as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified) && <BadgeCheck size={20} className="pulse-profile-verified" aria-label="Verified account" />}
+                {(() => {
+                  const verificationTier = (activeProfile as (PublicProfile & { verificationTier?: string; isVerified?: boolean }) | null)?.verificationTier;
+                  const validTier = ['individual', 'business', 'pbo', 'government'].includes(verificationTier || '');
+                  return validTier
+                    ? <VerifiedBadge type={verificationTier as VerificationTier} size={20} />
+                    : Boolean((activeProfile as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified)
+                      ? <BadgeCheck size={20} className="pulse-profile-verified" aria-label="Verified account" />
+                      : null;
+                })()}
               </div>
               <p className="pulse-profile-username">@{activeProfile?.username || profile?.username || user.uid.slice(0, 10)}</p>
               {activeProfile?.bio && <p className="pulse-profile-bio">{activeProfile.bio}</p>}
@@ -5006,6 +4964,39 @@ function App() {
         )}
       </main>
 
+      <SettingsHub
+        open={settingsHubOpen}
+        onClose={() => setSettingsHubOpen(false)}
+        username={profile?.username || user.uid.slice(0, 10)}
+        email={user.email}
+        followerCount={activeProfile?.followersCount ?? displayedFollowerUids.length}
+        discoverable={Boolean(profile?.discoverable)}
+        onDiscoverabilityChange={value => void toggleDiscoverability(value)}
+        onEditProfile={() => {
+          setEditDisplayName(profile?.displayName ?? displayName);
+          setEditUsername(profile?.username ?? '');
+          setEditBio(profile?.bio ?? '');
+          setEditLocation(profile?.location ?? '');
+          setSettingsHubOpen(false);
+          setEditingProfile(true);
+        }}
+        onOpenOrganizationWorkspace={openOrganizationWorkspace}
+        isPlatformAdmin={isPlatformAdmin}
+        isOwnProfile={isViewingOwnProfile}
+        shareUrl={`${window.location.origin}${window.location.pathname}?profile=${activeProfile?.uid || user.uid}`}
+      />
+      {editingProfile && isViewingOwnProfile && (
+        <div className="pulse-profile-edit-overlay" role="dialog" aria-modal="true" aria-label="Edit profile">
+          <form className="pulse-profile-edit-modal" onSubmit={event => { event.preventDefault(); void saveProfile(); }}>
+            <header><strong>Edit profile</strong><button type="button" onClick={() => setEditingProfile(false)} aria-label="Close edit profile"><X size={20}/></button></header>
+            <label>Display name<input value={editDisplayName} onChange={event => setEditDisplayName(event.target.value)} maxLength={60} required /></label>
+            <label>Username<input value={editUsername} onChange={event => setEditUsername(event.target.value)} maxLength={30} required /></label>
+            <label>Bio<textarea value={editBio} onChange={event => setEditBio(event.target.value)} maxLength={160} rows={3} /><small>{editBio.length}/160</small></label>
+            <label>Location<input value={editLocation} onChange={event => setEditLocation(event.target.value)} maxLength={80} placeholder="e.g. Mombasa, Kenya" /></label>
+            <div className="pulse-profile-actions"><button type="button" onClick={() => setEditingProfile(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? 'Saving…' : 'Save profile'}</button></div>
+          </form>
+        </div>
+      )}
       {!(activeTab === 'Chats' && selectedId) && (
       <nav className="pulse-bottom-nav" aria-label="Main navigation">
         {tabs.map(({ label, icon: Icon }) => (
