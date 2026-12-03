@@ -1,5 +1,3 @@
-import { ShieldCheck, Check } from 'lucide-react';
-
 export type VerificationTier = 'individual' | 'business' | 'pbo' | 'government';
 
 const tierStyles: Record<VerificationTier, { label: string; color: string; shape: string }> = {
