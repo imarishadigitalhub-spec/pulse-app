@@ -149,6 +149,22 @@ export default function SettingsHub(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, premiumPrompt, onClose]);
 
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const estimate = await navigator.storage?.estimate?.();
+        if (!active) return;
+        if (!estimate || typeof estimate.usage !== 'number') { setCacheUsage('Unavailable on this browser'); return; }
+        const mb = estimate.usage / (1024 * 1024);
+        setCacheUsage(mb < 1 ? `${Math.round(estimate.usage / 1024)} KB` : `${mb.toFixed(1)} MB`);
+      } catch {
+        if (active) setCacheUsage('Unavailable on this browser');
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return query ? sections.filter(item => (item.title + ' ' + item.detail + ' ' + item.keywords).toLowerCase().includes(query)) : sections;
@@ -168,7 +184,6 @@ export default function SettingsHub(props: Props) {
       setCacheUsage(mb < 1 ? `${Math.round(estimate.usage / 1024)} KB` : `${mb.toFixed(1)} MB`);
     } catch { setCacheUsage('Unavailable on this browser'); }
   };
-  useEffect(() => { void refreshCacheUsage(); }, []);
   const clearAppCache = async () => {
     if (!('caches' in window) || clearingCache) {
       window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Offline cache clearing is not supported by this browser.' }));
