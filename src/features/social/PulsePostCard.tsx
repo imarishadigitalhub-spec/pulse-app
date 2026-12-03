@@ -1,0 +1,129 @@
+import type { ReactNode } from 'react';
+import { BadgeCheck, MapPin, UserPlus } from 'lucide-react';
+import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
+import PostActions from './PostActions';
+import PostRichText from './PostRichText';
+import ImageCarousel from './ImageCarousel';
+import LinkPreview from './LinkPreview';
+import PostInteractiveContent from './PostInteractiveContent';
+import VerifiedBadge, { type VerificationTier } from '../settings/VerifiedBadge';
+
+type Props = {
+  post: PulsePost;
+  uid: string;
+  viewerName: string;
+  viewerUsername: string;
+  author?: PublicProfile | null;
+  avatar: ReactNode;
+  following: boolean;
+  className?: string;
+  repostContext?: string;
+  isPinned?: boolean;
+  onOpenAuthor: () => void;
+  onFollow?: () => void;
+  onOpenDetail: () => void;
+  onOpenImage: (url: string) => void;
+  onHashtag: (tag: string) => void;
+  onMention: (username: string) => void;
+  onMoreOptions: () => void;
+  onSwipeDM?: () => void;
+};
+
+function timestampLabel(value: unknown): string {
+  if (!value || typeof value !== 'object') return '';
+  const timestamp = value as { toDate?: () => Date };
+  if (typeof timestamp.toDate !== 'function') return '';
+  return timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+export default function PulsePostCard({
+  post, uid, viewerName, viewerUsername, author, avatar, following,
+  className = '', repostContext, isPinned = false, onOpenAuthor, onFollow,
+  onOpenDetail, onOpenImage, onHashtag, onMention, onMoreOptions, onSwipeDM,
+}: Props) {
+  const verifiedAuthor = author as (PublicProfile & {
+    isVerified?: boolean;
+    verificationTier?: string;
+  }) | null | undefined;
+  const tier = verifiedAuthor?.verificationTier;
+  const validTier = ['individual', 'business', 'pbo', 'government'].includes(tier || '');
+  const firstLink = post.caption.match(/https:\/\/[^\\s<>"']+/i)?.[0];
+
+  return (
+    <article
+      className={`pulse-post-card pulse-post-card-x ${className}`}
+      id={`pulse-post-${post.id}`}
+      role="group"
+      tabIndex={0}
+      aria-label={`Open post by ${post.authorName || 'PULSE member'}`}
+      onClick={event => {
+        if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return;
+        onOpenDetail();
+      }}
+      onKeyDown={event => {
+        if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
+          event.preventDefault();
+          onOpenDetail();
+        }
+      }}
+    >
+      {repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
+      {isPinned && <div className="pulse-post-pinned-context">📌 Pinned</div>}
+      <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile" onClick={onOpenAuthor}>
+        {avatar}
+      </button>
+      <div className="pulse-post-main">
+        <div className="pulse-post-x-header">
+          <button type="button" className="pulse-post-author-button" onClick={onOpenAuthor}>
+            <strong>{post.authorName || 'PULSE member'}</strong>
+            {validTier ? <VerifiedBadge type={tier as VerificationTier} size={16} /> : verifiedAuthor?.isVerified ? <BadgeCheck size={15} className="pulse-profile-verified" /> : null}
+            <span>@{post.authorUsername || 'member'}</span>
+          </button>
+          <span className="pulse-post-dot">·</span>
+          <time>{timestampLabel(post.createdAt) || 'Recently'}</time>
+          {author && author.uid !== uid && !following && onFollow && (
+            <button type="button" className="pulse-post-follow" onClick={onFollow} aria-label={`Follow ${author.displayName}`}>
+              <UserPlus size={13} aria-hidden="true" /> Follow
+            </button>
+          )}
+          {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
+          <button type="button" className="pulse-post-more" aria-label="More post options" onClick={onMoreOptions}>···</button>
+        </div>
+        {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
+        {post.caption && (
+          <div className={`pulse-post-caption-wrap pulse-text-card-${post.cardStyle || 'default'}`}>
+            <p className="pulse-post-caption">
+              <PostRichText text={post.caption} onHashtag={onHashtag} onMention={onMention} />
+            </p>
+          </div>
+        )}
+        {firstLink && <LinkPreview url={firstLink} />}
+        {post.quotedPostId && (
+          <div className="pulse-quoted-post">
+            <small>Quoted post</small>
+            <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
+            <p>{post.quotedCaption || 'Original post'}</p>
+          </div>
+        )}
+        {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
+          <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={onOpenImage} />
+        ) : post.postType === 'image' && post.mediaURL ? (
+          <button type="button" className="pulse-post-image-open" onClick={() => onOpenImage(post.mediaURL!)} aria-label="Expand photo">
+            <img className="pulse-post-media" src={post.mediaURL} alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
+          </button>
+        ) : null}
+        {post.postType === 'video' && post.mediaURL && (
+          <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL} controls playsInline preload="metadata" />
+        )}
+        {(post.postType === 'poll' || post.postType === 'event') && (
+          <PostInteractiveContent postId={post.id} uid={uid} postType={post.postType}
+            pollOptions={post.pollOptions} pollEndsAt={post.pollEndsAt} eventDate={post.eventDate} eventLocation={post.eventLocation} />
+        )}
+        <PostActions postId={post.id} uid={uid} ownerUid={post.ownerUid}
+          authorName={viewerName} authorUsername={viewerUsername}
+          postAuthorName={post.authorName} postAuthorUsername={post.authorUsername}
+          postCaption={post.caption} onSwipeDM={onSwipeDM} onOpenDetail={onOpenDetail} />
+      </div>
+    </article>
+  );
+}
