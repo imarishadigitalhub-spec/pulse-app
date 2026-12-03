@@ -1471,6 +1471,7 @@ function App() {
       return;
     }
     const targetUid = viewedProfile?.uid ?? user.uid;
+    setProfileRepostPosts([]);
     let active = true;
     const unsubscribe = watchMemberReposts(
       targetUid,
