@@ -8658,3 +8658,178 @@ html[data-pulse-theme="light"] .pulse-settings-export {
 html[data-pulse-theme="light"] .pulse-settings-export p {
   color: #526176;
 }
+
+
+/* Settings polish: edge-to-edge X-style layout, readable copy and clean rows. */
+.pulse-settings-overlay,
+.pulse-settings-screen {
+  border-radius: 0;
+}
+.pulse-settings-screen {
+  width: 100vw;
+  max-width: none;
+  min-height: 100dvh;
+}
+.pulse-settings-header {
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+}
+.pulse-settings-scroll {
+  padding-top: 12px;
+}
+.pulse-settings-account-summary {
+  border-bottom: 0;
+  padding-bottom: 14px;
+}
+.pulse-settings-scroll h2 {
+  margin-top: 12px;
+  margin-bottom: 10px;
+  font-size: clamp(22px, 3vw, 25px);
+  line-height: 1.25;
+  color: #ffffff;
+}
+.pulse-settings-intro {
+  color: #c0ccdc;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.pulse-settings-row,
+.pulse-settings-info-row,
+.pulse-settings-control-row {
+  border-bottom: 0;
+}
+.pulse-settings-row {
+  min-height: 72px;
+  padding: 14px 20px;
+  gap: 14px;
+}
+.pulse-settings-row-copy strong,
+.pulse-settings-control-row strong {
+  color: #f7f9ff;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.pulse-settings-row-copy small,
+.pulse-settings-row-extra,
+.pulse-settings-control-row small,
+.pulse-settings-note,
+.pulse-settings-choice-list small,
+.pulse-settings-soon {
+  color: #b8c6d9;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.pulse-settings-info-row {
+  align-items: flex-start;
+  min-height: 54px;
+  padding: 14px 20px;
+  gap: 18px;
+  color: #d0d9e7;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pulse-settings-info-row strong {
+  max-width: 58%;
+  color: #f5f7fc;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.pulse-settings-control-row {
+  min-height: 78px;
+  padding: 15px 20px;
+}
+.pulse-settings-control-row > span {
+  flex: 1;
+}
+.pulse-settings-section-label {
+  color: #a9bad1;
+  font-size: 11px;
+}
+.pulse-settings-choice-list {
+  color: #f3f6fc;
+  font-size: 14px;
+}
+.pulse-settings-choice-list > span {
+  border-bottom: 0;
+  padding: 14px 0;
+  line-height: 1.5;
+}
+.pulse-settings-note {
+  margin-top: 18px;
+  margin-bottom: 18px;
+}
+.pulse-settings-theme-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-left: 16px;
+  margin-right: 16px;
+}
+.pulse-settings-theme-grid > button {
+  min-width: 0;
+  min-height: 130px;
+  padding: 11px;
+}
+.pulse-settings-theme-grid strong {
+  font-size: 12px;
+}
+.pulse-settings-theme-grid small {
+  color: #b8c6d9;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.pulse-settings-accent-single {
+  grid-template-columns: minmax(0, 240px);
+}
+.pulse-settings-accent-single > button {
+  min-height: 48px;
+  color: #f5f8ff;
+  font-size: 13px;
+}
+.pulse-settings-accent-single > button svg {
+  color: #70b2ff;
+}
+.pulse-settings-search input::placeholder {
+  color: #b1bfd2;
+  opacity: 1;
+}
+.pulse-settings-row:focus-visible,
+.pulse-settings-back:focus-visible,
+.pulse-settings-clear:focus-visible,
+.pulse-settings-toggle:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .pulse-settings-screen {
+    width: 100vw;
+    height: 100dvh;
+    min-height: 100dvh;
+  }
+  .pulse-settings-header {
+    min-height: 62px;
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .pulse-settings-scroll {
+    padding-bottom: max(42px, env(safe-area-inset-bottom));
+  }
+  .pulse-settings-theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .pulse-settings-theme-grid > button {
+    min-height: 125px;
+  }
+  .pulse-settings-info-row {
+    gap: 12px;
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .pulse-settings-info-row strong {
+    max-width: 54%;
+  }
+  .pulse-settings-intro {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+}
