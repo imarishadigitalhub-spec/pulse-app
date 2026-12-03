@@ -39,7 +39,7 @@ const SW: Record<string, string> = {
 
   'Data Saver':'Okoa Data',
   'Reduce automatic playback and media preloading in the short-video feed.':'Punguza uchezaji wa moja kwa moja na upakiaji wa video mapema kwenye mtiririko wa video fupi.',
-  'App storage estimate':'Makadirio ya hifadhi ya programu',
+  'Site storage used':'Matumizi ya hifadhi ya tovuti',
   'Clearing offline cache…':'Inafuta akiba ya matumizi bila intaneti…',
   'Clear offline app cache':'Futa akiba ya programu nje ya mtandao',
   'This clears PULSE service-worker offline asset caches only. It does not delete account data, uploaded media or browser cookies.':'Hii hufuta akiba ya faili za PULSE za matumizi bila intaneti pekee. Haifuti data ya akaunti, media ulizopakia wala vidakuzi vya kivinjari.',
