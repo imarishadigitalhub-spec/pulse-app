@@ -4775,7 +4775,6 @@ function App() {
                   />
                 ) : (
                   <OrganizationDirectory
-                    onCreate={() => setOrganizationWorkspaceOpen(true)}
                     onSelect={organization => setSelectedOrganization(organization)}
                   />
                 )}
