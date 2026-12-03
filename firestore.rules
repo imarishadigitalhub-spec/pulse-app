@@ -412,6 +412,13 @@ service cloud.firestore {
               && (!request.resource.data.keys().hasAny(['reposts']) || request.resource.data.reposts is bool)
               && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
             )
+            || (
+              settingId == 'appearance'
+              && request.resource.data.keys().hasOnly(['theme', 'accent', 'updatedAt'])
+              && (!request.resource.data.keys().hasAny(['theme']) || request.resource.data.theme in ['pulse', 'dark', 'light', 'system'])
+              && (!request.resource.data.keys().hasAny(['accent']) || request.resource.data.accent.matches('^#[0-9A-Fa-f]{6}))
+              && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
+            )
           );
 
         allow delete: if isOwner(uid);
