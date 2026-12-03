@@ -47,7 +47,7 @@ export default function PulsePostCard({
   }) | null | undefined;
   const tier = verifiedAuthor?.verificationTier;
   const validTier = ['individual', 'business', 'pbo', 'government'].includes(tier || '');
-  const firstLink = post.caption.match(/https:\/\/[^\\s<>"']+/i)?.[0];
+  const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
 
   return (
     <article
