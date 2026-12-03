@@ -416,7 +416,7 @@ service cloud.firestore {
               settingId == 'appearance'
               && request.resource.data.keys().hasOnly(['theme', 'accent', 'updatedAt'])
               && (!request.resource.data.keys().hasAny(['theme']) || request.resource.data.theme in ['pulse', 'dark', 'light', 'system'])
-              && (!request.resource.data.keys().hasAny(['accent']) || request.resource.data.accent.matches('^#[0-9A-Fa-f]{6}))
+              && (!request.resource.data.keys().hasAny(['accent']) || request.resource.data.accent in ['#3B82F6', '#10B981', '#F59E0B', '#F43F5E', '#8B5CF6', '#06B6D4'])
               && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
             )
           );
