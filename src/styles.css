@@ -8588,30 +8588,42 @@ html[data-pulse-theme="light"] .pulse-settings-row,
 html[data-pulse-theme="light"] .pulse-settings-intro {
   color: #334155;
 }
-html[data-pulseHighContrast="true"] body,
-html[data-pulseHighContrast="true"] button,
-html[data-pulseHighContrast="true"] input,
-html[data-pulseHighContrast="true"] select,
-html[data-pulseHighContrast="true"] textarea {
+html[data-pulse-high-contrast="true"] body,
+html[data-pulse-high-contrast="true"] button,
+html[data-pulse-high-contrast="true"] input,
+html[data-pulse-high-contrast="true"] select,
+html[data-pulse-high-contrast="true"] textarea {
   text-shadow: none;
 }
-html[data-pulseHighContrast="true"] button,
-html[data-pulseHighContrast="true"] input,
-html[data-pulseHighContrast="true"] select,
-html[data-pulseHighContrast="true"] textarea,
-html[data-pulseHighContrast="true"] a {
+html[data-pulse-high-contrast="true"] button,
+html[data-pulse-high-contrast="true"] input,
+html[data-pulse-high-contrast="true"] select,
+html[data-pulse-high-contrast="true"] textarea,
+html[data-pulse-high-contrast="true"] a {
   outline-offset: 3px;
 }
-html[data-pulseHighContrast="true"] .pulse-settings-row,
-html[data-pulseHighContrast="true"] .pulse-settings-control-row,
-html[data-pulseHighContrast="true"] .pulse-settings-info-row {
+html[data-pulse-high-contrast="true"] .pulse-settings-row,
+html[data-pulse-high-contrast="true"] .pulse-settings-control-row,
+html[data-pulse-high-contrast="true"] .pulse-settings-info-row {
   border-color: currentColor;
 }
-html[data-pulseReducedMotion="true"] *,
-html[data-pulseReducedMotion="true"] *::before,
-html[data-pulseReducedMotion="true"] *::after {
+html[data-pulse-reduced-motion="true"] *,
+html[data-pulse-reduced-motion="true"] *::before,
+html[data-pulse-reduced-motion="true"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+html[data-pulse-theme="dark"] body,
+html[data-pulse-theme="dark"] #root,
+html[data-pulse-theme="dark"] .app-shell {
+  background: #000;
+}
+html[data-pulse-theme="dark"] .sidebar,
+html[data-pulse-theme="dark"] .pulse-settings-screen,
+html[data-pulse-theme="dark"] .pulse-settings-sheet {
+  background: #050505;
+  border-color: #242424;
 }
