@@ -1134,7 +1134,13 @@ function App() {
           watchMyOrganizations(
             user.uid,
             value => { if (active) setMyOrganizations(value); },
-            err => { if (active) setError('Organizations: ' + err.message); },
+            err => {
+              if (active) {
+                // Background organization loading must not replace a more
+                // actionable post-publishing error in the shared app banner.
+                setError(current => current || ('Organizations: ' + err.message));
+              }
+            },
           ),
         );
         subscriptions.push(

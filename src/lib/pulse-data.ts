@@ -316,9 +316,18 @@ export function watchMyOrganizations(
   return onSnapshot(
     membershipsQuery,
     snapshot => {
+      // collectionGroup('members') searches every subcollection named "members",
+      // not only organizations/{organizationId}/members/{uid}. Ignore unrelated
+      // group/chat membership records before attempting to read an organization.
       void Promise.all(snapshot.docs.map(async membership => {
-        const organizationId = membership.ref.parent.parent?.id;
-        if (!organizationId) return null;
+        const segments = membership.ref.path.split('/');
+        if (
+          segments.length !== 4
+          || segments[0] !== 'organizations'
+          || segments[2] !== 'members'
+          || segments[3] !== uid
+        ) return null;
+        const organizationId = segments[1];
         const organizationSnapshot = await getDoc(doc(database(), 'organizations', organizationId));
         return organizationSnapshot.exists()
           ? ({
@@ -376,9 +385,17 @@ export function watchMyOrganizationInvitations(
   return onSnapshot(
     invitationsQuery,
     snapshot => {
+      // Invitations use the same collection-group query and therefore need
+      // the same exact-path guard as active organization memberships.
       void Promise.all(snapshot.docs.map(async item => {
-        const organizationId = item.ref.parent.parent?.id;
-        if (!organizationId) return null;
+        const segments = item.ref.path.split('/');
+        if (
+          segments.length !== 4
+          || segments[0] !== 'organizations'
+          || segments[2] !== 'members'
+          || segments[3] !== uid
+        ) return null;
+        const organizationId = segments[1];
         const organization = await getDoc(doc(database(), 'organizations', organizationId));
         if (!organization.exists()) return null;
         return {
