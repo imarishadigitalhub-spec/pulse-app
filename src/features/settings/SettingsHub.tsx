@@ -3,8 +3,7 @@ import {
   ArrowLeft, Search, ChevronRight, UserRound, Shield, LockKeyhole, Bell,
   BadgeCheck, Wallet, MessageCircle, Palette, Accessibility, Database,
   Moon, Sun, Sparkles, Building2, Users, Landmark, Share2, X, Check,
-  Smartphone, Globe2, Eye, EyeOff, CreditCard, Gift, Video, Megaphone,
-  Languages, Download, SlidersHorizontal, CircleHelp, Settings2,
+  Gift, Megaphone, Languages, Download, Settings2,
 } from 'lucide-react';
 
 type SettingsPage = 'menu' | 'home' | 'account' | 'security' | 'privacy' | 'notifications' | 'subscription' | 'monetization' | 'chat' | 'appearance' | 'accessibility' | 'storage';
@@ -57,7 +56,7 @@ export default function SettingsHub(props: Props) {
   const [search, setSearch] = useState('');
   const [theme, setTheme] = useState<'pulse' | 'dark' | 'light'>(() => readPreference('theme', 'pulse'));
   const [accent, setAccent] = useState(() => readPreference('accent', '#3B82F6'));
-  const [isPulsePlus, setIsPulsePlus] = useState(() => readPreference('pulsePlus', false));
+  const [isPulsePlus] = useState(() => readPreference('pulsePlus', false));
   const [language, setLanguage] = useState(() => readPreference('language', 'English'));
   const [dataSaver, setDataSaver] = useState(() => readPreference('dataSaver', false));
   const [dmAllowed, setDmAllowed] = useState(() => readPreference('dmAllowed', true));
