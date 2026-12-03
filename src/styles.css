@@ -8833,3 +8833,107 @@ html[data-pulse-theme="light"] .pulse-settings-export p {
     margin-right: 18px;
   }
 }
+
+
+/* Final Settings finish: consistent, separator-free, edge-to-edge surfaces. */
+.pulse-settings-scroll h2 {
+  padding: 0 20px 4px;
+  letter-spacing: -0.55px;
+}
+.pulse-settings-scroll h3 {
+  margin: 26px 20px 10px;
+  color: #f5f8ff;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -.15px;
+}
+.pulse-settings-account-summary,
+.pulse-settings-row,
+.pulse-settings-info-row,
+.pulse-settings-control-row,
+.pulse-settings-choice-list > span,
+.pulse-settings-admin-link {
+  border: 0 !important;
+  border-bottom: 0 !important;
+  box-shadow: none;
+}
+.pulse-settings-admin-link {
+  border-top: 0 !important;
+}
+.pulse-settings-row {
+  border-radius: 0;
+  transition: background .16s ease, transform .16s ease;
+}
+.pulse-settings-row:hover,
+.pulse-settings-row:focus-visible {
+  background: rgba(148, 163, 184, .075);
+}
+.pulse-settings-info-row,
+.pulse-settings-control-row {
+  background: transparent;
+}
+.pulse-settings-control-row {
+  gap: 20px;
+}
+.pulse-settings-control-row > span {
+  gap: 6px;
+}
+.pulse-settings-choice-list > span {
+  padding: 15px 0;
+}
+.pulse-settings-section-label {
+  padding-top: 25px;
+  letter-spacing: 1.15px;
+}
+.pulse-settings-accent-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 16px 24px;
+}
+.pulse-settings-accent-grid > button {
+  min-height: 50px;
+  border-radius: 12px;
+  background: rgba(21, 32, 49, .72);
+  font-size: 12px;
+  transition: border-color .16s ease, background .16s ease;
+}
+.pulse-settings-accent-grid > button.selected {
+  border-color: #60a5fa;
+  background: rgba(59, 130, 246, .13);
+}
+.pulse-settings-accent-grid > button:focus-visible,
+.pulse-settings-theme-grid > button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+.pulse-settings-theme-grid > button {
+  border-radius: 14px;
+  background: rgba(17, 28, 44, .9);
+}
+.pulse-settings-theme-grid > button.selected {
+  background: rgba(59, 130, 246, .12);
+}
+.pulse-settings-search {
+  border-color: rgba(148, 163, 184, .24);
+  background: #141f30;
+}
+.pulse-settings-row-icon {
+  border-radius: 50%;
+}
+.pulse-settings-toggle {
+  cursor: pointer;
+}
+@media (max-width: 680px) {
+  .pulse-settings-scroll h2 {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .pulse-settings-scroll h3 {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+  .pulse-settings-accent-grid {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+}
