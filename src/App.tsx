@@ -965,6 +965,29 @@ function App() {
     });
   }, []);
 
+  // Open shared member profiles from their shareable ?profile=UID link.
+  useEffect(() => {
+    if (!user?.uid) return;
+    const sharedProfileUid = new URLSearchParams(window.location.search).get('profile');
+    if (!sharedProfileUid) return;
+    if (sharedProfileUid === user.uid) {
+      setViewedProfile(null);
+      setActiveTab('Profile');
+      return;
+    }
+    let active = true;
+    const unsubscribe = watchProfile(
+      sharedProfileUid,
+      value => {
+        if (!active) return;
+        if (value) { setViewedProfile(value); setActiveTab('Profile'); }
+        else setError('This shared PULSE profile is unavailable.');
+      },
+      err => { if (active) setError('Could not open shared profile: ' + err.message); },
+    );
+    return () => { active = false; unsubscribe(); };
+  }, [user?.uid]);
+
   // Each signed-in device maintains its own Realtime Database connection.
   useEffect(() => {
     if (!user) return;
@@ -4973,6 +4996,7 @@ function App() {
         discoverable={Boolean(profile?.discoverable)}
         onDiscoverabilityChange={value => void toggleDiscoverability(value)}
         onEditProfile={() => {
+          if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/');
           setEditDisplayName(profile?.displayName ?? displayName);
           setEditUsername(profile?.username ?? '');
           setEditBio(profile?.bio ?? '');
@@ -4980,10 +5004,10 @@ function App() {
           setSettingsHubOpen(false);
           setEditingProfile(true);
         }}
-        onOpenOrganizationWorkspace={openOrganizationWorkspace}
+        onOpenOrganizationWorkspace={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); openOrganizationWorkspace(); }}
         isPlatformAdmin={isPlatformAdmin}
         isOwnProfile={isViewingOwnProfile}
-        onOpenVerificationQueue={() => { setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
+        onOpenVerificationQueue={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
         shareUrl={`${window.location.origin}${window.location.pathname}?profile=${activeProfile?.uid || user.uid}`}
       />
       {organizationReviewOpen && isPlatformAdmin && (
