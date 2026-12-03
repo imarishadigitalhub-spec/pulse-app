@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PulsePrivacyPreferences, PulseNotificationPreferences } from '../../lib/pulse-data';
+import { DEFAULT_GLOBAL_PREFERENCES, saveGlobalPreferences, watchGlobalPreferences, type PulseGlobalPreferences } from './preferences';
 import {
   ArrowLeft, Search, ChevronRight, UserRound, Shield, LockKeyhole, Bell,
   BadgeCheck, Wallet, MessageCircle, Palette, Accessibility, Database,
@@ -12,6 +13,7 @@ type SettingsPage = 'menu' | 'home' | 'account' | 'security' | 'privacy' | 'cont
 type Props = {
   open: boolean;
   onClose: () => void;
+  userId: string;
   username: string;
   email?: string | null;
   discoverable: boolean;
@@ -53,13 +55,9 @@ const accents = [
   { name: 'Cyan', value: '#06B6D4', premium: true },
 ];
 
-function readPreference<T>(key: string, fallback: T): T {
-  try { const value = localStorage.getItem('pulse-settings-' + key); return value ? JSON.parse(value) as T : fallback; }
-  catch { return fallback; }
-}
 
 export default function SettingsHub(props: Props) {
-  const { open, onClose, username, email, discoverable, onDiscoverabilityChange, privacyPreferences, notificationPreferences, onPrivacyPreferenceChange, onNotificationPreferenceChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue, onOpenActivityCenter } = props;
+  const { open, onClose, userId, username, email, discoverable, onDiscoverabilityChange, privacyPreferences, notificationPreferences, onPrivacyPreferenceChange, onNotificationPreferenceChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue, onOpenActivityCenter } = props;
   const [page, setPage] = useState<SettingsPage>(() => {
     const path = window.location.pathname;
     if (path === '/settings') return 'home';
@@ -73,8 +71,14 @@ export default function SettingsHub(props: Props) {
     return 'menu';
   });
   const [search, setSearch] = useState('');
-  const [theme, setTheme] = useState<'pulse' | 'dark' | 'light'>(() => readPreference('theme', 'pulse'));
-  const [accent, setAccent] = useState(() => readPreference('accent', '#3B82F6'));
+  const [theme, setTheme] = useState<PulseGlobalPreferences['theme']>(DEFAULT_GLOBAL_PREFERENCES.theme);
+  const [accent, setAccent] = useState(DEFAULT_GLOBAL_PREFERENCES.accent);
+  const [locale, setLocale] = useState<PulseGlobalPreferences['locale']>(DEFAULT_GLOBAL_PREFERENCES.locale);
+  const [fontScale, setFontScale] = useState(DEFAULT_GLOBAL_PREFERENCES.fontScale);
+  const [highContrast, setHighContrast] = useState(DEFAULT_GLOBAL_PREFERENCES.highContrast);
+  const [reducedMotion, setReducedMotion] = useState(DEFAULT_GLOBAL_PREFERENCES.reducedMotion);
+  const [autoplayMedia, setAutoplayMedia] = useState(DEFAULT_GLOBAL_PREFERENCES.autoplayMedia);
+  const [dataSaver, setDataSaver] = useState(DEFAULT_GLOBAL_PREFERENCES.dataSaver);
   const isPulsePlus = false; // Subscription status must come from verified billing, never local storage.
   const [premiumPrompt, setPremiumPrompt] = useState(false);
   const [applicationTier, setApplicationTier] = useState<'business' | 'pbo' | 'government'>('pbo');
@@ -102,11 +106,31 @@ export default function SettingsHub(props: Props) {
   }, [open]);
 
   useEffect(() => {
-    document.documentElement.dataset.pulseTheme = theme;
-    document.documentElement.style.setProperty('--accent-primary', accent);
-    localStorage.setItem('pulse-settings-theme', JSON.stringify(theme));
-    localStorage.setItem('pulse-settings-accent', JSON.stringify(accent));
-  }, [open, theme, accent]);
+    if (!open || !userId) return;
+    return watchGlobalPreferences(userId, preferences => {
+      setTheme(preferences.theme); setAccent(preferences.accent); setLocale(preferences.locale);
+      setFontScale(preferences.fontScale); setHighContrast(preferences.highContrast);
+      setReducedMotion(preferences.reducedMotion); setAutoplayMedia(preferences.autoplayMedia);
+      setDataSaver(preferences.dataSaver);
+    }, error => window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Settings could not be loaded: ' + error.message })));
+  }, [open, userId]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const applyTheme = () => {
+      root.dataset.pulseTheme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+      root.dataset.pulseThemeMode = theme;
+    };
+    applyTheme(); media.addEventListener?.('change', applyTheme);
+    root.style.setProperty('--accent-primary', accent);
+    root.style.setProperty('--pulse-font-scale', String(fontScale));
+    root.dataset.pulseHighContrast = String(highContrast);
+    root.dataset.pulseReducedMotion = String(reducedMotion);
+    root.dataset.pulseAutoplay = String(autoplayMedia);
+    root.dataset.pulseDataSaver = String(dataSaver);
+    return () => media.removeEventListener?.('change', applyTheme);
+  }, [theme, accent, fontScale, highContrast, reducedMotion, autoplayMedia, dataSaver]);
 
   useEffect(() => {
     if (!open) return;
@@ -122,6 +146,10 @@ export default function SettingsHub(props: Props) {
 
   if (!open) return null;
 
+  const persistPreference = (patch: Partial<PulseGlobalPreferences>) => {
+    if (!userId) return;
+    void saveGlobalPreferences(userId, patch).catch(error => window.dispatchEvent(new CustomEvent('pulse:toast', { detail: error instanceof Error ? error.message : 'Your setting could not be saved.' })));
+  };
   const navigate = (next: SettingsPage) => {
     setPage(next);
     setSearch('');
@@ -177,10 +205,10 @@ export default function SettingsHub(props: Props) {
             {page === 'notifications' && <><h2>Notifications</h2><p className="pulse-settings-intro">Choose which in-app activity records PULSE creates for your account.</p>{([{name:'Likes and reactions',key:'likes'},{name:'Comments and replies',key:'comments'},{name:'New followers',key:'follows'},{name:'Mentions',key:'mentions'},{name:'Reposts',key:'reposts'}] as const).map(item=><div className="pulse-settings-control-row" key={item.key}><span><strong>{item.name}</strong><small>Saved to your account and enforced when new Activity records are created.</small></span>{toggle(item.name, notificationPreferences[item.key], value=>onNotificationPreferenceChange(item.key,value))}</div>)}<div className="pulse-settings-info-row"><span>Push notifications</span><strong>Not yet available</strong></div><div className="pulse-settings-info-row"><span>Direct-message alerts</span><strong>Not yet available</strong></div><p className="pulse-settings-note">These preferences control new in-app Activity records. They do not yet configure browser push delivery.</p></>}
             {page === 'subscription' && <><div className="pulse-settings-hero"><span><Sparkles size={20}/> PULSE+</span><h2>More ways to stand out.</h2><p>Premium customization and identity verification designed for individuals, businesses and community institutions.</p></div><div className="pulse-settings-plan"><div><strong>PULSE+ Individual</strong><small>For creators and individuals</small></div><strong>KES 350 <small>/ month</small></strong><ul><li>Individual pulse-wave badge after eligibility review</li><li>Premium accent colors and extended creator tools</li><li>Longer video limits when enabled</li></ul><button className="pulse-settings-primary" onClick={()=>setPremiumPrompt(true)}>{isPulsePlus?'PULSE+ active':'Explore PULSE+ — KES 350/mo'}</button><small className="pulse-settings-note">Illustrative launch pricing. Checkout is not connected yet.</small></div><h3>Organization and public-interest verification</h3><div className="pulse-settings-tier-grid">{([{key:'business',name:'Business',price:'KES 1,500/mo',color:'#F59E0B',icon:Building2},{key:'pbo',name:'PBO / CBO',price:'Discounted verification',color:'#10B981',icon:Users},{key:'government',name:'Government',price:'No subscription fee',color:'#94A3B8',icon:Landmark}] as const).map(item=><button key={item.key} onClick={()=>{setApplicationTier(item.key);setPremiumPrompt(false);}} className={applicationTier===item.key?'selected':''}><item.icon size={20} color={item.color}/><strong>{item.name}</strong><small>{item.price}</small></button>)}</div><div className="pulse-settings-application"><h3>{applicationTier==='business'?'Business verification':applicationTier==='pbo'?'PBO / CBO verification':'Government / public official verification'}</h3><p>{applicationTier==='government'?'Official mandate and institutional identity checks are required.':applicationTier==='pbo'?'Registration evidence for a PBO, CBO, school or community initiative is required.':'Business registration and authorized representative details are required.'}</p><label>Organization / public identity name<input placeholder="Registered name" /></label><label>Registration or official reference<input placeholder="Registration number / mandate" /></label><label>Supporting document<input type="file" accept=".pdf,.jpg,.jpeg,.png" /></label><button className="pulse-settings-secondary" disabled>Submit verification application (backend pending)</button><small className="pulse-settings-note">Files are not uploaded or submitted in this preview. Secure document storage and reviewer workflows must be connected first.</small></div></>}
             {page === 'monetization' && <><div className="pulse-settings-earnings"><small>Creator monetization status</small><strong>Not active yet</strong><span>No earnings balance has been calculated. Payouts are unavailable.</span><button disabled>Withdraw via M-Pesa / Bank — unavailable</button></div><h2>Creator monetization</h2><p className="pulse-settings-intro">These are planned creator tools, not active revenue products.</p><div className="pulse-settings-info-row"><span>Pulse Sparks & Video Gifts</span><strong>Planned</strong></div><div className="pulse-settings-info-row"><span>Creator Subscriptions</span><strong>Planned</strong></div><div className="pulse-settings-info-row"><span>Explore Ad Revenue Share</span><strong>Planned</strong></div><div className="pulse-settings-info-row"><span>Brand & Community Partnerships</span><strong>Planned</strong></div><p className="pulse-settings-note">No revenue, eligibility or payout amounts are being calculated. M-Pesa, bank settlement, tax, fraud and creator eligibility services must be implemented before monetization can launch.</p></>}
-            {page === 'chat' && <><h2>Chat & Timeline</h2><div className="pulse-settings-info-row"><span>Media auto-play</span><strong>Not yet available</strong></div>{row('Chat appearance','Manage wallpaper and message bubbles',MessageCircle,()=>window.dispatchEvent(new CustomEvent('pulse:toast',{detail:'Open a conversation to customize its appearance'})))}<p className="pulse-settings-note">Chat wallpaper preferences remain available inside each conversation. Feed autoplay controls will be enabled when they are connected to playback behavior.</p></>}
-            {page === 'appearance' && <><h2>Appearance</h2><p className="pulse-settings-intro">Choose how PULSE looks on this device.</p><div className="pulse-settings-theme-grid">{([{id:'pulse',name:'Pulse Navy',desc:'Deep navy default',Icon:Moon},{id:'dark',name:'Lights Out',desc:'Pure black OLED',Icon:Moon},{id:'light',name:'Light',desc:'Clean white',Icon:Sun}] as const).map(item=><button key={item.id} className={theme===item.id?'selected':''} onClick={()=>setTheme(item.id)}><span className={`pulse-theme-preview theme-${item.id}`}><item.Icon size={21}/></span><strong>{item.name}</strong><small>{item.desc}</small>{theme===item.id&&<Check size={16}/>}</button>)}</div><h3>Overlay colors</h3><p className="pulse-settings-intro">Pulse Blue is free. Other colors are included with PULSE+.</p><div className="pulse-settings-accent-grid">{accents.map(item=><button key={item.value} className={accent===item.value?'selected':''} onClick={()=>{if(item.premium&&!isPulsePlus){setPremiumPrompt(true);return;}setAccent(item.value);}}><i style={{background:item.value}}/><span>{item.name}</span>{item.premium&&!isPulsePlus?<LockKeyhole size={14}/>:accent===item.value?<Check size={15}/>:null}</button>)}</div></>}
-            {page === 'accessibility' && <><h2>Accessibility &amp; languages</h2><div className="pulse-settings-info-row"><span>Current interface language</span><strong>English</strong></div><div className="pulse-settings-info-row"><span>Kiswahili translation</span><strong>Coming soon</strong></div><p className="pulse-settings-note">PULSE will offer language selection once the full interface translation is ready. Accessibility improvements will be released alongside the relevant interface controls.</p></>}
-            {page === 'storage' && <><h2>Storage &amp; data</h2><div className="pulse-settings-info-row"><span>Data Saver</span><strong>Not yet available</strong></div><div className="pulse-settings-info-row"><span>Media quality controls</span><strong>Not yet available</strong></div><button className="pulse-settings-secondary" disabled><Download size={16}/> Clear cached media (not available yet)</button><p className="pulse-settings-note">Data Saver and cache controls will be enabled when they can safely change media delivery and local storage behavior.</p></>}
+            {page === 'chat' && <><h2>Chat & Timeline</h2><div className="pulse-settings-control-row"><span><strong>Autoplay media</strong><small>Allow videos to start automatically in the timeline where supported.</small></span>{toggle('Autoplay media',autoplayMedia,value=>{setAutoplayMedia(value);persistPreference({autoplayMedia:value});})}</div>{row('Chat appearance','Manage wallpaper and message bubbles',MessageCircle,()=>window.dispatchEvent(new CustomEvent('pulse:toast',{detail:'Open a conversation to customize its appearance'})))}<p className="pulse-settings-note">Chat wallpaper preferences remain available inside each conversation. Feed autoplay controls will be enabled when they are connected to playback behavior.</p></>}
+            {page === 'appearance' && <><h2>Appearance</h2><p className="pulse-settings-intro">Choose how PULSE looks on this device.</p><div className="pulse-settings-theme-grid">{([{id:'pulse',name:'Pulse Navy',desc:'Deep navy default',Icon:Moon},{id:'dark',name:'Lights Out',desc:'Pure black OLED',Icon:Moon},{id:'light',name:'Light',desc:'Clean white',Icon:Sun},{id:'system',name:'System',desc:'Follow device setting',Icon:Settings2}] as const).map(item=><button key={item.id} className={theme===item.id?'selected':''} onClick={()=>{setTheme(item.id);persistPreference({theme:item.id});}}><span className={`pulse-theme-preview theme-${item.id}`}><item.Icon size={21}/></span><strong>{item.name}</strong><small>{item.desc}</small>{theme===item.id&&<Check size={16}/>}</button>)}</div><h3>Overlay colors</h3><p className="pulse-settings-intro">Pulse Blue is free. Other colors are included with PULSE+.</p><div className="pulse-settings-accent-grid">{accents.map(item=><button key={item.value} className={accent===item.value?'selected':''} onClick={()=>{if(item.premium&&!isPulsePlus){setPremiumPrompt(true);return;}setAccent(item.value);persistPreference({accent:item.value});}}><i style={{background:item.value}}/><span>{item.name}</span>{item.premium&&!isPulsePlus?<LockKeyhole size={14}/>:accent===item.value?<Check size={15}/>:null}</button>)}</div></>}
+            {page === 'accessibility' && <><h2>Accessibility &amp; languages</h2><div className="pulse-settings-control-row"><span><strong>Interface language</strong><small>Saved to your account; some screens still need translation.</small></span><select value={locale} onChange={event=>{const value=event.target.value as PulseGlobalPreferences['locale'];setLocale(value);persistPreference({locale:value});}}><option value="en">English</option><option value="sw">Kiswahili</option></select></div><div className="pulse-settings-control-row"><span><strong>Text size</strong><small>Adjust app-wide text scale.</small></span><input aria-label="Text size" type="range" min="0.85" max="1.5" step="0.05" value={fontScale} onChange={event=>{const value=Number(event.target.value);setFontScale(value);persistPreference({fontScale:value});}} /></div><div className="pulse-settings-control-row"><span><strong>High contrast</strong><small>Increase contrast for key interface elements.</small></span>{toggle('High contrast',highContrast,value=>{setHighContrast(value);persistPreference({highContrast:value});})}</div><div className="pulse-settings-control-row"><span><strong>Reduce motion</strong><small>Reduce non-essential interface animations.</small></span>{toggle('Reduce motion',reducedMotion,value=>{setReducedMotion(value);persistPreference({reducedMotion:value});})}</div><p className="pulse-settings-note">Kiswahili coverage is still being completed. These accessibility preferences are now persisted account-wide.</p></>}
+            {page === 'storage' && <><h2>Storage &amp; data</h2><div className="pulse-settings-control-row"><span><strong>Data Saver</strong><small>Save your reduced-data preference for supported media delivery.</small></span>{toggle('Data Saver',dataSaver,value=>{setDataSaver(value);persistPreference({dataSaver:value});})}</div><div className="pulse-settings-info-row"><span>Media quality controls</span><strong>Not yet available</strong></div><button className="pulse-settings-secondary" disabled><Download size={16}/> Clear cached media (not available yet)</button><p className="pulse-settings-note">Data Saver and cache controls will be enabled when they can safely change media delivery and local storage behavior.</p></>}
           </div>
           {premiumPrompt && <div className="pulse-settings-modal-backdrop" onClick={()=>setPremiumPrompt(false)}><div className="pulse-settings-upgrade-modal" onClick={event=>event.stopPropagation()}><button className="pulse-settings-modal-close" onClick={()=>setPremiumPrompt(false)}><X size={19}/></button><Sparkles size={25}/><h3>Unlock PULSE+</h3><p>Premium accent colors and creator features are part of PULSE+ Individual.</p><strong>KES 350 / month</strong><small>Subscription checkout is not connected yet.</small><button className="pulse-settings-primary" onClick={()=>setPremiumPrompt(false)}>Got it</button></div></div>}
         </section>
