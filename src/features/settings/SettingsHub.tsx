@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PulsePrivacyPreferences, PulseNotificationPreferences } from '../../lib/pulse-data';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { DEFAULT_GLOBAL_PREFERENCES, saveGlobalPreferences, watchGlobalPreferences, type PulseGlobalPreferences } from './preferences';
 import { translateSettingsLabel } from '../../lib/settings-locale';
@@ -83,7 +83,7 @@ export default function SettingsHub(props: Props) {
   const [autoplayMedia, setAutoplayMedia] = useState(DEFAULT_GLOBAL_PREFERENCES.autoplayMedia);
   const [dataSaver, setDataSaver] = useState(DEFAULT_GLOBAL_PREFERENCES.dataSaver);
   const [chatEnterToSend, setChatEnterToSend] = useState(DEFAULT_GLOBAL_PREFERENCES.chatEnterToSend);
-  const isPulsePlus = false; // Subscription status must come from verified billing, never local storage.
+  const [isPulsePlus, setIsPulsePlus] = useState(false);
   const [premiumPrompt, setPremiumPrompt] = useState(false);
   const [exportingData, setExportingData] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
@@ -111,6 +111,15 @@ export default function SettingsHub(props: Props) {
         : 'home');
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!userId || !db) { setIsPulsePlus(false); return; }
+    return onSnapshot(
+      doc(db, 'users', userId, 'entitlements', 'pulsePlus'),
+      snapshot => setIsPulsePlus(snapshot.exists() && snapshot.data().active === true),
+      () => setIsPulsePlus(false),
+    );
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
