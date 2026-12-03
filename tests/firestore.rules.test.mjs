@@ -1241,6 +1241,11 @@ test('members can save validated global preferences across devices', async () =>
   }));
   await assertSucceeds(preferences.get());
   await assertSucceeds(preferences.update({ locale: 'en', updatedAt: new Date() }));
+  await assertSucceeds(preferences.update({ chatEnterToSend: false, updatedAt: new Date() }));
+  const afterChatUpdate = await assertSucceeds(preferences.get());
+  assert.equal(afterChatUpdate.data().chatEnterToSend, false);
+  assert.equal(afterChatUpdate.data().highContrast, true);
+  assert.equal(afterChatUpdate.data().fontScale, 1.1);
   await assertFails(bobDb.doc('users/alice/settings/preferences').get());
   await assertFails(bobDb.doc('users/alice/settings/preferences').update({
     locale: 'sw', updatedAt: new Date(),
@@ -1259,6 +1264,7 @@ test('global preferences reject invalid values and client-injected premium claim
   await assertFails(preferences.set({ ...valid, fontScale: 4 }));
   await assertFails(preferences.set({ ...valid, isPulsePlus: true }));
   await assertFails(preferences.set({ ...valid, accent: '#F59E0B' }));
+  await assertFails(preferences.set({ ...valid, chatEnterToSend: 'yes' }));
   await assertFails(aliceDb.doc('users/alice/entitlements/pulsePlus').set({
     active: true, updatedAt: new Date(),
   }));
