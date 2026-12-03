@@ -125,18 +125,17 @@ after(async () => {
 });
 
 
-async function createFollowNotificationAsAlice(notificationId = 'follow-notification') {
-  const batch = aliceDb.batch();
+async function createFollowNotificationAsAlice() {
   const relationshipRef = aliceDb.doc('followRelationships/alice_bob');
-  const notificationRef = aliceDb.doc(`notifications/${notificationId}`);
+  const notificationRef = aliceDb.doc('notifications/alice_bob_follow');
 
-  batch.set(relationshipRef, {
+  await relationshipRef.set({
     followerUid: 'alice',
     followingUid: 'bob',
     createdAt: new Date(),
   });
 
-  batch.set(notificationRef, {
+  await notificationRef.set({
     recipientUid: 'bob',
     actorUid: 'alice',
     type: 'follow',
@@ -144,8 +143,6 @@ async function createFollowNotificationAsAlice(notificationId = 'follow-notifica
     createdAt: new Date(),
     readAt: null,
   });
-
-  await batch.commit();
   return notificationRef;
 }
 
@@ -194,7 +191,7 @@ test('only the follower can create or remove their relationship', async () => {
   await assertFails(bobDb.doc('followRelationships/alice_bob').delete());
 });
 
-test('a follow and matching notification can be created atomically', async () => {
+test('a follow notification can be created after its relationship is saved', async () => {
   const notificationRef = await createFollowNotificationAsAlice();
   await assertFails(notificationRef.get());
   await assertSucceeds(bobDb.doc(notificationRef.path).get());
@@ -214,24 +211,20 @@ test('a notification cannot be created without its new follow relationship', asy
 });
 
 test('a notification cannot claim a different recipient from its relationship', async () => {
-  const batch = aliceDb.batch();
-
-  batch.set(aliceDb.doc('followRelationships/alice_bob'), {
+  await assertSucceeds(aliceDb.doc('followRelationships/alice_bob').set({
     followerUid: 'alice',
     followingUid: 'bob',
     createdAt: new Date(),
-  });
+  }));
 
-  batch.set(aliceDb.doc('notifications/wrong-recipient'), {
+  await assertFails(aliceDb.doc('notifications/alice_bob_follow').set({
     recipientUid: 'outsider',
     actorUid: 'alice',
     type: 'follow',
     relationshipId: 'alice_bob',
     createdAt: new Date(),
     readAt: null,
-  });
-
-  await assertFails(batch.commit());
+  }));
 });
 
 test('only the notification recipient can read the notification', async () => {
@@ -1188,7 +1181,7 @@ test('notification preferences prevent creating opted-out in-app activity record
     updatedAt: new Date(),
   }));
 
-  await assertFails(createFollowNotificationAsAlice('follow-notification-opted-out'));
+  await assertFails(createFollowNotificationAsAlice());
 });
 
 test('members can remove only their own previously shared read receipts', async () => {
@@ -1226,5 +1219,5 @@ test('unspecified preference fields retain the secure default behavior', async (
     likes: false,
     updatedAt: new Date(),
   }));
-  await assertSucceeds(createFollowNotificationAsAlice('follow-notification-unset-preferences'));
+  await assertSucceeds(createFollowNotificationAsAlice());
 });
