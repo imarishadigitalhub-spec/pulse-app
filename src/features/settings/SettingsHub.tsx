@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { PulsePrivacyPreferences, PulseNotificationPreferences } from '../../lib/pulse-data';
+import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 import { DEFAULT_GLOBAL_PREFERENCES, saveGlobalPreferences, watchGlobalPreferences, type PulseGlobalPreferences } from './preferences';
 import {
   ArrowLeft, Search, ChevronRight, UserRound, Shield, LockKeyhole, Bell,
@@ -82,6 +84,7 @@ export default function SettingsHub(props: Props) {
   const [chatEnterToSend, setChatEnterToSend] = useState(DEFAULT_GLOBAL_PREFERENCES.chatEnterToSend);
   const isPulsePlus = false; // Subscription status must come from verified billing, never local storage.
   const [premiumPrompt, setPremiumPrompt] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
   const [applicationTier, setApplicationTier] = useState<'business' | 'pbo' | 'government'>('pbo');
 
   // SettingsHub stays mounted while closed. Re-read the route whenever it opens
@@ -153,6 +156,70 @@ export default function SettingsHub(props: Props) {
     if (!userId) return;
     void saveGlobalPreferences(userId, patch).catch(error => window.dispatchEvent(new CustomEvent('pulse:toast', { detail: error instanceof Error ? error.message : 'Your setting could not be saved.' })));
   };
+  const downloadAccountData = async () => {
+    if (!userId || !db || exportingData) return;
+    setExportingData(true);
+    try {
+      const firestore = db;
+      const [
+        account, publicProfile, posts, notifications, settings, devices,
+        blockedUsers, savedPosts, following, conversationPreferences,
+        outgoingFollows, incomingFollows, conversations,
+      ] = await Promise.all([
+        getDoc(doc(firestore, 'users', userId)),
+        getDoc(doc(firestore, 'publicProfiles', userId)),
+        getDocs(query(collection(firestore, 'posts'), where('ownerUid', '==', userId))),
+        getDocs(query(collection(firestore, 'notifications'), where('recipientUid', '==', userId))),
+        getDocs(collection(firestore, 'users', userId, 'settings')),
+        getDocs(collection(firestore, 'users', userId, 'devices')),
+        getDocs(collection(firestore, 'users', userId, 'blockedUsers')),
+        getDocs(collection(firestore, 'users', userId, 'savedPosts')),
+        getDocs(collection(firestore, 'users', userId, 'following')),
+        getDocs(collection(firestore, 'users', userId, 'conversationPreferences')),
+        getDocs(query(collection(firestore, 'followRelationships'), where('followerUid', '==', userId))),
+        getDocs(query(collection(firestore, 'followRelationships'), where('followingUid', '==', userId))),
+        getDocs(query(collection(firestore, 'conversations'), where('participants', 'array-contains', userId))),
+      ]);
+      const rows = (snapshot: typeof posts) => snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+      const conversationData = await Promise.all(conversations.docs.map(async conversation => {
+        const messages = await getDocs(collection(firestore, 'conversations', conversation.id, 'messages'));
+        return { id: conversation.id, ...conversation.data(), messages: rows(messages) };
+      }));
+      const payload = {
+        product: 'PULSE',
+        exportVersion: 1,
+        exportedAt: new Date().toISOString(),
+        account: account.exists() ? account.data() : null,
+        publicProfile: publicProfile.exists() ? publicProfile.data() : null,
+        posts: rows(posts),
+        receivedNotifications: rows(notifications),
+        settings: rows(settings),
+        devices: rows(devices),
+        blockedUsers: rows(blockedUsers),
+        savedPosts: rows(savedPosts),
+        following: rows(following),
+        conversationPreferences: rows(conversationPreferences),
+        outgoingFollowRelationships: rows(outgoingFollows),
+        incomingFollowRelationships: rows(incomingFollows),
+        conversations: conversationData,
+        mediaNotice: 'Media binaries are not included. Exported post and message records retain their available media URLs and metadata.',
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `pulse-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Your PULSE account data export has been prepared.' }));
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('pulse:toast', { detail: error instanceof Error ? error.message : 'Your account data could not be exported.' }));
+    } finally {
+      setExportingData(false);
+    }
+  };
   const navigate = (next: SettingsPage) => {
     setPage(next);
     setSearch('');
@@ -211,7 +278,7 @@ export default function SettingsHub(props: Props) {
             {page === 'chat' && <><h2>Chat &amp; Timeline</h2><div className="pulse-settings-control-row"><span><strong>Timeline autoplay</strong><small>Allow short videos to start automatically when visible in the video feed.</small></span>{toggle('Timeline autoplay',autoplayMedia,value=>{setAutoplayMedia(value);persistPreference({autoplayMedia:value});})}</div><div className="pulse-settings-control-row"><span><strong>Press Enter to send</strong><small>Send a chat message with Enter instead of using the send button.</small></span>{toggle('Press Enter to send',chatEnterToSend,value=>{setChatEnterToSend(value);persistPreference({chatEnterToSend:value});})}</div>{row('Chat appearance','Manage wallpaper and message bubbles',MessageCircle,()=>window.dispatchEvent(new CustomEvent('pulse:toast',{detail:'Open a conversation to customize its appearance'})))}<p className="pulse-settings-note">Timeline autoplay and Enter-to-send are saved to your account. Wallpaper and message-bubble appearance remain independently managed inside each conversation.</p></>}
             {page === 'appearance' && <><h2>Appearance</h2><p className="pulse-settings-intro">Choose a theme and accent that follow your account across devices.</p><div className="pulse-settings-theme-grid">{([{id:'pulse',name:'Pulse Navy',desc:'Deep navy default',Icon:Moon},{id:'dark',name:'Lights Out',desc:'Pure black OLED',Icon:Moon},{id:'light',name:'Light',desc:'Clean white',Icon:Sun},{id:'system',name:'System',desc:'Follow device setting',Icon:Settings2}] as const).map(item=><button key={item.id} className={theme===item.id?'selected':''} onClick={()=>{setTheme(item.id);persistPreference({theme:item.id});}}><span className={`pulse-theme-preview theme-${item.id}`}><item.Icon size={21}/></span><strong>{item.name}</strong><small>{item.desc}</small>{theme===item.id&&<Check size={16}/>}</button>)}</div><h3>Overlay colors</h3><p className="pulse-settings-intro">Pulse Blue is free. Other colors are included with PULSE+.</p><div className="pulse-settings-accent-grid">{accents.map(item=><button key={item.value} className={accent===item.value?'selected':''} onClick={()=>{if(item.premium&&!isPulsePlus){setPremiumPrompt(true);return;}setAccent(item.value);persistPreference({accent:item.value});}}><i style={{background:item.value}}/><span>{item.name}</span>{item.premium&&!isPulsePlus?<LockKeyhole size={14}/>:accent===item.value?<Check size={15}/>:null}</button>)}</div></>}
             {page === 'accessibility' && <><h2>Accessibility &amp; languages</h2><div className="pulse-settings-control-row"><span><strong>Interface language</strong><small>Saved to your account; some screens still need translation.</small></span><select value={locale} onChange={event=>{const value=event.target.value as PulseGlobalPreferences['locale'];setLocale(value);persistPreference({locale:value});}}><option value="en">English</option><option value="sw">Kiswahili</option></select></div><div className="pulse-settings-control-row"><span><strong>Text size</strong><small>Adjust app-wide text scale.</small></span><input aria-label="Text size" type="range" min="0.85" max="1.5" step="0.05" value={fontScale} onChange={event=>{const value=Number(event.target.value);setFontScale(value);persistPreference({fontScale:value});}} /></div><div className="pulse-settings-control-row"><span><strong>High contrast</strong><small>Increase contrast for key interface elements.</small></span>{toggle('High contrast',highContrast,value=>{setHighContrast(value);persistPreference({highContrast:value});})}</div><div className="pulse-settings-control-row"><span><strong>Reduce motion</strong><small>Reduce non-essential interface animations.</small></span>{toggle('Reduce motion',reducedMotion,value=>{setReducedMotion(value);persistPreference({reducedMotion:value});})}</div><p className="pulse-settings-note">Kiswahili coverage is still being completed. These accessibility preferences are now persisted account-wide.</p></>}
-            {page === 'storage' && <><h2>Storage &amp; data</h2><div className="pulse-settings-control-row"><span><strong>Data Saver</strong><small>Reduce automatic playback and media preloading in the short-video feed.</small></span>{toggle('Data Saver',dataSaver,value=>{setDataSaver(value);persistPreference({dataSaver:value});})}</div><div className="pulse-settings-info-row"><span>Media quality controls</span><strong>Not yet available</strong></div><button className="pulse-settings-secondary" disabled><Download size={16}/> Clear cached media (not available yet)</button><p className="pulse-settings-note">Data Saver currently disables short-video autoplay and sets its media preload to none. Image quality, adaptive streaming and cache management are not implemented yet.</p></>}
+            {page === 'storage' && <><h2>Storage &amp; data</h2><div className="pulse-settings-control-row"><span><strong>Data Saver</strong><small>Reduce automatic playback and media preloading in the short-video feed.</small></span>{toggle('Data Saver',dataSaver,value=>{setDataSaver(value);persistPreference({dataSaver:value});})}</div><div className="pulse-settings-info-row"><span>Media quality controls</span><strong>Not yet available</strong></div><button className="pulse-settings-secondary" disabled><Download size={16}/> Clear cached media (not available yet)</button><div className="pulse-settings-export"><h3>Your account data</h3><p>Download a JSON copy of your profile, posts, messages, notifications, follows, saved items and account settings. Media files themselves are not bundled.</p><button className="pulse-settings-primary" type="button" onClick={() => void downloadAccountData()} disabled={exportingData || !userId}>{exportingData ? 'Preparing your export…' : 'Download my PULSE data'}</button></div><p className="pulse-settings-note">Data Saver currently disables short-video autoplay and sets its media preload to none. Image quality, adaptive streaming and cache management are not implemented yet.</p></>}
           </div>
           {premiumPrompt && <div className="pulse-settings-modal-backdrop" onClick={()=>setPremiumPrompt(false)}><div className="pulse-settings-upgrade-modal" onClick={event=>event.stopPropagation()}><button className="pulse-settings-modal-close" onClick={()=>setPremiumPrompt(false)}><X size={19}/></button><Sparkles size={25}/><h3>Unlock PULSE+</h3><p>Premium accent colors and creator features are part of PULSE+ Individual.</p><strong>KES 350 / month</strong><small>Subscription checkout is not connected yet.</small><button className="pulse-settings-primary" onClick={()=>setPremiumPrompt(false)}>Got it</button></div></div>}
         </section>
