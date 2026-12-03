@@ -106,14 +106,14 @@ export default function SettingsHub(props: Props) {
   }, [open]);
 
   useEffect(() => {
-    if (!open || !userId) return;
+    if (!userId) return;
     return watchGlobalPreferences(userId, preferences => {
       setTheme(preferences.theme); setAccent(preferences.accent); setLocale(preferences.locale);
       setFontScale(preferences.fontScale); setHighContrast(preferences.highContrast);
       setReducedMotion(preferences.reducedMotion); setAutoplayMedia(preferences.autoplayMedia);
       setDataSaver(preferences.dataSaver);
     }, error => window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Settings could not be loaded: ' + error.message })));
-  }, [open, userId]);
+  }, [userId]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -125,6 +125,7 @@ export default function SettingsHub(props: Props) {
     applyTheme(); media.addEventListener?.('change', applyTheme);
     root.style.setProperty('--accent-primary', accent);
     root.style.setProperty('--pulse-font-scale', String(fontScale));
+    root.style.fontSize = `${fontScale * 100}%`;
     root.dataset.pulseHighContrast = String(highContrast);
     root.dataset.pulseReducedMotion = String(reducedMotion);
     root.dataset.pulseAutoplay = String(autoplayMedia);
