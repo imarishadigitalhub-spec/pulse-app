@@ -36,6 +36,20 @@ const SW: Record<string, string> = {
   'Reduce motion':'Punguza mjongeo',
   'Reduce non-essential interface animations.':'Punguza uhuishaji usio wa lazima.',
   'Kiswahili coverage is still being completed. These accessibility preferences are now persisted account-wide.':'Tafsiri ya Kiswahili inaendelea kukamilishwa. Mapendeleo haya ya ufikivu sasa huhifadhiwa kwenye akaunti yako.',
+
+  'Data Saver':'Okoa Data',
+  'Reduce automatic playback and media preloading in the short-video feed.':'Punguza uchezaji wa moja kwa moja na upakiaji wa video mapema kwenye mtiririko wa video fupi.',
+  'App storage estimate':'Makadirio ya hifadhi ya programu',
+  'Clearing offline cache…':'Inafuta akiba ya matumizi bila intaneti…',
+  'Clear offline app cache':'Futa akiba ya programu nje ya mtandao',
+  'This clears PULSE service-worker offline asset caches only. It does not delete account data, uploaded media or browser cookies.':'Hii hufuta akiba ya faili za PULSE za matumizi bila intaneti pekee. Haifuti data ya akaunti, media ulizopakia wala vidakuzi vya kivinjari.',
+  'Video quality':'Ubora wa video',
+  'Automatic source quality':'Ubora wa chanzo kiotomatiki',
+  'Manual resolution selection is not supported by the current video delivery pipeline. Data Saver reduces preload and disables automatic playback.':'Uchaguzi wa ubora wa video kwa mkono haujawezeshwa kwa sasa. Okoa Data hupunguza upakiaji wa mapema na kuzima uchezaji wa moja kwa moja.',
+  'Your account data':'Data ya akaunti yako',
+  'Download a JSON copy of your profile, posts, messages, notifications, follows, saved items and account settings. Media files themselves are not bundled.':'Pakua nakala ya JSON ya wasifu, machapisho, ujumbe, arifa, wanaokufuata, vitu vilivyohifadhiwa na mipangilio ya akaunti. Faili za media hazijumuishwi.',
+  'Preparing your export…':'Inaandaa upakuaji wa data yako…',
+  'Download my PULSE data':'Pakua data yangu ya PULSE',
 };
 
 export function translateSettingsLabel(locale: PulseGlobalPreferences['locale'], value: string): string {
