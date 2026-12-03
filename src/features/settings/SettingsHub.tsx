@@ -21,6 +21,7 @@ type Props = {
   isPlatformAdmin: boolean;
   shareUrl: string;
   isOwnProfile: boolean;
+  onOpenVerificationQueue: () => void;
 };
 
 const sections: Array<{ id: Exclude<SettingsPage, 'menu' | 'home'>; title: string; detail: string; icon: typeof UserRound; keywords: string }> = [
@@ -51,7 +52,7 @@ function readPreference<T>(key: string, fallback: T): T {
 }
 
 export default function SettingsHub(props: Props) {
-  const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile } = props;
+  const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue } = props;
   const [page, setPage] = useState<SettingsPage>(() => {
     const path = window.location.pathname;
     if (path === '/settings') return 'home';
@@ -144,7 +145,7 @@ export default function SettingsHub(props: Props) {
                 <div className="pulse-settings-account-summary"><div className="pulse-settings-account-avatar">{username.slice(0,1).toUpperCase() || 'P'}</div><div><strong>@{username}</strong><small>{email || 'Personal PULSE account'}</small></div><button onClick={onEditProfile}>Edit profile</button></div>
                 <h2>Settings and privacy</h2>
                 {filtered.length ? filtered.map(item => row(item.title, item.detail, item.icon, () => navigate(item.id), item.id === 'subscription' ? 'PULSE+' : undefined)) : <p className="pulse-settings-empty">No settings match “{search}”.</p>}
-                {isPlatformAdmin && <div className="pulse-settings-admin-link">{row('Organization workspace', 'Manage your organization identity and team', Building2, onOpenOrganizationWorkspace)}</div>}
+                {isPlatformAdmin && <div className="pulse-settings-admin-link">{row('Organization workspace', 'Manage your organization identity and team', Building2, onOpenOrganizationWorkspace)}{row('Verification review queue', 'Review pending PBO, CBO and business evidence', BadgeCheck, onOpenVerificationQueue)}</div>}
               </>
             )}
             {page === 'account' && <><h2>Account</h2><p className="pulse-settings-intro">Manage your PULSE identity and account type.</p><div className="pulse-settings-info-row"><span>Username</span><strong>@{username}</strong></div><div className="pulse-settings-info-row"><span>Email</span><strong>{email || 'Not added'}</strong></div>{row('Edit profile details', 'Name, username, bio and location', UserRound, onEditProfile)}<div className="pulse-settings-section-label">Account type</div><div className="pulse-settings-choice-list"><span>Personal <small>Current account type</small></span><span className="pulse-settings-soon">Business / PBO account setup is managed through organization onboarding</span>{row('Organization workspace', 'Create or manage a PBO, CBO or business profile', Building2, onOpenOrganizationWorkspace)}</div></>}
