@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--pulse-font-family, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   color-scheme: dark;
   background: #070a12;
   color: #f5f7ff;
@@ -8707,3 +8707,15 @@ html[data-pulse-theme="light"] .pulse-settings-export p {
  .pulse-settings-info-row strong{max-width:54%}
  .pulse-settings-intro{margin-left:18px;margin-right:18px}
 }
+
+/* Appearance typeface picker */
+.pulse-settings-font-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 16px 24px}
+.pulse-settings-font-grid>button{display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px 14px;text-align:left;border:1px solid rgba(148,163,184,.2);border-radius:12px;background:rgba(21,32,49,.72);color:#f5f8ff}
+.pulse-settings-font-grid>button.selected{border-color:#60a5fa;background:rgba(59,130,246,.13)}
+.pulse-settings-font-grid>button>strong{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:9px;background:rgba(148,163,184,.12);font-size:23px;color:#fff}
+.pulse-settings-font-grid>button>span{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.pulse-settings-font-grid b{font-size:13px;font-weight:700}
+.pulse-settings-font-grid small{color:#b8c6d9;font-size:11px;line-height:1.35}
+.pulse-settings-font-grid>button>svg{flex:0 0 auto;color:#70b2ff}
+.pulse-settings-font-grid>button:focus-visible{outline:2px solid #60a5fa;outline-offset:3px}
+@media(max-width:680px){.pulse-settings-font-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-left:16px;margin-right:16px}.pulse-settings-font-grid>button{gap:8px;padding:10px}.pulse-settings-font-grid>button>strong{flex-basis:34px;height:36px}}
