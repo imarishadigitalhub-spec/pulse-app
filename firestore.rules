@@ -949,6 +949,14 @@ service cloud.firestore {
     }
 
 
+    // Collection-group membership queries are used by the signed-in member's
+    // organization switcher and invitation inbox. A member may query only
+    // documents whose uid is their own; organization-specific rules below
+    // continue to govern all other member access and writes.
+    match /{path=**}/members/{memberUid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
     // Organisation identities are separate from personal accounts.
     match /organizations/{orgId} {
       allow read: if isPlatformSuperAdmin()
