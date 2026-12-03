@@ -316,9 +316,18 @@ export function watchMyOrganizations(
   return onSnapshot(
     membershipsQuery,
     snapshot => {
+      // collectionGroup('members') searches every subcollection named "members",
+      // not only organizations/{organizationId}/members/{uid}. Ignore unrelated
+      // group/chat membership records before attempting to read an organization.
       void Promise.all(snapshot.docs.map(async membership => {
-        const organizationId = membership.ref.parent.parent?.id;
-        if (!organizationId) return null;
+        const segments = membership.ref.path.split('/');
+        if (
+          segments.length !== 4
+          || segments[0] !== 'organizations'
+          || segments[2] !== 'members'
+          || segments[3] !== uid
+        ) return null;
+        const organizationId = segments[1];
         const organizationSnapshot = await getDoc(doc(database(), 'organizations', organizationId));
         return organizationSnapshot.exists()
           ? ({
@@ -376,9 +385,17 @@ export function watchMyOrganizationInvitations(
   return onSnapshot(
     invitationsQuery,
     snapshot => {
+      // Invitations use the same collection-group query and therefore need
+      // the same exact-path guard as active organization memberships.
       void Promise.all(snapshot.docs.map(async item => {
-        const organizationId = item.ref.parent.parent?.id;
-        if (!organizationId) return null;
+        const segments = item.ref.path.split('/');
+        if (
+          segments.length !== 4
+          || segments[0] !== 'organizations'
+          || segments[2] !== 'members'
+          || segments[3] !== uid
+        ) return null;
+        const organizationId = segments[1];
         const organization = await getDoc(doc(database(), 'organizations', organizationId));
         if (!organization.exists()) return null;
         return {
@@ -1870,7 +1887,7 @@ export async function publishImageGallery(
     });
     uploadedItems.push({ url: uploaded.url, path: uploaded.path, type });
   }
-  await addDoc(collection(database(), 'posts'), {
+  const postDocument = {
     ownerUid: uid,
     authorName: organization?.name || author.displayName,
     authorUsername: organization?.slug || author.username,
@@ -1887,7 +1904,30 @@ export async function publishImageGallery(
     expiresAt: expiresAfter24Hours
       ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
       : null,
-  });
+  };
+  try {
+    await addDoc(collection(database(), 'posts'), postDocument);
+  } catch (error) {
+    const firebaseError = error as { code?: string };
+    const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
+    const projectId = database().app.options.projectId || 'unknown';
+    const mediaOwnershipMatches = uploadedItems.every(item => item.path.startsWith(`postMedia/${uid}/`));
+    console.error('[PULSE gallery publish] Firestore post creation failed', {
+      code,
+      projectId,
+      postType: 'image',
+      mediaCount: uploadedItems.length,
+      authenticatedUidMatches: auth?.currentUser?.uid === uid,
+      mediaOwnershipMatches,
+      mediaTypes: [...new Set(uploadedItems.map(item => item.type))],
+      fieldNames: Object.keys(postDocument),
+    });
+    throw new Error(
+      `PULSE uploaded all ${uploadedItems.length} photos, but Firestore could not save the gallery (${code}). `
+      + `Project: ${projectId}. Media path ownership check: ${mediaOwnershipMatches ? 'passed' : 'failed'}. `
+      + 'No gallery post was created. Please send this diagnostic message to support.',
+    );
+  }
 }
 
 /** Publish a real post owned by the signed-in member. */
@@ -1965,21 +2005,48 @@ export async function publishPost(
     const firebaseError = error as { code?: string; message?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
     const projectId = database().app.options.projectId || 'unknown';
-    const mediaOwnerMatches = !mediaPath || mediaPath.startsWith(`postMedia/${uid}/`);
+    const mediaOwnerMatches = Boolean(mediaPath && mediaPath.startsWith(`postMedia/${uid}/`));
+    const authUidMatches = auth?.currentUser?.uid === uid;
+    const mediaTypeMatches = postType === 'image'
+      ? Boolean(mediaType?.startsWith('image/'))
+      : postType === 'video'
+        ? Boolean(mediaType?.startsWith('video/'))
+        : true;
+    const authorFieldsValid = typeof postDocument.authorName === 'string'
+      && typeof postDocument.authorUsername === 'string'
+      && typeof postDocument.authorPhotoURL === 'string'
+      && typeof postDocument.caption === 'string';
+    const organizationFieldsAbsent = !['organizationId', 'publisherType', 'publishedByUid']
+      .some(field => Object.prototype.hasOwnProperty.call(postDocument, field));
+    const allowedFields = new Set([
+      'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'caption',
+      'postType', 'mediaURL', 'mediaPath', 'mediaType', 'createdAt', 'expiresAt',
+    ]);
+    const onlyAllowedFields = Object.keys(postDocument).every(field => allowedFields.has(field));
     // Keep diagnostics useful without exposing media URLs, tokens, or private profile data.
+    const checks = {
+      authUidMatches,
+      mediaOwnerMatches,
+      mediaTypeMatches,
+      authorFieldsValid,
+      organizationFieldsAbsent,
+      onlyAllowedFields,
+      hasMediaURL: Boolean(mediaURL),
+    };
+    const checkSummary = Object.entries(checks)
+      .map(([name, passed]) => `${name}=${passed ? 'pass' : 'FAIL'}`)
+      .join(', ');
     console.error('[PULSE publish] Firestore post creation failed', {
       code,
       projectId,
       postType,
-      authenticatedUidMatches: auth?.currentUser?.uid === uid,
-      hasMedia: Boolean(mediaURL),
-      mediaOwnerMatches,
+      ...checks,
       mediaType,
       fieldNames: Object.keys(postDocument),
     });
     throw new Error(
       `PULSE uploaded your media, but Firestore could not save the post (${code}). `
-      + `Project: ${projectId}. Media path ownership check: ${mediaOwnerMatches ? 'passed' : 'failed'}. `
+      + `Project: ${projectId}. Checks: ${checkSummary}. `
       + 'No post was created. Please send this diagnostic message to support.',
     );
   }
