@@ -3942,6 +3942,13 @@ function App() {
                     <input
                       value={messageText}
                       onChange={event => setMessageText(event.target.value)}
+                      onKeyDown={event => {
+                        if (event.key === 'Enter' && !event.shiftKey
+                          && document.documentElement.dataset.pulseChatEnterToSend !== 'false') {
+                          event.preventDefault();
+                          void sendMessage();
+                        }
+                      }}
                       placeholder="Write a message…"
                       maxLength={5000}
                     />
