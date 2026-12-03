@@ -1,0 +1,15 @@
+User-agent: *
+Allow: /
+Disallow: /settings
+Disallow: /settings/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /messages
+Disallow: /messages/
+Disallow: /notifications
+Disallow: /notifications/
+Disallow: /create
+Disallow: /account
+Disallow: /account/
+
+Sitemap: https://pulse-app-e4t.pages.dev/sitemap.xml
