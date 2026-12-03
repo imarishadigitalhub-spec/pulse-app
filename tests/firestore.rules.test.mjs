@@ -1099,3 +1099,94 @@ test('clients cannot grant themselves platform administrator access', async () =
     createdAt: new Date(),
   }));
 });
+
+
+test('members can read and update only their own validated privacy and notification preferences', async () => {
+  const ownPrivacy = aliceDb.doc('users/alice/settings/privacy');
+  const ownNotifications = aliceDb.doc('users/alice/settings/notifications');
+
+  await assertSucceeds(ownPrivacy.set({
+    allowDirectMessages: false,
+    readReceipts: false,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(ownPrivacy.get());
+  await assertFails(bobDb.doc('users/alice/settings/privacy').get());
+  await assertFails(bobDb.doc('users/alice/settings/privacy').set({
+    allowDirectMessages: true,
+    updatedAt: new Date(),
+  }));
+  await assertFails(ownPrivacy.set({ allowDirectMessages: 'no', updatedAt: new Date() }));
+
+  await assertSucceeds(ownNotifications.set({
+    likes: false,
+    comments: true,
+    follows: false,
+    mentions: true,
+    reposts: false,
+    updatedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('users/alice/settings/notifications').get());
+  await assertFails(ownNotifications.set({ likes: 'off', updatedAt: new Date() }));
+});
+
+test('direct-message privacy blocks new conversations and messages sent to a member who opted out', async () => {
+  await assertSucceeds(bobDb.doc('users/bob/settings/privacy').set({
+    allowDirectMessages: false,
+    readReceipts: true,
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc('conversations/dm-opt-out-new').set({
+    participants: ['alice', 'bob'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/messages/dm-opt-out-existing`,
+  ).set({
+    senderId: 'alice',
+    text: 'This message must be rejected',
+    type: 'text',
+    createdAt: new Date(),
+  }));
+});
+
+test('read-receipt privacy prevents publishing a member read receipt when disabled', async () => {
+  await assertSucceeds(aliceDb.doc('users/alice/settings/privacy').set({
+    allowDirectMessages: true,
+    readReceipts: false,
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(aliceDb.doc(
+    `conversations/${conversationId}/readReceipts/alice`,
+  ).set({
+    uid: 'alice',
+    lastReadAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertSucceeds(bobDb.doc(
+    `conversations/${conversationId}/readReceipts/bob`,
+  ).set({
+    uid: 'bob',
+    lastReadAt: new Date(),
+    updatedAt: new Date(),
+  }));
+});
+
+test('notification preferences prevent creating opted-out in-app activity records', async () => {
+  await assertSucceeds(bobDb.doc('users/bob/settings/notifications').set({
+    likes: true,
+    comments: true,
+    follows: false,
+    mentions: true,
+    reposts: true,
+    updatedAt: new Date(),
+  }));
+
+  await assertFails(createFollowNotificationAsAlice('follow-notification-opted-out'));
+});
