@@ -784,7 +784,7 @@ function App() {
   const [conversationSearch, setConversationSearch] = useState('');
   const [inboxFilter, setInboxFilter] = useState<'all' | 'unread' | 'pinned'>('all');
   const [settingsHubOpen, setSettingsHubOpen] = useState(() => window.location.pathname.startsWith('/settings'));
-  const [organizationReviewOpen, setOrganizationReviewOpen] = useState(false);
+
   const [showNewChat, setShowNewChat] = useState(false);
 
   const [sending, setSending] = useState(false);
@@ -2039,7 +2039,6 @@ function App() {
     setDiscoverKind('Organizations');
     setSelectedOrganization(null);
     setOrganizationWorkspaceOpen(true);
-    setProfileSettingsOpen(false);
     setActiveTab('Activity');
   }
 
@@ -2551,11 +2550,10 @@ function App() {
                 setEditBio(profile?.bio ?? '');
                 setEditLocation(profile?.location ?? '');
                 setEditingProfile(true);
-                setProfileSettingsOpen(true);
                 setActiveTab('Profile');
                 setAccountMenuOpen(false);
               }}>
-                <Settings size={16} /> Edit profile
+                <SquarePen size={16} /> Edit profile
               </button>
               <button
                 type="button"
