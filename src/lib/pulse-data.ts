@@ -1371,10 +1371,12 @@ export async function updateAppearancePreferences(
     update.theme = preferences.theme;
   }
   if (preferences.accent !== undefined) {
-    if (!/^#[0-9a-fA-F]{6}$/.test(preferences.accent)) {
-      throw new Error('Choose a valid six-digit accent color.');
+    const allowedAccents = ['#3B82F6', '#10B981', '#F59E0B', '#F43F5E', '#8B5CF6', '#06B6D4'];
+    const normalizedAccent = preferences.accent.toUpperCase();
+    if (!allowedAccents.includes(normalizedAccent)) {
+      throw new Error('Choose one of the available PULSE accent colors.');
     }
-    update.accent = preferences.accent.toUpperCase();
+    update.accent = normalizedAccent;
   }
   if (!Object.keys(update).length) return;
   await setDoc(doc(database(), 'users', uid, 'settings', 'appearance'), {
