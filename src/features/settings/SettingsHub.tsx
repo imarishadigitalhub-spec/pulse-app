@@ -52,7 +52,15 @@ function readPreference<T>(key: string, fallback: T): T {
 
 export default function SettingsHub(props: Props) {
   const { open, onClose, username, email, followerCount, discoverable, onDiscoverabilityChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile } = props;
-  const [page, setPage] = useState<SettingsPage>('menu');
+  const [page, setPage] = useState<SettingsPage>(() => {
+    const path = window.location.pathname;
+    if (path === '/settings') return 'home';
+    if (path.startsWith('/settings/')) {
+      const section = path.slice('/settings/'.length) as SettingsPage;
+      return sections.some(item => item.id === section) ? section : 'home';
+    }
+    return 'menu';
+  });
   const [search, setSearch] = useState('');
   const [theme, setTheme] = useState<'pulse' | 'dark' | 'light'>(() => readPreference('theme', 'pulse'));
   const [accent, setAccent] = useState(() => readPreference('accent', '#3B82F6'));
@@ -64,9 +72,9 @@ export default function SettingsHub(props: Props) {
   const [autoPlay, setAutoPlay] = useState(() => readPreference('autoPlay', true));
   const [premiumPrompt, setPremiumPrompt] = useState(false);
   const [applicationTier, setApplicationTier] = useState<'business' | 'pbo' | 'government'>('pbo');
+  const [notificationPrefs, setNotificationPrefs] = useState<Record<string, boolean>>(() => Object.fromEntries(['Push notifications','Direct messages','Likes and reactions','Comments and replies','New followers','Mentions'].map(name => [name, readPreference('notification-' + name, true)])));
 
   useEffect(() => {
-    if (!open) return;
     document.documentElement.dataset.pulseTheme = theme;
     document.documentElement.style.setProperty('--accent-primary', accent);
     localStorage.setItem('pulse-settings-theme', JSON.stringify(theme));
@@ -77,7 +85,8 @@ export default function SettingsHub(props: Props) {
     localStorage.setItem('pulse-settings-dmAllowed', JSON.stringify(dmAllowed));
     localStorage.setItem('pulse-settings-readReceipts', JSON.stringify(readReceipts));
     localStorage.setItem('pulse-settings-autoPlay', JSON.stringify(autoPlay));
-  }, [open, theme, accent, isPulsePlus, language, dataSaver, dmAllowed, readReceipts, autoPlay]);
+    Object.entries(notificationPrefs).forEach(([name, value]) => localStorage.setItem('pulse-settings-notification-' + name, JSON.stringify(value)));
+  }, [open, theme, accent, isPulsePlus, language, dataSaver, dmAllowed, readReceipts, autoPlay, notificationPrefs]);
 
   useEffect(() => {
     if (!open) return;
@@ -93,7 +102,12 @@ export default function SettingsHub(props: Props) {
 
   if (!open) return null;
 
-  const navigate = (next: SettingsPage) => { setPage(next); setSearch(''); };
+  const navigate = (next: SettingsPage) => {
+    setPage(next);
+    setSearch('');
+    const path = next === 'home' ? '/settings' : next === 'menu' ? '/settings/menu' : '/settings/' + next;
+    window.history.replaceState({ ...(window.history.state || {}), pulseSettings: true }, '', path);
+  };
   const shareProfile = async () => {
     try {
       if (navigator.share) await navigator.share({ title: 'PULSE profile', url: shareUrl });
@@ -136,7 +150,7 @@ export default function SettingsHub(props: Props) {
             {page === 'account' && <><h2>Account</h2><p className="pulse-settings-intro">Manage your PULSE identity and account type.</p><div className="pulse-settings-info-row"><span>Username</span><strong>@{username}</strong></div><div className="pulse-settings-info-row"><span>Email</span><strong>{email || 'Not added'}</strong></div>{row('Edit profile details', 'Name, username, bio and location', UserRound, onEditProfile)}<div className="pulse-settings-section-label">Account type</div><div className="pulse-settings-choice-list"><span>Personal <small>Current account type</small></span><span className="pulse-settings-soon">Business / PBO account setup is managed through organization onboarding</span>{row('Organization workspace', 'Create or manage a PBO, CBO or business profile', Building2, onOpenOrganizationWorkspace)}</div></>}
             {page === 'security' && <><h2>Security and access</h2><p className="pulse-settings-intro">Protect your account and review where you are signed in.</p>{row('Password and sign-in', 'Manage your authentication method', LockKeyhole, () => window.dispatchEvent(new CustomEvent('pulse:toast', {detail:'Use your sign-in provider to manage your password'})))}<div className="pulse-settings-info-row"><span>Two-factor authentication</span><strong>Not yet available</strong></div><div className="pulse-settings-info-row"><span>Active sessions</span><strong>This device</strong></div><p className="pulse-settings-note">Additional device/session management will be enabled with the secure account backend.</p></>}
             {page === 'privacy' && <><h2>Privacy and safety</h2><p className="pulse-settings-intro">Control how people discover and contact you.</p><div className="pulse-settings-control-row"><span><strong>Discoverable</strong><small>Allow members to find your public profile.</small></span>{toggle('Discoverability', discoverable, onDiscoverabilityChange)}</div><div className="pulse-settings-control-row"><span><strong>Allow direct messages</strong><small>Allow members to start a conversation with you.</small></span>{toggle('Direct messages', dmAllowed, setDmAllowed)}</div><div className="pulse-settings-control-row"><span><strong>Read receipts</strong><small>Show when you have read messages.</small></span>{toggle('Read receipts', readReceipts, setReadReceipts)}</div><p className="pulse-settings-note">Discoverability is saved to your PULSE profile. Message and read-receipt preferences are currently stored on this device.</p></>}
-            {page === 'notifications' && <><h2>Notifications</h2><p className="pulse-settings-intro">Choose which activity you want to hear about.</p>{['Push notifications','Direct messages','Likes and reactions','Comments and replies','New followers','Mentions'].map((name,index)=><div className="pulse-settings-control-row" key={name}><span><strong>{name}</strong><small>{index===0?'Device notification delivery depends on browser permission.':'In-app notification preference.'}</small></span>{toggle(name, readPreference('notification-'+index,true), value=>localStorage.setItem('pulse-settings-notification-'+index,JSON.stringify(value)))}</div>)}</>}
+            {page === 'notifications' && <><h2>Notifications</h2><p className="pulse-settings-intro">Choose which activity you want to hear about.</p>{['Push notifications','Direct messages','Likes and reactions','Comments and replies','New followers','Mentions'].map((name,index)=><div className="pulse-settings-control-row" key={name}><span><strong>{name}</strong><small>{index===0?'Device notification delivery depends on browser permission.':'In-app notification preference.'}</small></span>{toggle(name, notificationPrefs[name] ?? true, value=>setNotificationPrefs(previous=>({...previous,[name]:value})))}</div>)}</>}
             {page === 'subscription' && <><div className="pulse-settings-hero"><span><Sparkles size={20}/> PULSE+</span><h2>More ways to stand out.</h2><p>Premium customization and identity verification designed for individuals, businesses and community institutions.</p></div><div className="pulse-settings-plan"><div><strong>PULSE+ Individual</strong><small>For creators and individuals</small></div><strong>KES 350 <small>/ month</small></strong><ul><li>Individual pulse-wave badge after eligibility review</li><li>Premium accent colors and extended creator tools</li><li>Longer video limits when enabled</li></ul><button className="pulse-settings-primary" onClick={()=>setPremiumPrompt(true)}>{isPulsePlus?'PULSE+ active':'Explore PULSE+ — KES 350/mo'}</button><small className="pulse-settings-note">Illustrative launch pricing. Checkout is not connected yet.</small></div><h3>Organization and public-interest verification</h3><div className="pulse-settings-tier-grid">{([{key:'business',name:'Business',price:'KES 1,500/mo',color:'#F59E0B',icon:Building2},{key:'pbo',name:'PBO / CBO',price:'Discounted verification',color:'#10B981',icon:Users},{key:'government',name:'Government',price:'No subscription fee',color:'#94A3B8',icon:Landmark}] as const).map(item=><button key={item.key} onClick={()=>{setApplicationTier(item.key);setPremiumPrompt(false);}} className={applicationTier===item.key?'selected':''}><item.icon size={20} color={item.color}/><strong>{item.name}</strong><small>{item.price}</small></button>)}</div><div className="pulse-settings-application"><h3>{applicationTier==='business'?'Business verification':applicationTier==='pbo'?'PBO / CBO verification':'Government / public official verification'}</h3><p>{applicationTier==='government'?'Official mandate and institutional identity checks are required.':applicationTier==='pbo'?'Registration evidence for a PBO, CBO, school or community initiative is required.':'Business registration and authorized representative details are required.'}</p><label>Organization / public identity name<input placeholder="Registered name" /></label><label>Registration or official reference<input placeholder="Registration number / mandate" /></label><label>Supporting document<input type="file" accept=".pdf,.jpg,.jpeg,.png" /></label><button className="pulse-settings-secondary" disabled>Submit verification application (backend pending)</button><small className="pulse-settings-note">Files are not uploaded or submitted in this preview. Secure document storage and reviewer workflows must be connected first.</small></div></>}
             {page === 'monetization' && <><div className="pulse-settings-earnings"><small>Estimated available balance</small><strong>KES 0.00</strong><span>Creator payouts are not enabled yet.</span><button disabled>Withdraw via M-Pesa / Bank</button></div><h2>Creator monetization</h2><p className="pulse-settings-intro">Revenue tools planned for the PULSE creator ecosystem.</p>{row('Pulse Sparks & Video Gifts','Fans send virtual gifts on posts and short videos',Gift,()=>{})}{row('Creator Subscriptions','Offer exclusive content to supporters',Users,()=>{})}{row('Explore Ad Revenue Share','Eligibility and revenue reporting',Megaphone,()=>{})}{row('Brand & Community Partnerships','Connect with organizations and local brands',Building2,()=>{})}<div className="pulse-settings-eligibility"><strong>Explore revenue share — eligibility preview</strong><div><span>Followers</span><b>{followerCount.toLocaleString()} / 500</b></div><div className="pulse-settings-progress"><i style={{width:`${Math.min(100,followerCount/5)}%`}}/></div><small>Additional view thresholds and verification requirements will be evaluated by the server when monetization launches.</small></div><p className="pulse-settings-note">No earnings are being calculated and no payouts can be requested until payment, tax, fraud and eligibility services are implemented.</p></>}
             {page === 'chat' && <><h2>Chat & Timeline</h2><div className="pulse-settings-control-row"><span><strong>Media auto-play</strong><small>Automatically play videos in feeds.</small></span>{toggle('Media auto-play',autoPlay,setAutoPlay)}</div>{row('Chat appearance','Manage wallpaper and message bubbles',MessageCircle,()=>window.dispatchEvent(new CustomEvent('pulse:toast',{detail:'Open a conversation to customize its appearance'})))}<p className="pulse-settings-note">Chat wallpaper preferences remain available inside each conversation.</p></>}
