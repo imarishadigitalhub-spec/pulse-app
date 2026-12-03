@@ -1263,6 +1263,55 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: PulseNotificationPreferences = {
   reposts: true,
 };
 
+export type PulseGlobalPreferences = {
+  theme: 'pulse' | 'dark' | 'light' | 'system';
+  accent: string;
+  locale: 'en' | 'sw';
+  fontScale: number;
+  highContrast: boolean;
+  reducedMotion: boolean;
+  autoplayMedia: boolean;
+  dataSaver: boolean;
+};
+
+export const DEFAULT_GLOBAL_PREFERENCES: PulseGlobalPreferences = {
+  theme: 'pulse',
+  accent: '#3B82F6',
+  locale: 'en',
+  fontScale: 1,
+  highContrast: false,
+  reducedMotion: false,
+  autoplayMedia: true,
+  dataSaver: false,
+};
+
+export function watchGlobalPreferences(
+  uid: string,
+  onPreferences: (preferences: PulseGlobalPreferences) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'users', uid, 'settings', 'preferences'),
+    snapshot => onPreferences({
+      ...DEFAULT_GLOBAL_PREFERENCES,
+      ...(snapshot.exists() ? snapshot.data() : {}),
+    } as PulseGlobalPreferences),
+    error => onError?.(error),
+  );
+}
+
+export async function updateGlobalPreferences(
+  uid: string,
+  preferences: PulseGlobalPreferences,
+): Promise<void> {
+  if (!uid) throw new Error('Sign in before changing your PULSE preferences.');
+  await setDoc(doc(database(), 'users', uid, 'settings', 'preferences'), {
+    ...DEFAULT_GLOBAL_PREFERENCES,
+    ...preferences,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export function watchPrivacyPreferences(
   uid: string,
   onPreferences: (preferences: PulsePrivacyPreferences) => void,

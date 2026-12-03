@@ -11,13 +11,14 @@ type Props = {
   followingUids: string[];
   people: PublicProfile[];
   ownProfile: PublicProfile | null;
+  autoplayEnabled: boolean;
   onFollow: (uid: string) => void;
   onOpenProfile: (profile: PublicProfile) => void;
 };
 
 function ShortVideoCard({
   post, currentUid, currentName, currentUsername, following,
-  author, onFollow, onOpenProfile,
+  author, autoplayEnabled, onFollow, onOpenProfile,
 }: {
   post: PulsePost;
   currentUid: string;
@@ -25,6 +26,7 @@ function ShortVideoCard({
   currentUsername: string;
   following: boolean;
   author?: PublicProfile;
+  autoplayEnabled: boolean;
   onFollow: (uid: string) => void;
   onOpenProfile: (profile: PublicProfile) => void;
 }) {
@@ -42,7 +44,7 @@ function ShortVideoCard({
 
     const observer = new IntersectionObserver(entries => {
       const visible = entries[0]?.isIntersecting && entries[0].intersectionRatio >= 0.68;
-      if (visible) {
+      if (visible && autoplayEnabled) {
         void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       } else {
         video.pause();
@@ -55,7 +57,7 @@ function ShortVideoCard({
       observer.disconnect();
       video.pause();
     };
-  }, [post.id, post.mediaURL]);
+  }, [post.id, post.mediaURL, autoplayEnabled]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.muted = muted;
@@ -155,7 +157,7 @@ function ShortVideoCard({
 
 export default function ShortVideoFeed({
   posts, currentUid, currentName, currentUsername, followingUids, people, ownProfile,
-  onFollow, onOpenProfile,
+  autoplayEnabled, onFollow, onOpenProfile,
 }: Props) {
   const videoPosts = posts.filter(post => post.postType === 'video' && Boolean(post.mediaURL));
 
@@ -174,6 +176,7 @@ export default function ShortVideoFeed({
             currentUsername={currentUsername}
             following={followingUids.includes(post.ownerUid)}
             author={author}
+            autoplayEnabled={autoplayEnabled}
             onFollow={onFollow}
             onOpenProfile={onOpenProfile}
           />

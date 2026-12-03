@@ -1223,3 +1223,64 @@ test('unspecified preference fields retain the secure default behavior', async (
   }));
   await assertSucceeds(createFollowNotificationAsAlice());
 });
+
+
+test('members can save validated global preferences across devices', async () => {
+  const preferences = aliceDb.doc('users/alice/settings/preferences');
+  await assertSucceeds(preferences.set({
+    theme: 'system',
+    accent: '#3B82F6',
+    locale: 'sw',
+    fontScale: 1.1,
+    highContrast: true,
+    reducedMotion: false,
+    autoplayMedia: true,
+    dataSaver: false,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(preferences.get());
+  await assertSucceeds(preferences.update({ locale: 'en', updatedAt: new Date() }));
+  await assertFails(bobDb.doc('users/alice/settings/preferences').get());
+  await assertFails(bobDb.doc('users/alice/settings/preferences').update({
+    locale: 'sw', updatedAt: new Date(),
+  }));
+});
+
+test('global preferences reject invalid values and client-injected premium claims', async () => {
+  const preferences = aliceDb.doc('users/alice/settings/preferences');
+  const valid = {
+    theme: 'pulse', accent: '#3B82F6', locale: 'en', fontScale: 1,
+    highContrast: false, reducedMotion: false, autoplayMedia: true,
+    dataSaver: false, updatedAt: new Date(),
+  };
+  await assertFails(preferences.set({ ...valid, locale: 'fr' }));
+  await assertFails(preferences.set({ ...valid, fontScale: 4 }));
+  await assertFails(preferences.set({ ...valid, isPulsePlus: true }));
+  await assertFails(preferences.set({ ...valid, accent: '#F59E0B' }));
+  await assertFails(aliceDb.doc('users/alice/entitlements/pulsePlus').set({
+    active: true, updatedAt: new Date(),
+  }));
+});
+
+test('premium appearance values require a server-issued active PULSE+ entitlement', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/alice/entitlements/pulsePlus').set({
+      active: true, plan: 'monthly', updatedAt: new Date(),
+    });
+  });
+  await assertSucceeds(aliceDb.doc('users/alice/settings/preferences').set({
+    theme: 'dark',
+    accent: '#F59E0B',
+    locale: 'en',
+    fontScale: 1,
+    highContrast: false,
+    reducedMotion: false,
+    autoplayMedia: true,
+    dataSaver: false,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('users/alice/entitlements/pulsePlus').get());
+  await assertFails(aliceDb.doc('users/alice/entitlements/pulsePlus').update({
+    active: false,
+  }));
+});
