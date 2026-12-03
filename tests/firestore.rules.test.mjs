@@ -1209,3 +1209,22 @@ test('members can remove only their own previously shared read receipts', async 
     `conversations/${conversationId}/readReceipts/alice`,
   ).delete());
 });
+
+test('unspecified preference fields retain the secure default behavior', async () => {
+  await assertSucceeds(bobDb.doc('users/bob/settings/privacy').set({
+    readReceipts: false,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(aliceDb.doc('conversations/dm-default-allowed').set({
+    participants: ['alice', 'bob'],
+    type: 'direct',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  }));
+
+  await assertSucceeds(bobDb.doc('users/bob/settings/notifications').set({
+    likes: false,
+    updatedAt: new Date(),
+  }));
+  await assertSucceeds(createFollowNotificationAsAlice('follow-notification-unset-preferences'));
+});
