@@ -5008,7 +5008,7 @@ function App() {
         isPlatformAdmin={isPlatformAdmin}
         isOwnProfile={isViewingOwnProfile}
         onOpenVerificationQueue={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); setOrganizationReviewOpen(true); }}
-        shareUrl={`${window.location.origin}${window.location.pathname}?profile=${activeProfile?.uid || user.uid}`}
+        shareUrl={`${window.location.origin}/?profile=${activeProfile?.uid || user.uid}`}
       />
       {organizationReviewOpen && isPlatformAdmin && (
         <div className="pulse-org-review-overlay">
