@@ -1293,10 +1293,26 @@ export async function updatePrivacyPreferences(
   preferences: Partial<PulsePrivacyPreferences>,
 ): Promise<void> {
   if (!uid) throw new Error('Sign in before changing privacy settings.');
-  await setDoc(doc(database(), 'users', uid, 'settings', 'privacy'), {
+  const dbRef = database();
+  await setDoc(doc(dbRef, 'users', uid, 'settings', 'privacy'), {
     ...preferences,
     updatedAt: serverTimestamp(),
   }, { merge: true });
+
+  // Turning read receipts off also removes previously shared read positions.
+  if (preferences.readReceipts === false) {
+    const conversations = await getDocs(query(
+      collection(dbRef, 'conversations'),
+      where('participants', 'array-contains', uid),
+    ));
+    for (let offset = 0; offset < conversations.docs.length; offset += 450) {
+      const batch = writeBatch(dbRef);
+      conversations.docs.slice(offset, offset + 450).forEach(conversation => {
+        batch.delete(doc(dbRef, 'conversations', conversation.id, 'readReceipts', uid));
+      });
+      await batch.commit();
+    }
+  }
 }
 
 export async function updateNotificationPreferences(
