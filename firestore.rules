@@ -412,17 +412,29 @@ service cloud.firestore {
               && (!request.resource.data.keys().hasAny(['reposts']) || request.resource.data.reposts is bool)
               && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
             )
-            || (
-              settingId == 'appearance'
-              && request.resource.data.keys().hasOnly(['theme', 'accent', 'updatedAt'])
-              && (!request.resource.data.keys().hasAny(['theme']) || request.resource.data.theme in ['pulse', 'dark', 'light', 'system'])
-              && (!request.resource.data.keys().hasAny(['accent']) || request.resource.data.accent in ['#3B82F6', '#10B981', '#F59E0B', '#F43F5E', '#8B5CF6', '#06B6D4'])
-              && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp)
-            )
           );
 
         allow delete: if isOwner(uid);
       }
+
+        allow create, update: if isOwner(uid)
+          && settingId == 'appearance'
+          && request.resource.data.keys().hasOnly(['theme', 'accent', 'updatedAt'])
+          && (!request.resource.data.keys().hasAny(['theme']) || (
+            request.resource.data.theme == 'pulse'
+            || request.resource.data.theme == 'dark'
+            || request.resource.data.theme == 'light'
+            || request.resource.data.theme == 'system'
+          ))
+          && (!request.resource.data.keys().hasAny(['accent']) || (
+            request.resource.data.accent == '#3B82F6'
+            || request.resource.data.accent == '#10B981'
+            || request.resource.data.accent == '#F59E0B'
+            || request.resource.data.accent == '#F43F5E'
+            || request.resource.data.accent == '#8B5CF6'
+            || request.resource.data.accent == '#06B6D4'
+          ))
+          && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp);
 
       match /devices/{deviceId} {
         allow read, write: if isOwner(uid);
