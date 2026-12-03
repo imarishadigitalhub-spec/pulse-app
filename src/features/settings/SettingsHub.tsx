@@ -110,7 +110,7 @@ export default function SettingsHub(props: Props) {
     root.dataset.pulseLocale = globalPreferences.locale;
     root.lang = globalPreferences.locale;
     root.style.setProperty('--accent-primary', accent);
-    root.style.setProperty('--pulse-font-scale', String(globalPreferences.fontScale));
+    root.style.setProperty('--pulse-font-size', `${16 * globalPreferences.fontScale}px`);
   }, [theme, accent, globalPreferences.highContrast, globalPreferences.reducedMotion, globalPreferences.autoplayMedia, globalPreferences.dataSaver, globalPreferences.locale, globalPreferences.fontScale]);
 
   useEffect(() => {
