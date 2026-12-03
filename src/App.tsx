@@ -5032,6 +5032,16 @@ function App() {
         followerCount={activeProfile?.followersCount ?? displayedFollowerUids.length}
         discoverable={Boolean(profile?.discoverable)}
         onDiscoverabilityChange={value => void toggleDiscoverability(value)}
+        privacyPreferences={privacyPreferences}
+        notificationPreferences={notificationPreferences}
+        onPrivacyPreferenceChange={(key, value) => {
+          void updatePrivacyPreferences(user.uid, { [key]: value } as Partial<PulsePrivacyPreferences>)
+            .catch(error => setError(error instanceof Error ? error.message : 'Privacy setting could not be saved.'));
+        }}
+        onNotificationPreferenceChange={(key, value) => {
+          void updateNotificationPreferences(user.uid, { [key]: value } as Partial<PulseNotificationPreferences>)
+            .catch(error => setError(error instanceof Error ? error.message : 'Notification preference could not be saved.'));
+        }}
         onEditProfile={() => {
           if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/');
           setEditDisplayName(profile?.displayName ?? displayName);
