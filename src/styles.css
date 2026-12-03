@@ -8443,3 +8443,41 @@ html[data-pulse-theme="light"] .pulse-profile-name-line h1 { color:#0f172a; }
 
 .pulse-org-review-overlay { position:fixed; inset:0; z-index:230; overflow:auto; padding:18px 12px max(24px,env(safe-area-inset-bottom)); background:#0b1120; }
 .pulse-org-review-overlay .pulse-org-review-queue { width:min(100%,820px); min-height:calc(100dvh - 36px); margin:0 auto; }
+
+
+/* Extend theme modes across the primary application chrome. */
+html[data-pulse-theme="dark"] .pulse-topbar,
+html[data-pulse-theme="dark"] .pulse-bottom-nav,
+html[data-pulse-theme="dark"] .pulse-profile-topbar,
+html[data-pulse-theme="dark"] .pulse-social-profile-page .pulse-profile-identity { background:#000 !important; }
+html[data-pulse-theme="dark"] .pulse-social-profile-page,
+html[data-pulse-theme="dark"] .pulse-standard-page { background:#000 !important; }
+html[data-pulse-theme="light"] .pulse-topbar,
+html[data-pulse-theme="light"] .pulse-bottom-nav,
+html[data-pulse-theme="light"] .pulse-profile-topbar,
+html[data-pulse-theme="light"] .pulse-social-profile-page,
+html[data-pulse-theme="light"] .pulse-standard-page { background:#fff !important; color:#0f172a !important; }
+html[data-pulse-theme="light"] .pulse-bottom-nav { border-color:#e2e8f0 !important; }
+html[data-pulse-theme="light"] .pulse-bottom-nav button,
+html[data-pulse-theme="light"] .pulse-profile-username,
+html[data-pulse-theme="light"] .pulse-profile-bio,
+html[data-pulse-theme="light"] .pulse-profile-metadata { color:#475569 !important; }
+html[data-pulse-theme="light"] .pulse-profile-icon-button { background:#f1f5f9; border-color:#cbd5e1; color:#0f172a; }
+html[data-pulse-theme="light"] .pulse-profile-stats-row strong,
+html[data-pulse-theme="light"] .pulse-profile-stats-row span { color:#0f172a; }
+html[data-pulse-theme="light"] .pulse-profile-content-tabs { background:#fff; border-color:#e2e8f0; }
+html[data-pulse-theme="light"] .pulse-profile-content-tabs button { color:#64748b; }
+html[data-pulse-theme="light"] .pulse-settings-overlay { background:#f8fafc; color:#0f172a; }
+html[data-pulse-theme="light"] .pulse-settings-screen,
+html[data-pulse-theme="light"] .pulse-settings-header { background:#fff; color:#0f172a; border-color:#e2e8f0; }
+html[data-pulse-theme="light"] .pulse-settings-scroll h2,
+html[data-pulse-theme="light"] .pulse-settings-scroll h3,
+html[data-pulse-theme="light"] .pulse-settings-row,
+html[data-pulse-theme="light"] .pulse-settings-control-row strong,
+html[data-pulse-theme="light"] .pulse-settings-info-row strong { color:#0f172a; }
+html[data-pulse-theme="light"] .pulse-settings-row { border-color:#e2e8f0; }
+html[data-pulse-theme="light"] .pulse-settings-search { background:#f1f5f9; border-color:#cbd5e1; }
+html[data-pulse-theme="light"] .pulse-settings-search input { color:#0f172a; }
+html[data-pulse-theme="light"] .pulse-settings-intro,
+html[data-pulse-theme="light"] .pulse-settings-row-copy small,
+html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b; }
