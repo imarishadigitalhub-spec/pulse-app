@@ -4,7 +4,7 @@ import {
   ArrowLeft, Search, ChevronRight, UserRound, Shield, LockKeyhole, Bell,
   BadgeCheck, Wallet, MessageCircle, Palette, Accessibility, Database,
   Moon, Sun, Sparkles, Building2, Users, Landmark, Share2, X, Check,
-  Download, Settings2, FileText,
+  Settings2, FileText,
 } from 'lucide-react';
 
 type SettingsPage = 'menu' | 'home' | 'account' | 'security' | 'privacy' | 'content' | 'parental' | 'activity' | 'help' | 'notifications' | 'subscription' | 'monetization' | 'chat' | 'appearance' | 'accessibility' | 'storage';
