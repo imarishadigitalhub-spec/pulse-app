@@ -1289,6 +1289,7 @@ test('premium appearance values require a server-issued active PULSE+ entitlemen
     updatedAt: new Date(),
   }));
   await assertSucceeds(aliceDb.doc('users/alice/entitlements/pulsePlus').get());
+  await assertFails(bobDb.doc('users/alice/entitlements/pulsePlus').get());
   await assertFails(aliceDb.doc('users/alice/entitlements/pulsePlus').update({
     active: false,
   }));
