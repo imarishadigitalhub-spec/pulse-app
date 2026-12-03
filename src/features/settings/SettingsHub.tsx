@@ -63,9 +63,12 @@ export default function SettingsHub(props: Props) {
   const [page, setPage] = useState<SettingsPage>(() => {
     const path = window.location.pathname;
     if (path === '/settings') return 'home';
+    if (path === '/settings/menu') return 'menu';
     if (path.startsWith('/settings/')) {
       const section = path.slice('/settings/'.length) as SettingsPage;
-      return sections.some(item => item.id === section) ? section : 'home';
+      return sections.some(item => item.id === section) || section === 'parental' || section === 'help'
+        ? section
+        : 'home';
     }
     return 'menu';
   });
@@ -76,6 +79,27 @@ export default function SettingsHub(props: Props) {
   const [premiumPrompt, setPremiumPrompt] = useState(false);
   const [applicationTier, setApplicationTier] = useState<'business' | 'pbo' | 'government'>('pbo');
 
+  // SettingsHub stays mounted while closed. Re-read the route whenever it opens
+  // so Profile ⋮ always starts at the quick-action sheet and deep links open
+  // the requested section instead of retaining a stale page from the last visit.
+  useEffect(() => {
+    if (!open) return;
+    const path = window.location.pathname;
+    if (path === '/settings/menu') {
+      setPage('menu');
+      return;
+    }
+    if (path === '/settings') {
+      setPage('home');
+      return;
+    }
+    if (path.startsWith('/settings/')) {
+      const section = path.slice('/settings/'.length) as SettingsPage;
+      setPage(sections.some(item => item.id === section) || section === 'parental' || section === 'help'
+        ? section
+        : 'home');
+    }
+  }, [open]);
 
   useEffect(() => {
     document.documentElement.dataset.pulseTheme = theme;
