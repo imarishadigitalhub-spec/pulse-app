@@ -5014,7 +5014,9 @@ function App() {
                 })}
                 {visibleProfilePosts.length === 0 && (
                   <div className="pulse-profile-no-posts">
-                    {isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.'}
+                    {profileContentTab === 'Reposts'
+                      ? (isViewingOwnProfile ? 'You have not reposted anything yet.' : 'This member has not reposted anything yet.')
+                      : (isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.')}
                   </div>
                 )}
               </div>
