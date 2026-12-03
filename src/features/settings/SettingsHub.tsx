@@ -55,11 +55,6 @@ const accents = [
   { name: 'Cyan', value: '#06B6D4', premium: true },
 ];
 
-function readPreference<T>(key: string, fallback: T): T {
-  try { const value = localStorage.getItem('pulse-settings-' + key); return value ? JSON.parse(value) as T : fallback; }
-  catch { return fallback; }
-}
-
 export default function SettingsHub(props: Props) {
   const { open, onClose, username, email, discoverable, onDiscoverabilityChange, privacyPreferences, notificationPreferences, appearancePreferences, onAppearanceChange, onPrivacyPreferenceChange, onNotificationPreferenceChange, onEditProfile, onOpenOrganizationWorkspace, isPlatformAdmin, shareUrl, isOwnProfile, onOpenVerificationQueue, onOpenActivityCenter } = props;
   const { theme, accent } = appearancePreferences;
