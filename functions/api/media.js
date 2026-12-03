@@ -52,7 +52,7 @@ function cloudinaryCredentials(env) {
 
   // Cloudflare secrets are normally stored as the raw URL, but accept common
   // copy/paste formats too (an env assignment, surrounding quotes, whitespace).
-  let raw = configuredValue.trim().replace(/^CLOUDINARY_URL\\s*=\\s*/i, '').trim();
+  let raw = configuredValue.trim().replace(/^CLOUDINARY_URL\s*=\s*/i, '').trim();
   if (
     (raw.startsWith('"') && raw.endsWith('"'))
     || (raw.startsWith("'") && raw.endsWith("'"))
