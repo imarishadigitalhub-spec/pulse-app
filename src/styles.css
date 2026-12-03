@@ -8514,3 +8514,48 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
 .pulse-post-pinned-context { color:#f4c96b; }
 .pulse-post-repost-context { color:#91a2bb; }
 .pulse-profile-post-card { border-bottom:1px solid rgba(148,163,184,.12); }
+
+
+/* Profile ⋮ options: compact anchored popover instead of a bottom sheet. */
+.pulse-settings-sheet {
+  position: fixed;
+  top: max(76px, calc(env(safe-area-inset-top) + 68px));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  width: min(360px, calc(100vw - 28px));
+  max-height: min(72dvh, 620px);
+  overflow-y: auto;
+  padding: 12px 12px max(14px, env(safe-area-inset-bottom));
+  border: 1px solid #2b3a52;
+  border-radius: 20px;
+  background: #111b2b;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, .48), 0 4px 16px rgba(0, 0, 0, .22);
+  animation: pulse-profile-popover-in .16s ease-out;
+  transform-origin: top right;
+}
+.pulse-settings-sheet-handle { display: none; }
+.pulse-settings-sheet-head {
+  padding: 5px 4px 12px;
+  font-size: 14px;
+  letter-spacing: .01em;
+}
+.pulse-settings-sheet .pulse-settings-row {
+  min-height: 58px;
+  border-radius: 13px;
+}
+.pulse-settings-sheet .pulse-settings-row:hover {
+  background: rgba(148, 163, 184, .09);
+}
+@keyframes pulse-profile-popover-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 520px) {
+  .pulse-settings-sheet {
+    top: max(68px, calc(env(safe-area-inset-top) + 60px));
+    right: max(10px, env(safe-area-inset-right));
+    width: min(340px, calc(100vw - 20px));
+    max-height: min(68dvh, 560px);
+  }
+}
