@@ -8627,3 +8627,34 @@ html[data-pulse-theme="dark"] .pulse-settings-sheet {
   background: #050505;
   border-color: #242424;
 }
+
+
+/* Account data export */
+.pulse-settings-export {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #29364b;
+  border-radius: 16px;
+  background: rgba(30, 41, 59, .34);
+}
+.pulse-settings-export h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.pulse-settings-export p {
+  margin: 0 0 14px;
+  color: #a9b6c9;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.pulse-settings-export .pulse-settings-primary {
+  width: 100%;
+}
+html[data-pulse-theme="light"] .pulse-settings-export {
+  background: #fff;
+  border-color: #d8e0eb;
+}
+html[data-pulse-theme="light"] .pulse-settings-export p {
+  color: #526176;
+}
