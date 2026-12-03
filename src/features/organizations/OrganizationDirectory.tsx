@@ -5,7 +5,7 @@ import type { PulseOrganization } from '../../lib/pulse-data';
 
 type Props = {
   onSelect: (organization: PulseOrganization) => void;
-  onCreate: () => void;
+  onCreate?: () => void;
 };
 
 const typeLabels: Record<PulseOrganization['type'], string> = {
@@ -24,7 +24,7 @@ function OrganizationTypeIcon({ type }: { type: PulseOrganization['type'] }) {
   return <Building2 size={17} />;
 }
 
-export default function OrganizationDirectory({ onSelect, onCreate }: Props) {
+export default function OrganizationDirectory({ onSelect }: Props) {
   const [organizations, setOrganizations] = useState<PulseOrganization[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -62,7 +62,6 @@ export default function OrganizationDirectory({ onSelect, onCreate }: Props) {
           <h2>Organizations, businesses and newsrooms</h2>
           <p>Discover the groups, services and publishers sharing useful information with their communities.</p>
         </div>
-        <button type="button" onClick={onCreate}>Create a page</button>
       </header>
 
       <label className="pulse-org-search">
@@ -111,9 +110,8 @@ export default function OrganizationDirectory({ onSelect, onCreate }: Props) {
       ) : (
         <div className="pulse-org-empty">
           <Building2 size={28} />
-          <strong>{search ? 'No matching organizations' : 'The PULSE organization network is just getting started'}</strong>
-          <p>{search ? 'Try another name, category or location.' : 'Create the first public page for your PBO, community organization, business or newsroom.'}</p>
-          {!search && <button type="button" onClick={onCreate}>Create an organization page</button>}
+          <strong>{search ? 'No matching organizations' : 'No public organizations yet'}</strong>
+          <p>{search ? 'Try another name, category or location.' : 'Public organization pages will appear here as businesses, community organizations and publishers join PULSE. To create or manage a page, visit Settings → Profiles & Pages.'}</p>
         </div>
       )}
     </section>
