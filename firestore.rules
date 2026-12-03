@@ -414,6 +414,32 @@ service cloud.firestore {
             )
           );
 
+        allow create, update: if isOwner(uid)
+          && settingId == 'appearance'
+          && request.resource.data.keys().hasOnly(['theme', 'accent', 'updatedAt'])
+          && (!request.resource.data.keys().hasAny(['theme']) || (
+            request.resource.data.theme == 'pulse'
+            || request.resource.data.theme == 'dark'
+            || request.resource.data.theme == 'light'
+            || request.resource.data.theme == 'system'
+          ))
+          && (!request.resource.data.keys().hasAny(['accent']) || (
+            request.resource.data.accent == '#3B82F6'
+            || request.resource.data.accent == '#10B981'
+            || request.resource.data.accent == '#F59E0B'
+            || request.resource.data.accent == '#F43F5E'
+            || request.resource.data.accent == '#8B5CF6'
+            || request.resource.data.accent == '#06B6D4'
+          ))
+          && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp);
+
+        allow create, update: if isOwner(uid)
+          && settingId == 'media'
+          && request.resource.data.keys().hasOnly(['autoPlayVideos', 'dataSaver', 'updatedAt'])
+          && (!request.resource.data.keys().hasAny(['autoPlayVideos']) || request.resource.data.autoPlayVideos is bool)
+          && (!request.resource.data.keys().hasAny(['dataSaver']) || request.resource.data.dataSaver is bool)
+          && (!request.resource.data.keys().hasAny(['updatedAt']) || request.resource.data.updatedAt is timestamp);
+
         allow delete: if isOwner(uid);
       }
 

@@ -46,7 +46,7 @@ import {
   BadgeCheck,
   Flag,
 } from 'lucide-react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { onAuthStateChanged, sendPasswordResetEmail, signOut, type User } from 'firebase/auth';
 import { deleteDoc, doc } from 'firebase/firestore';
 import { auth, db } from './lib/firebase';
 import { startPresence, setPresenceVisibility, watchPresence, type ContactPresence } from './lib/pulse-presence';
@@ -61,8 +61,14 @@ import {
   watchNotificationPreferences,
   updatePrivacyPreferences,
   updateNotificationPreferences,
+  watchAppearancePreferences,
+  updateAppearancePreferences,
+  watchMediaPreferences,
+  updateMediaPreferences,
   DEFAULT_PRIVACY_PREFERENCES,
   DEFAULT_NOTIFICATION_PREFERENCES,
+  DEFAULT_APPEARANCE_PREFERENCES,
+  DEFAULT_MEDIA_PREFERENCES,
   setDiscoverability,
   watchFollowing,
   watchFollowers,
@@ -108,6 +114,8 @@ import {
   type PublicProfile,
   type PulsePrivacyPreferences,
   type PulseNotificationPreferences,
+  type PulseAppearancePreferences,
+  type PulseMediaPreferences,
   type PulseConversation,
   type PulseMessage,
   type PulsePost,
@@ -525,6 +533,8 @@ function App() {
   const [profileRepostPosts, setProfileRepostPosts] = useState<PulsePost[]>([]);
   const [privacyPreferences, setPrivacyPreferences] = useState<PulsePrivacyPreferences>(DEFAULT_PRIVACY_PREFERENCES);
   const [notificationPreferences, setNotificationPreferences] = useState<PulseNotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [appearancePreferences, setAppearancePreferences] = useState<PulseAppearancePreferences>(DEFAULT_APPEARANCE_PREFERENCES);
+  const [mediaPreferences, setMediaPreferences] = useState<PulseMediaPreferences>(DEFAULT_MEDIA_PREFERENCES);
   const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Reposts' | 'Media'>('Posts');
   const [profileMediaFilter, setProfileMediaFilter] = useState<'All' | 'Photos' | 'Videos'>('All');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -1483,6 +1493,8 @@ function App() {
     if (!user) {
       setPrivacyPreferences(DEFAULT_PRIVACY_PREFERENCES);
       setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
+      setAppearancePreferences(DEFAULT_APPEARANCE_PREFERENCES);
+      setMediaPreferences(DEFAULT_MEDIA_PREFERENCES);
       return;
     }
     const unsubscribePrivacy = watchPrivacyPreferences(
@@ -1495,9 +1507,21 @@ function App() {
       setNotificationPreferences,
       error => setError('Notification preferences: ' + error.message),
     );
+    const unsubscribeAppearance = watchAppearancePreferences(
+      user.uid,
+      setAppearancePreferences,
+      error => setError('Appearance preferences: ' + error.message),
+    );
+    const unsubscribeMedia = watchMediaPreferences(
+      user.uid,
+      setMediaPreferences,
+      error => setError('Media preferences: ' + error.message),
+    );
     return () => {
       unsubscribePrivacy();
       unsubscribeNotifications();
+      unsubscribeAppearance();
+      unsubscribeMedia();
     };
   }, [user?.uid]);
 
@@ -4273,6 +4297,7 @@ function App() {
             {exploreType === 'Videos' ? (
               <ShortVideoFeed
                 posts={exploreDisplayPosts}
+                autoPlayVideos={mediaPreferences.autoPlayVideos && !mediaPreferences.dataSaver}
                 currentUid={user.uid}
                 currentName={displayName}
                 currentUsername={profile?.username || 'member'}
@@ -5030,10 +5055,33 @@ function App() {
         onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
         username={profile?.username || user.uid.slice(0, 10)}
         email={user.email}
+        canResetPassword={user.providerData.some(provider => provider.providerId === 'password')}
+        onSendPasswordReset={async () => {
+          if (!auth || !user.email) {
+            setError('Add an email address to this account before requesting a password reset.');
+            return;
+          }
+          try {
+            await sendPasswordResetEmail(auth, user.email);
+            window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Password reset email sent. Check your inbox.' }));
+          } catch (error) {
+            setError(error instanceof Error ? error.message : 'Password reset email could not be sent.');
+          }
+        }}
         discoverable={Boolean(profile?.discoverable)}
         onDiscoverabilityChange={value => void toggleDiscoverability(value)}
         privacyPreferences={privacyPreferences}
         notificationPreferences={notificationPreferences}
+        appearancePreferences={appearancePreferences}
+        onAppearanceChange={updates => {
+          void updateAppearancePreferences(user.uid, updates)
+            .catch(error => setError(error instanceof Error ? error.message : 'Appearance setting could not be saved.'));
+        }}
+        mediaPreferences={mediaPreferences}
+        onMediaPreferenceChange={updates => {
+          void updateMediaPreferences(user.uid, updates)
+            .catch(error => setError(error instanceof Error ? error.message : 'Media preference could not be saved.'));
+        }}
         onPrivacyPreferenceChange={(key, value) => {
           void updatePrivacyPreferences(user.uid, { [key]: value } as Partial<PulsePrivacyPreferences>)
             .catch(error => setError(error instanceof Error ? error.message : 'Privacy setting could not be saved.'));
