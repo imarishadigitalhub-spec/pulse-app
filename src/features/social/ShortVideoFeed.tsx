@@ -42,8 +42,12 @@ function ShortVideoCard({
 
     let isVisible = false;
     const syncPlayback = () => {
+      const dataSaverEnabled = document.documentElement.dataset.pulseDataSaver === 'true';
       const shouldAutoplay = document.documentElement.dataset.pulseAutoplay !== 'false'
-        && document.documentElement.dataset.pulseDataSaver !== 'true';
+        && !dataSaverEnabled;
+      // Keep the media element itself in sync when the account preference changes,
+      // not just the next React render of the feed.
+      video.preload = dataSaverEnabled ? 'none' : 'metadata';
       if (isVisible && shouldAutoplay) {
         void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
       } else {
