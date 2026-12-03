@@ -5027,6 +5027,7 @@ function App() {
 
       <SettingsHub
         open={settingsHubOpen}
+        userId={user.uid}
         onClose={() => { if (window.location.pathname.startsWith('/settings')) window.history.replaceState({}, '', '/'); setSettingsHubOpen(false); }}
         username={profile?.username || user.uid.slice(0, 10)}
         email={user.email}
