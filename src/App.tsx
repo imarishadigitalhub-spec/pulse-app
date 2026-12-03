@@ -12,7 +12,6 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
-  Settings,
   Trash2,
   LogOut,
   MessageCircle,
@@ -120,7 +119,6 @@ import ShortVideoFeed from './features/social/ShortVideoFeed';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
-import OrganizationReviewQueue from './features/organizations/OrganizationReviewQueue';
 import SettingsHub from './features/settings/SettingsHub';
 import VerifiedBadge, { type VerificationTier } from './features/settings/VerifiedBadge';
 
