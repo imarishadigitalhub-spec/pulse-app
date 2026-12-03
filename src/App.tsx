@@ -788,6 +788,9 @@ function App() {
   const [sending, setSending] = useState(false);
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [error, setError] = useState('');
+  // Publishing failures have their own priority so unrelated realtime listeners
+  // cannot replace the diagnostic while a media post is being saved.
+  const [publishError, setPublishError] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
   useEffect(() => {
@@ -2234,6 +2237,7 @@ function App() {
 
     setPublishing(true);
     setPublishProgress(0);
+    setPublishError('');
     setError('');
 
     try {
@@ -2302,9 +2306,10 @@ function App() {
       setEventDate('');
       setEventLocation('');
       window.localStorage.removeItem('pulse-create-draft-' + user.uid);
+      setPublishError('');
       setActiveTab('Explore');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Your post could not be published.');
+      setPublishError(err instanceof Error ? err.message : 'Your post could not be published.');
     } finally {
       setPublishing(false);
       setPublishProgress(0);
@@ -2577,10 +2582,10 @@ function App() {
 
       <main className={`pulse-content ${activeTab === 'Chats' ? 'pulse-content-chats' : ''} ${activeTab === 'Chats' && selectedId ? 'pulse-conversation-active' : ''} ${activeTab === 'Activity' ? 'pulse-content-activity' : '' } ${activeTab === 'Explore' ? 'pulse-content-explore' : ''}`}>
 
-        {error && (
+        {(publishError || error) && (
           <div className="pulse-error" role="alert">
-            <span>{error}</span>
-            <button onClick={() => setError('')} aria-label="Dismiss error">×</button>
+            <span>{publishError || error}</span>
+            <button onClick={() => { setPublishError(''); setError(''); }} aria-label="Dismiss error">×</button>
           </div>
         )}
         {toastMessage && <div className="pulse-global-toast" role="status" aria-live="polite">{toastMessage}</div>}

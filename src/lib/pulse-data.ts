@@ -1887,7 +1887,7 @@ export async function publishImageGallery(
     });
     uploadedItems.push({ url: uploaded.url, path: uploaded.path, type });
   }
-  await addDoc(collection(database(), 'posts'), {
+  const postDocument = {
     ownerUid: uid,
     authorName: organization?.name || author.displayName,
     authorUsername: organization?.slug || author.username,
@@ -1904,7 +1904,30 @@ export async function publishImageGallery(
     expiresAt: expiresAfter24Hours
       ? Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000))
       : null,
-  });
+  };
+  try {
+    await addDoc(collection(database(), 'posts'), postDocument);
+  } catch (error) {
+    const firebaseError = error as { code?: string };
+    const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
+    const projectId = database().app.options.projectId || 'unknown';
+    const mediaOwnershipMatches = uploadedItems.every(item => item.path.startsWith(`postMedia/${uid}/`));
+    console.error('[PULSE gallery publish] Firestore post creation failed', {
+      code,
+      projectId,
+      postType: 'image',
+      mediaCount: uploadedItems.length,
+      authenticatedUidMatches: auth?.currentUser?.uid === uid,
+      mediaOwnershipMatches,
+      mediaTypes: [...new Set(uploadedItems.map(item => item.type))],
+      fieldNames: Object.keys(postDocument),
+    });
+    throw new Error(
+      `PULSE uploaded all ${uploadedItems.length} photos, but Firestore could not save the gallery (${code}). `
+      + `Project: ${projectId}. Media path ownership check: ${mediaOwnershipMatches ? 'passed' : 'failed'}. `
+      + 'No gallery post was created. Please send this diagnostic message to support.',
+    );
+  }
 }
 
 /** Publish a real post owned by the signed-in member. */
