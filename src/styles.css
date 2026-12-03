@@ -8498,3 +8498,19 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
   .pulse-profile-media-grid { gap:4px; padding:4px; }
   .pulse-profile-media-tile { border-radius:3px; }
 }
+
+
+/* Shared post context used by Explore and Profile timelines. */
+.pulse-post-repost-context,
+.pulse-post-pinned-context {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:0 0 8px 48px;
+  color:#91a2bb;
+  font-size:12px;
+  font-weight:650;
+}
+.pulse-post-pinned-context { color:#f4c96b; }
+.pulse-post-repost-context { color:#91a2bb; }
+.pulse-profile-post-card { border-bottom:1px solid rgba(148,163,184,.12); }
