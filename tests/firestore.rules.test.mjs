@@ -1182,6 +1182,8 @@ test('notification preferences prevent creating opted-out in-app activity record
   }));
 
   await assertFails(createFollowNotificationAsAlice());
+  // The social relationship remains valid even though its Activity record is suppressed.
+  await assertSucceeds(aliceDb.doc('followRelationships/alice_bob').get());
 });
 
 test('members can remove only their own previously shared read receipts', async () => {
