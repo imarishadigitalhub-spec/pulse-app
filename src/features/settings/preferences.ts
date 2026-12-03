@@ -6,6 +6,7 @@ export type PulseGlobalPreferences = {
   accent: string;
   locale: 'en' | 'sw';
   fontScale: number;
+  fontFamily: 'inter' | 'system' | 'arial' | 'georgia';
   highContrast: boolean;
   reducedMotion: boolean;
   autoplayMedia: boolean;
@@ -18,6 +19,7 @@ export const DEFAULT_GLOBAL_PREFERENCES: PulseGlobalPreferences = {
   accent: '#3B82F6',
   locale: 'en',
   fontScale: 1,
+  fontFamily: 'inter',
   highContrast: false,
   reducedMotion: false,
   autoplayMedia: true,
@@ -48,6 +50,7 @@ export function watchGlobalPreferences(
         accent: typeof data.accent === 'string' ? data.accent : DEFAULT_GLOBAL_PREFERENCES.accent,
         locale: data.locale === 'sw' ? 'sw' : 'en',
         fontScale: typeof data.fontScale === 'number' ? Math.min(1.5, Math.max(0.85, data.fontScale)) : 1,
+        fontFamily: data.fontFamily === 'system' || data.fontFamily === 'arial' || data.fontFamily === 'georgia' ? data.fontFamily : 'inter',
         highContrast: data.highContrast === true,
         reducedMotion: data.reducedMotion === true,
         autoplayMedia: data.autoplayMedia !== false,
