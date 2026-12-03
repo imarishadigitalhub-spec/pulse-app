@@ -8559,3 +8559,59 @@ html[data-pulse-theme="light"] .pulse-settings-control-row small { color:#64748b
     max-height: min(68dvh, 560px);
   }
 }
+
+
+/* Account-wide accessibility and theme preferences. */
+html[data-pulse-theme="light"] {
+  color-scheme: light;
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] body,
+html[data-pulse-theme="light"] #root {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] .app-shell {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html[data-pulse-theme="light"] .sidebar,
+html[data-pulse-theme="light"] .pulse-settings-screen,
+html[data-pulse-theme="light"] .pulse-settings-sheet {
+  background: #fff;
+  color: #0f172a;
+  border-color: #dbe3ee;
+}
+html[data-pulse-theme="light"] .nav-item,
+html[data-pulse-theme="light"] .pulse-settings-row,
+html[data-pulse-theme="light"] .pulse-settings-intro {
+  color: #334155;
+}
+html[data-pulseHighContrast="true"] body,
+html[data-pulseHighContrast="true"] button,
+html[data-pulseHighContrast="true"] input,
+html[data-pulseHighContrast="true"] select,
+html[data-pulseHighContrast="true"] textarea {
+  text-shadow: none;
+}
+html[data-pulseHighContrast="true"] button,
+html[data-pulseHighContrast="true"] input,
+html[data-pulseHighContrast="true"] select,
+html[data-pulseHighContrast="true"] textarea,
+html[data-pulseHighContrast="true"] a {
+  outline-offset: 3px;
+}
+html[data-pulseHighContrast="true"] .pulse-settings-row,
+html[data-pulseHighContrast="true"] .pulse-settings-control-row,
+html[data-pulseHighContrast="true"] .pulse-settings-info-row {
+  border-color: currentColor;
+}
+html[data-pulseReducedMotion="true"] *,
+html[data-pulseReducedMotion="true"] *::before,
+html[data-pulseReducedMotion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
