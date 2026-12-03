@@ -5,7 +5,6 @@ import type { PulseOrganization } from '../../lib/pulse-data';
 
 type Props = {
   onSelect: (organization: PulseOrganization) => void;
-  onCreate?: () => void;
 };
 
 const typeLabels: Record<PulseOrganization['type'], string> = {
