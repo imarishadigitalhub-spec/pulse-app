@@ -530,6 +530,7 @@ function App() {
   const [privacyPreferences, setPrivacyPreferences] = useState<PulsePrivacyPreferences>(DEFAULT_PRIVACY_PREFERENCES);
   const [notificationPreferences, setNotificationPreferences] = useState<PulseNotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [globalPreferences, setGlobalPreferences] = useState<PulseGlobalPreferences>(DEFAULT_GLOBAL_PREFERENCES);
+  const globalPreferencesRef = useRef<PulseGlobalPreferences>(DEFAULT_GLOBAL_PREFERENCES);
   const [profileContentTab, setProfileContentTab] = useState<'Posts' | 'Reposts' | 'Media'>('Posts');
   const [profileMediaFilter, setProfileMediaFilter] = useState<'All' | 'Photos' | 'Videos'>('All');
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -1488,12 +1489,16 @@ function App() {
     if (!user) {
       setPrivacyPreferences(DEFAULT_PRIVACY_PREFERENCES);
       setNotificationPreferences(DEFAULT_NOTIFICATION_PREFERENCES);
+      globalPreferencesRef.current = DEFAULT_GLOBAL_PREFERENCES;
       setGlobalPreferences(DEFAULT_GLOBAL_PREFERENCES);
       return;
     }
     const unsubscribeGlobal = watchGlobalPreferences(
       user.uid,
-      setGlobalPreferences,
+      preferences => {
+        globalPreferencesRef.current = preferences;
+        setGlobalPreferences(preferences);
+      },
       error => setError('Account preferences: ' + error.message),
     );
     const unsubscribePrivacy = watchPrivacyPreferences(
@@ -5049,7 +5054,8 @@ function App() {
         notificationPreferences={notificationPreferences}
         globalPreferences={globalPreferences}
         onGlobalPreferenceChange={changes => {
-          const next = { ...globalPreferences, ...changes };
+          const next = { ...globalPreferencesRef.current, ...changes };
+          globalPreferencesRef.current = next;
           setGlobalPreferences(next);
           void updateGlobalPreferences(user.uid, next).catch(error => {
             setError(error instanceof Error ? error.message : 'Your PULSE preferences could not be saved.');
