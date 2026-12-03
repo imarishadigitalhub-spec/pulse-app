@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { before, beforeEach, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectionGroup, doc, getDocs, query, where, writeBatch } from 'firebase/firestore';
+import { collectionGroup, doc, getDoc, getDocs, query, where, writeBatch } from 'firebase/firestore';
 
 import {
   initializeTestEnvironment,
@@ -559,8 +559,8 @@ test('members can query only their own organization membership documents', async
   assert.equal(ownSnapshot.size, 1);
   assert.equal(ownSnapshot.docs[0].id, 'alice');
 
-  await assertFails(aliceDb.collection('organizations/org-one/members/bob').get());
-  await assertFails(aliceDb.collection('organizations/org-one/members/outsider').get());
+  await assertFails(getDoc(doc(aliceDb, 'organizations/org-one/members/bob')));
+  await assertFails(getDoc(doc(aliceDb, 'organizations/org-one/members/outsider')));
 });
 
 test('personal members can publish single-image and video posts with their own media paths', async () => {
