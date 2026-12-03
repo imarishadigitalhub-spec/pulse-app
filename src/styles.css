@@ -8439,3 +8439,7 @@ html[data-pulse-theme="light"] .pulse-profile-name-line h1 { color:#0f172a; }
   .pulse-settings-theme-grid { gap:6px; }
   .pulse-settings-theme-grid>button { padding:7px; }
 }
+
+
+.pulse-org-review-overlay { position:fixed; inset:0; z-index:230; overflow:auto; padding:18px 12px max(24px,env(safe-area-inset-bottom)); background:#0b1120; }
+.pulse-org-review-overlay .pulse-org-review-queue { width:min(100%,820px); min-height:calc(100dvh - 36px); margin:0 auto; }
