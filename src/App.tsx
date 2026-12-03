@@ -4962,25 +4962,111 @@ function App() {
               </div>
             )}
 
-            <div className={`pulse-profile-post-grid ${profileContentTab === 'Posts' ? 'is-timeline' : profileContentTab === 'Media' ? 'is-media' : 'is-reposts'}`}>
-              {visibleProfilePosts.map(post => (
-                <article className="pulse-profile-post-tile" key={post.id}>
-                  {post.postType === 'image' && post.mediaURL ? <img src={post.mediaURL} alt="Profile post" loading="lazy" /> :
-                    post.postType === 'video' && post.mediaURL ? <video src={post.mediaURL} controls preload="metadata" /> :
-                    <p>{post.caption || 'Post'}</p>}
-                  {profileContentTab === 'Posts' && (
-                    <PostActions postId={post.id} uid={user.uid} authorName={activeProfile?.displayName || displayName} authorUsername={activeProfile?.username || 'member'} />
-                  )}
-                </article>
-              ))}
-              {visibleProfilePosts.length === 0 && (
-                <div className="pulse-profile-no-posts">
-                  {profileContentTab === 'Reposts' ? 'No reposts yet.' :
-                    profileContentTab === 'Posts' ? (isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.') :
-                    `No ${profileMediaFilter === 'All' ? 'media' : profileMediaFilter.toLowerCase()} shared yet.`}
-                </div>
-              )}
-            </div>
+            {profileContentTab === 'Media' ? (
+              <div className="pulse-profile-media-grid">
+                {visibleProfilePosts.map(post => (
+                  <button type="button" className="pulse-profile-media-tile" key={post.id}
+                    onClick={() => setSelectedExplorePost(post)}
+                    aria-label={`Open ${post.postType === 'video' ? 'video' : 'photo'} post`}>
+                    {post.postType === 'image' && post.mediaURL
+                      ? <img src={post.mediaURL} alt={post.caption || 'Profile media'} loading="lazy" />
+                      : post.postType === 'video' && post.mediaURL
+                        ? <><video src={post.mediaURL} muted playsInline preload="metadata" /><span className="pulse-profile-media-play"><Film size={22} fill="currentColor" /></span></>
+                        : null}
+                  </button>
+                ))}
+                {visibleProfilePosts.length === 0 && (
+                  <div className="pulse-profile-no-posts">
+                    No {profileMediaFilter === 'All' ? 'media' : profileMediaFilter.toLowerCase()} shared yet.
+                  </div>
+                )}
+              </div>
+            ) : profileContentTab === 'Posts' ? (
+              <div className="pulse-profile-post-timeline">
+                {visibleProfilePosts.map(post => {
+                  const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                  const verified = Boolean((author as (PublicProfile & { isVerified?: boolean }) | null)?.isVerified);
+                  const tier = (author as (PublicProfile & { verificationTier?: string }) | null)?.verificationTier;
+                  const validTier = ['individual', 'business', 'pbo', 'government'].includes(tier || '');
+                  return (
+                    <article className="pulse-post-card pulse-post-card-x pulse-profile-post-card" key={post.id}
+                      role="group" tabIndex={0} aria-label={`Open post by ${post.authorName || 'PULSE member'}`}
+                      onClick={event => { if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return; setSelectedExplorePost(post); }}
+                      onKeyDown={event => { if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) { event.preventDefault(); setSelectedExplorePost(post); } }}>
+                      <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile"
+                        onClick={() => { if (author) openMemberProfile(author); }}>
+                        <Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />
+                      </button>
+                      <div className="pulse-post-main">
+                        <div className="pulse-post-x-header">
+                          <button type="button" className="pulse-post-author-button" onClick={() => { if (author) openMemberProfile(author); }}>
+                            <strong>{post.authorName || 'PULSE member'}</strong>
+                            {validTier ? <VerifiedBadge type={tier as VerificationTier} size={16} /> : verified ? <BadgeCheck size={15} className="pulse-profile-verified" /> : null}
+                            <span>@{post.authorUsername || 'member'}</span>
+                          </button>
+                          <span className="pulse-post-dot">·</span><time>{timestampLabel(post.createdAt) || 'Recently'}</time>
+                          {author && author.uid !== user.uid && !followingUids.includes(author.uid) && (
+                            <button type="button" className="pulse-post-follow" onClick={() => void toggleFollow(author)} aria-label={`Follow ${author.displayName}`}>
+                              <UserPlus size={13} aria-hidden="true" /> Follow
+                            </button>
+                          )}
+                          {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
+                          <button type="button" className="pulse-post-more" aria-label="More post options"
+                            onClick={() => setError('Post pinning and additional post controls are not available yet.')}>···</button>
+                        </div>
+                        {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
+                        {post.caption && (
+                          <div className={'pulse-post-caption-wrap pulse-text-card-' + (post.cardStyle || 'default')}>
+                            <p className="pulse-post-caption">
+                              <PostRichText text={post.caption}
+                                onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
+                                onMention={username => { const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase()); if (mentioned) openMemberProfile(mentioned); else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); } }} />
+                            </p>
+                          </div>
+                        )}
+                        {(() => {
+                          const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
+                          return firstLink ? <LinkPreview url={firstLink} /> : null;
+                        })()}
+                        {post.quotedPostId && (
+                          <div className="pulse-quoted-post">
+                            <small>Quoted post</small>
+                            <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
+                            <p>{post.quotedCaption || 'Original post'}</p>
+                          </div>
+                        )}
+                        {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
+                          <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={url => setViewingPostImage({ url, caption: post.caption })} />
+                        ) : post.postType === 'image' && post.mediaURL ? (
+                          <button type="button" className="pulse-post-image-open" onClick={() => setViewingPostImage({ url: post.mediaURL!, caption: post.caption })} aria-label="Expand photo">
+                            <img className="pulse-post-media" src={post.mediaURL} alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
+                          </button>
+                        ) : null}
+                        {post.postType === 'video' && post.mediaURL && (
+                          <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL} controls playsInline preload="metadata" />
+                        )}
+                        {(post.postType === 'poll' || post.postType === 'event') && (
+                          <PostInteractiveContent postId={post.id} uid={user.uid} postType={post.postType}
+                            pollOptions={post.pollOptions} pollEndsAt={post.pollEndsAt} eventDate={post.eventDate} eventLocation={post.eventLocation} />
+                        )}
+                        <PostActions postId={post.id} uid={user.uid} ownerUid={post.ownerUid} authorName={displayName}
+                          authorUsername={profile?.username || 'member'} postAuthorName={post.authorName}
+                          postAuthorUsername={post.authorUsername} postCaption={post.caption}
+                          onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
+                          onOpenDetail={() => setSelectedExplorePost(post)} />
+                      </div>
+                    </article>
+                  );
+                })}
+                {visibleProfilePosts.length === 0 && (
+                  <div className="pulse-profile-no-posts">
+                    {isViewingOwnProfile ? 'Your published posts will appear here.' : 'This member has not published any posts yet.'}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="pulse-profile-no-posts">Repost history will appear here when repost records are supported by the PULSE data model.</div>
+            )}
 
 
           </section>
