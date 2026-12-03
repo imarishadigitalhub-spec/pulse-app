@@ -183,3 +183,43 @@ test('profile media deletion does not attempt video resource type', async t => {
   assert.equal(calls.length, 1);
   assert.match(calls[0], /\/image\/destroy$/);
 });
+
+
+test('Cloudinary credentials accept raw, quoted, and env-assignment secret formats', async t => {
+  authenticate(t);
+  const values = [
+    env.CLOUDINARY_URL,
+    `  ${env.CLOUDINARY_URL}  `,
+    `CLOUDINARY_URL=${env.CLOUDINARY_URL}`,
+    `CLOUDINARY_URL="${env.CLOUDINARY_URL}"`,
+    `CLOUDINARY_URL='${env.CLOUDINARY_URL}'`,
+  ];
+
+  for (const CLOUDINARY_URL of values) {
+    const response = await onRequestPost({
+      request: requestFor('POST', { category: 'postMedia', contentType: 'image/jpeg', size: 1024 }),
+      env: { ...env, CLOUDINARY_URL },
+    });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.cloudName, cloudName);
+    assert.equal(payload.apiKey, apiKey);
+  }
+});
+
+test('malformed Cloudinary secret values fail safely without exposing credentials', async () => {
+  for (const CLOUDINARY_URL of [
+    'not-a-cloudinary-url',
+    'cloudinary://key-only@test-cloud',
+    'cloudinary://bad%ZZ:secret@test-cloud',
+  ]) {
+    const response = await onRequestPost({
+      request: requestFor('POST', { category: 'postMedia', contentType: 'image/jpeg', size: 1024 }),
+      env: { ...env, CLOUDINARY_URL },
+    });
+    assert.equal(response.status, 503);
+    const payload = await response.json();
+    assert.match(payload.error, /Cloudinary is not configured/);
+    assert.equal(JSON.stringify(payload).includes(apiSecret), false);
+  }
+});
