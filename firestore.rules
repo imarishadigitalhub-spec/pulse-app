@@ -67,24 +67,36 @@ service cloud.firestore {
         : participants[0];
       let preferencePath = /databases/$(database)/documents/users/$(recipientUid)/settings/privacy;
       return !exists(preferencePath)
-        || get(preferencePath).data.allowDirectMessages != false;
+        || !get(preferencePath).data.keys().hasAny(['allowDirectMessages'])
+        || get(preferencePath).data.allowDirectMessages == true;
     }
 
     function readReceiptsAllowed(readerUid) {
       let preferencePath = /databases/$(database)/documents/users/$(readerUid)/settings/privacy;
       return !exists(preferencePath)
-        || get(preferencePath).data.readReceipts != false;
+        || !get(preferencePath).data.keys().hasAny(['readReceipts'])
+        || get(preferencePath).data.readReceipts == true;
     }
 
     function notificationAllowed(recipientUid, notificationType) {
       let preferencePath = /databases/$(database)/documents/users/$(recipientUid)/settings/notifications;
       return !exists(preferencePath)
         || (
-          (!(notificationType in ['like', 'comment_like']) || get(preferencePath).data.likes != false)
-          && (!(notificationType in ['comment', 'reply']) || get(preferencePath).data.comments != false)
-          && (notificationType != 'follow' || get(preferencePath).data.follows != false)
-          && (notificationType != 'mention' || get(preferencePath).data.mentions != false)
-          && (notificationType != 'repost' || get(preferencePath).data.reposts != false)
+          (!(notificationType in ['like', 'comment_like'])
+            || !get(preferencePath).data.keys().hasAny(['likes'])
+            || get(preferencePath).data.likes == true)
+          && (!(notificationType in ['comment', 'reply'])
+            || !get(preferencePath).data.keys().hasAny(['comments'])
+            || get(preferencePath).data.comments == true)
+          && (notificationType != 'follow'
+            || !get(preferencePath).data.keys().hasAny(['follows'])
+            || get(preferencePath).data.follows == true)
+          && (notificationType != 'mention'
+            || !get(preferencePath).data.keys().hasAny(['mentions'])
+            || get(preferencePath).data.mentions == true)
+          && (notificationType != 'repost'
+            || !get(preferencePath).data.keys().hasAny(['reposts'])
+            || get(preferencePath).data.reposts == true)
         );
     }
 
