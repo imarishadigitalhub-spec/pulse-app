@@ -706,6 +706,7 @@ function App() {
   const [posts, setPosts] = useState<PulsePost[]>([]);
   const [postEngagement, setPostEngagement] = useState<Record<string, { likes: number; comments: number; reposts: number }>>({});
   const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
+  const [pulseNoteEditorOpen, setPulseNoteEditorOpen] = useState(false);
   const [storyQueue, setStoryQueue] = useState<PulsePost[]>([]);
   const [storyQueueIndex, setStoryQueueIndex] = useState(0);
   const [pulseNotes, setPulseNotes] = useState<Record<string, PulseNote | null>>({});
@@ -914,6 +915,11 @@ function App() {
         return;
       }
 
+      if (pulseNoteEditorOpen) {
+        setPulseNoteEditorOpen(false);
+        restoreBackEntry();
+        return;
+      }
       if (viewingPostImage) {
         setViewingPostImage(null);
         restoreBackEntry();
@@ -1138,6 +1144,7 @@ function App() {
     pinnedMessagesOpen,
     selectedMessageId,
     viewingStory,
+    pulseNoteEditorOpen,
     organizationReviewOpen,
     organizationWorkspaceOpen,
     relationshipView,
@@ -3032,11 +3039,13 @@ function App() {
                   currentUid={user.uid}
                   currentName={displayName}
                   currentPhotoURL={profile?.photoURL}
+                  noteEditorOpen={pulseNoteEditorOpen}
+                  onNoteEditorOpenChange={setPulseNoteEditorOpen}
                   stories={chatMomentGroups}
                   notes={pulseNotes}
                   viewedStoryIds={viewedStoryIds}
                   onOpenStories={openStoryGroup}
-                  onCreateStory={() => { setCreateMode('story'); setActiveTab('Create'); }}
+                  onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
                   onSaveNote={text => savePulseNote(user.uid, text)}
                   onDeleteNote={() => deletePulseNote(user.uid)}
                   onReplyToNote={uid => {
@@ -4668,6 +4677,8 @@ function App() {
                 currentUid={user.uid}
                 currentName={displayName}
                 currentPhotoURL={profile?.photoURL}
+                noteEditorOpen={pulseNoteEditorOpen}
+                onNoteEditorOpenChange={setPulseNoteEditorOpen}
                 stories={followingMomentGroups}
                 notes={pulseNotes}
                 viewedStoryIds={viewedStoryIds}
