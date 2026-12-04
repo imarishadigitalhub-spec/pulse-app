@@ -5367,8 +5367,13 @@ function App() {
               <div className="pulse-profile-post-timeline">
                 {visibleProfilePosts.map(post => {
                   const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
-                  const repostContext = profileContentTab === 'Reposts'
-                    ? (isViewingOwnProfile ? 'You reposted' : `Reposted by @${activeProfile?.username || 'member'}`)
+                  const repostAttribution = profileContentTab === 'Reposts'
+                    ? {
+                        displayName: activeProfile?.displayName || (isViewingOwnProfile ? displayName : 'PULSE member'),
+                        username: activeProfile?.username || 'member',
+                        photoURL: activeProfile?.photoURL || '',
+                        createdAt: post.repostedAt,
+                      }
                     : undefined;
                   return (
                     <PulsePostCard
@@ -5381,7 +5386,7 @@ function App() {
                       avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />}
                       following={Boolean(author && followingUids.includes(author.uid))}
                       className="pulse-profile-post-card"
-                      repostContext={repostContext}
+                      repostAttribution={repostAttribution}
                       onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                       onFollow={() => { if (author) void toggleFollow(author); }}
                       onOpenDetail={() => setSelectedExplorePost(post)}
