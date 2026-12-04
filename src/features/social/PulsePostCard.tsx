@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { BadgeCheck, MapPin, UserPlus, Repeat2 } from 'lucide-react';
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
@@ -49,17 +49,65 @@ export default function PulsePostCard({
   const tier = verifiedAuthor?.verificationTier;
   const validTier = ['individual', 'business', 'pbo', 'government'].includes(tier || '');
   const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
+  const articleRef = useRef<HTMLElement | null>(null);
+  const tapTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const [heartBurst, setHeartBurst] = useState<{ x: number; y: number; token: number } | null>(null);
+
+  useEffect(() => () => {
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+  }, []);
+
+  const triggerDoubleTapLike = (event: ReactMouseEvent<HTMLElement>) => {
+    const bounds = articleRef.current?.getBoundingClientRect();
+    if (bounds) {
+      setHeartBurst({
+        x: event.clientX - bounds.left,
+        y: event.clientY - bounds.top,
+        token: Date.now(),
+      });
+    }
+    window.dispatchEvent(new CustomEvent('pulse:double-tap-like', { detail: { postId: post.id } }));
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(30);
+    } catch { /* Haptics are optional and browser-controlled. */ }
+  };
+
+  const handleSurfaceTap = (
+    event: ReactMouseEvent<HTMLElement>,
+    singleTap: () => void,
+  ) => {
+    const now = Date.now();
+    const previous = lastTapRef.current;
+    const dx = previous ? event.clientX - previous.x : Infinity;
+    const dy = previous ? event.clientY - previous.y : Infinity;
+    if (previous && now - previous.time < 290 && Math.hypot(dx, dy) < 48) {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      triggerDoubleTapLike(event);
+      return;
+    }
+    lastTapRef.current = { time: now, x: event.clientX, y: event.clientY };
+    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = window.setTimeout(() => {
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      singleTap();
+    }, 290);
+  };
 
   return (
     <article
-      className={`pulse-post-card pulse-post-card-x ${className}`}
+      ref={articleRef}
+      className={`pulse-post-card pulse-post-card-x ${className} ${heartBurst ? 'has-heart-burst' : ''}`}
       id={`pulse-post-${post.id}`}
       role="group"
       tabIndex={0}
       aria-label={`Open post by ${post.authorName || 'PULSE member'}`}
       onClick={event => {
         if ((event.target as HTMLElement).closest('button,a,input,textarea,video')) return;
-        onOpenDetail();
+        handleSurfaceTap(event, onOpenDetail);
       }}
       onKeyDown={event => {
         if ((event.key === 'Enter' || event.key === ' ') && event.target === event.currentTarget) {
@@ -74,6 +122,11 @@ export default function PulsePostCard({
       <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile" onClick={onOpenAuthor}>
         {avatar}
       </button>
+      {heartBurst && (
+        <span key={heartBurst.token} className="pulse-post-heart-burst" style={{ left: heartBurst.x, top: heartBurst.y }} aria-hidden="true">
+          <Heart size={78} fill="currentColor" strokeWidth={1.5} />
+        </span>
+      )}
       <div className="pulse-post-main">
         <div className="pulse-post-x-header">
           <button type="button" className="pulse-post-author-button" onClick={onOpenAuthor}>
@@ -108,14 +161,14 @@ export default function PulsePostCard({
           </div>
         )}
         {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
-          <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={onOpenImage} />
+          <ImageCarousel items={post.mediaItems} caption={post.caption} onTap={(event, url, items, index) => handleSurfaceTap(event, () => onOpenImage(url, items, index))} />
         ) : post.postType === 'image' && post.mediaURL ? (
-          <button type="button" className="pulse-post-image-open" onClick={() => onOpenImage(post.mediaURL!, [{ url: post.mediaURL!, path: post.mediaPath || post.id, type: post.mediaType || 'image' }], 0)} aria-label="Expand photo">
+          <button type="button" className="pulse-post-image-open" onClick={event => handleSurfaceTap(event, () => onOpenImage(post.mediaURL!, [{ url: post.mediaURL!, path: post.mediaPath || post.id, type: post.mediaType || 'image' }], 0))} aria-label="Expand photo">
             <img className="pulse-post-media" src={post.mediaURL} alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
           </button>
         ) : null}
         {post.postType === 'video' && post.mediaURL && (
-          <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL} controls playsInline preload="metadata" />
+          <video className="pulse-post-media pulse-post-inline-video" src={post.mediaURL} controls playsInline preload="metadata" onClick={event => handleSurfaceTap(event, () => undefined)} />
         )}
         {(post.postType === 'poll' || post.postType === 'event') && (
           <PostInteractiveContent postId={post.id} uid={uid} postType={post.postType}
