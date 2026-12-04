@@ -918,6 +918,12 @@ function App() {
         restoreBackEntry();
         return;
       }
+      if (selectedExplorePost) {
+        setSelectedExplorePost(null);
+        setSelectedActivityCommentId(null);
+        restoreBackEntry();
+        return;
+      }
       if (exploreSearchOpen) {
         setExploreSearchOpen(false);
         restoreBackEntry();
@@ -1112,6 +1118,7 @@ function App() {
     viewingPostImage,
     showPostOptions,
     showSelectedPostQuotes,
+    selectedExplorePost,
     exploreSearchOpen,
     callMenuOpen,
     conversationMenuOpen,
