@@ -997,7 +997,8 @@ img, video { max-width: 100%; }
   padding: 9px 12px;
   border: 1px solid #34425d;
   border-radius: 10px;
-  background: #172238;  color: #dce8ff;
+  background: #172238;
+  color: #dce8ff;
   cursor: pointer;
 }
 .pulse-profile-card.pulse-public-profile-card {
@@ -1996,7 +1997,8 @@ img, video { max-width: 100%; }
 }
 
 .pulse-content-chats > .pulse-chat-layout {
-  flex: 1 1 auto;  width: 100%;
+  flex: 1 1 auto;
+  width: 100%;
   height: 100%;
   min-height: 0;
   margin: 0;
@@ -2995,7 +2997,8 @@ img, video { max-width: 100%; }
 
 
 /* PULSE THEME BRIGHTNESS OVERLAY */
-.pulse-conversation-active .pulse-message-list {  position: relative;
+.pulse-conversation-active .pulse-message-list {
+  position: relative;
   isolation: isolate;
 }
 .pulse-conversation-active .pulse-message-list::before {
@@ -3994,7 +3997,8 @@ img, video { max-width: 100%; }
   padding: 8px 10px;
   border: 0;
   border-radius: 8px;
-  background: transparent;  color: #c5d2e8;
+  background: transparent;
+  color: #c5d2e8;
   text-align: left;
   opacity: .62;
   cursor: not-allowed;
@@ -4993,7 +4997,8 @@ img, video { max-width: 100%; }
 
 .pulse-activity-unread-count {
   border-color: rgba(59, 130, 246, .38);
-  background: rgba(37, 99, 235, .13);  color: #93c5fd;
+  background: rgba(37, 99, 235, .13);
+  color: #93c5fd;
   font-weight: 650;
 }
 
@@ -5992,7 +5997,8 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-explore-feed-tabs button{padding:11px 8px;border-radius:11px;background:transparent;color:#727b8d;font-size:13px}
 .pulse-explore-feed-tabs button.is-active{background:#fff;color:#18233a;box-shadow:0 2px 9px rgba(20,28,48,.09)}
 .pulse-explore-type-tabs{display:flex;gap:8px;overflow-x:auto;padding:1px 0 3px;scrollbar-width:none}
-.pulse-explore-type-tabs button{flex:0 0 auto;padding:8px 15px;border:1px solid #e7eaf0;border-radius:999px;background:#fff;color:#657087;font-size:12px}.pulse-explore-type-tabs button.is-active{background:#17243b;border-color:#17243b;color:#fff}
+.pulse-explore-type-tabs button{flex:0 0 auto;padding:8px 15px;border:1px solid #e7eaf0;border-radius:999px;background:#fff;color:#657087;font-size:12px}
+.pulse-explore-type-tabs button.is-active{background:#17243b;border-color:#17243b;color:#fff}
 .pulse-create-page .pulse-create-format-grid{gap:12px}
 .pulse-create-page .pulse-create-format{min-height:84px;border-radius:18px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
 .pulse-create-page .pulse-create-format:hover,.pulse-create-page .pulse-create-format.is-active{transform:translateY(-2px);box-shadow:0 10px 26px rgba(20,28,48,.08)}
@@ -6991,7 +6997,8 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-social-profile-page .pulse-profile-settings-trigger{
   min-height:64px;padding:13px 15px;background:transparent;border:0;border-radius:0;
   display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;text-align:left
-}.pulse-social-profile-page .pulse-profile-settings-trigger strong{
+}
+.pulse-social-profile-page .pulse-profile-settings-trigger strong{
   display:flex;align-items:center;gap:9px;color:#f4f7fc;font-size:14px;font-weight:750
 }
 .pulse-social-profile-page .pulse-profile-settings-trigger small{
@@ -7990,7 +7997,8 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 
 /* Live mutual-connection presence */
 .pulse-online-strip {
-  padding:12px 13px;border:1px solid rgba(34,197,94,.18);  border-radius:15px;background:linear-gradient(110deg,rgba(22,101,52,.13),rgba(15,23,42,.45));
+  padding:12px 13px;border:1px solid rgba(34,197,94,.18);
+  border-radius:15px;background:linear-gradient(110deg,rgba(22,101,52,.13),rgba(15,23,42,.45));
 }
 .pulse-online-strip-heading { display:flex;align-items:center;gap:8px;margin-bottom:9px; }
 .pulse-online-strip-heading strong { color:#e2e8f0;font-size:12px;font-weight:750; }
@@ -8989,7 +8997,8 @@ body { min-height: 0; }
   position: absolute;
   right: -1px;
   bottom: -1px;
-  display: grid;  width: 21px;
+  display: grid;
+  width: 21px;
   height: 21px;
   place-items: center;
   border: 2px solid #0b111e;
