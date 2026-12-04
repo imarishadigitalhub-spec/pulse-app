@@ -9194,3 +9194,174 @@ body { min-height: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+
+/* Canonical post renderer: shared media and repost presentation */
+.pulse-post-repost-context {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 0 9px 48px;
+  color: #91a2bb;
+  font-size: 11px;
+  font-weight: 650;
+}
+.pulse-post-repost-context > svg { flex: 0 0 auto; color: #7eaefb; }
+.pulse-post-repost-context > span { min-width: 0; }
+.pulse-post-repost-context > span span { color: #b7c5d9; font-weight: 500; }
+.pulse-post-repost-context time { margin-left: auto; color: #71819a; font-size: 10px; font-weight: 500; white-space: nowrap; }
+
+.pulse-image-grid {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  gap: 3px;
+  overflow: hidden;
+  border-radius: 17px;
+  background: #080d18;
+}
+.pulse-image-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  aspect-ratio: 1.55;
+}
+.pulse-image-grid-3 {
+  grid-template-columns: 1.2fr 1fr;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  aspect-ratio: 1.35;
+}
+.pulse-image-grid-3 .pulse-image-grid-tile-1 { grid-row: 1 / span 2; }
+.pulse-image-grid-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  aspect-ratio: 1.3;
+}
+.pulse-image-grid-tile {
+  position: relative;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #111b2b;
+  cursor: zoom-in;
+}
+.pulse-image-grid-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .25s ease;
+}
+.pulse-image-grid-tile:hover img { transform: scale(1.025); }
+.pulse-image-grid-more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(3,8,18,.58);
+  color: #fff;
+  font-size: clamp(20px, 4vw, 34px);
+  font-weight: 750;
+  backdrop-filter: blur(2px);
+}
+.pulse-media-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1350;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: rgba(2,6,15,.98);
+  color: #f8fafc;
+  overscroll-behavior: contain;
+}
+.pulse-media-lightbox-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: max(8px, env(safe-area-inset-top)) 14px 8px;
+  color: #dbeafe;
+  font-size: 12px;
+}
+.pulse-media-lightbox-header > div { display: flex; align-items: center; gap: 8px; }
+.pulse-media-lightbox-header button {
+  display: grid;
+  min-width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 50%;
+  background: rgba(255,255,255,.08);
+  color: #f8fafc;
+  font-size: 10px;
+}
+.pulse-media-lightbox-header button:disabled { opacity: .35; }
+.pulse-media-lightbox-stage {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+.pulse-media-lightbox-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: center center;
+  transition: transform .06s linear;
+  will-change: transform;
+}
+.pulse-media-lightbox-arrow {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 50%;
+  background: rgba(3,8,18,.55);
+  color: #fff;
+}
+.pulse-media-lightbox-arrow.is-left { left: 12px; }
+.pulse-media-lightbox-arrow.is-right { right: 12px; }
+.pulse-media-lightbox-arrow:disabled { opacity: .25; }
+.pulse-media-lightbox-caption {
+  flex: 0 0 auto;
+  max-height: 18vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 10px 20px 2px;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+.pulse-media-lightbox-hint {
+  flex: 0 0 auto;
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+  color: #71819a;
+  font-size: 10px;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .pulse-image-grid-2 { aspect-ratio: 1.2; }
+  .pulse-image-grid-3 { aspect-ratio: 1.12; }
+  .pulse-image-grid-4 { aspect-ratio: 1.05; }
+  .pulse-media-lightbox-header { min-height: 54px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-image-grid-tile img,
+  .pulse-media-lightbox-stage img { transition: none; }
+}
