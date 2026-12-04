@@ -2000,6 +2000,18 @@ function App() {
     });
   }, [activePosts]);
 
+  const chatStoryGroups = useMemo(() => storyGroups.filter(group =>
+    group.uid === user?.uid
+    || followingUids.includes(group.uid)
+    || followerUids.includes(group.uid)
+    || conversations.some(conversation => conversation.participants.includes(group.uid)),
+  ), [storyGroups, user?.uid, followingUids, followerUids, conversations]);
+
+  const followingStoryGroups = useMemo(
+    () => storyGroups.filter(group => group.uid === user?.uid || followingUids.includes(group.uid)),
+    [storyGroups, user?.uid, followingUids],
+  );
+
   const profilePosts = useMemo(
     () => profileTimelinePosts.filter(post => {
       if (post.ownerUid !== (viewedProfile?.uid ?? user?.uid)) return false;
@@ -3068,7 +3080,7 @@ function App() {
                   currentUid={user.uid}
                   currentName={displayName}
                   currentPhotoURL={profile?.photoURL}
-                  stories={storyGroups}
+                  stories={chatStoryGroups}
                   notes={pulseNotes}
                   viewedStoryIds={viewedStoryIds}
                   onOpenStories={openStoryGroup}
@@ -4624,7 +4636,7 @@ function App() {
             {exploreFeed === 'Following' && (
               <StoriesMomentsRail
                 currentUid={user.uid}
-                stories={storyGroups}
+                stories={followingStoryGroups}
                 notes={pulseNotes}
                 viewedStoryIds={viewedStoryIds}
                 onOpenStories={openStoryGroup}
