@@ -123,7 +123,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     };
     window.addEventListener('pulse:double-tap-like', handleDoubleTapLike);
     return () => window.removeEventListener('pulse:double-tap-like', handleDoubleTapLike);
-  }, [postId, uid, likes, pending, ownerUid]);
+  }, [postId, uid, likes, pending, ownerUid, surfaceId]);
 
   async function toggleRepost(quote = false) {
     if (!db || pending || !hasActiveSession(uid)) return;
