@@ -37,6 +37,7 @@ function timestampLabel(value: unknown): string {
   return timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Canonical post renderer shared by Explore, Profile Posts and Repost history. */
 export default function PulsePostCard({
   post, uid, viewerName, viewerUsername, author, avatar, following,
   className = '', repostContext, repostAttribution, isPinned = false, onOpenAuthor, onFollow,
@@ -180,7 +181,7 @@ export default function PulsePostCard({
           <div className="pulse-quoted-post">
             <small>Quoted post</small>
             <strong>@{post.quotedAuthorUsername || 'member'} · {post.quotedAuthorName || 'PULSE member'}</strong>
-            <p>{post.quotedCaption || 'Original post'}</p>
+            <p><PostRichText text={post.quotedCaption || 'Original post'} onHashtag={onHashtag} onMention={onMention} /></p>
           </div>
         )}
         {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
