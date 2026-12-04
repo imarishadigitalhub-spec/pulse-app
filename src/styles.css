@@ -9388,3 +9388,20 @@ body { min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pulse-post-heart-burst { animation-duration: .12s; }
 }
+
+.pulse-post-repost-context { padding-left: 48px; }
+.pulse-post-repost-avatar {
+  display: grid;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 50%;
+  background: #203858;
+  color: #dbeafe;
+  font-size: 9px;
+  font-weight: 750;
+}
+.pulse-post-repost-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pulse-post-repost-context > span strong { color: #dce8f8; font-weight: 700; }
