@@ -9526,3 +9526,15 @@ body { min-height: 0; }
   flex: 0 0 auto;
   margin-top: 18px;
 }
+
+
+/* Keep the auth viewport independently scrollable inside the fixed app shell. */
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+}
