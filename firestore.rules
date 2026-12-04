@@ -297,6 +297,46 @@ service cloud.firestore {
           'coverPhotoURL', 'photoPath', 'coverPhotoPath', 'bio', 'discoverable', 'location', 'createdAt', 'updatedAt'
         ]);
 
+      match /pulseNotes/{noteId} {
+        allow read: if signedIn()
+          && noteId == 'current'
+          && resource.data.uid == uid
+          && resource.data.expiresAt is timestamp
+          && resource.data.expiresAt > request.time
+          && !isBlockedBetween(uid, request.auth.uid)
+          && (
+            isOwner(uid)
+            || isFollowedByViewer(uid)
+            || followsViewer(uid)
+          );
+
+        allow create: if isOwner(uid)
+          && noteId == 'current'
+          && request.resource.data.keys().hasOnly(['uid', 'text', 'createdAt', 'expiresAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 60
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(24, 'h');
+
+        allow update: if isOwner(uid)
+          && noteId == 'current'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'createdAt', 'expiresAt'])
+          && request.resource.data.uid == uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 60
+          && request.resource.data.createdAt is timestamp
+          && request.resource.data.expiresAt is timestamp
+          && request.resource.data.expiresAt > request.time
+          && request.resource.data.expiresAt <= request.time + duration.value(24, 'h');
+
+        allow delete: if isOwner(uid) && noteId == 'current';
+      }
+
       allow delete: if isOwner(uid);
     }
 
@@ -447,6 +487,18 @@ service cloud.firestore {
 
       match /devices/{deviceId} {
         allow read, write: if isOwner(uid);
+      }
+
+      match /storyViews/{storyId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && storyId == request.resource.data.storyId
+          && request.resource.data.keys().hasOnly(['storyId', 'viewedAt'])
+          && request.resource.data.viewedAt is timestamp
+          && exists(/databases/$(database)/documents/posts/$(storyId))
+          && get(/databases/$(database)/documents/posts/$(storyId)).data.expiresAt is timestamp
+          && get(/databases/$(database)/documents/posts/$(storyId)).data.expiresAt > request.time;
+        allow delete: if isOwner(uid);
       }
     }
 
