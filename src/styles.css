@@ -9610,3 +9610,12 @@ body { min-height: 0; }
     display: none !important;
   }
 }
+
+
+/* On wide screens, keep the inbox visible beside an open conversation.
+   Mobile continues to use the single-screen inbox/conversation switch. */
+@media (min-width: 768px) {
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-inbox {
+    display: flex !important;
+  }
+}
