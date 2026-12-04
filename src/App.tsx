@@ -3046,6 +3046,29 @@ function App() {
                 </button>
               </div>
 
+              {!showNewChat && (
+                {exploreFeed === 'Following' && (
+              <StoriesMomentsRail
+                currentUid={user.uid}
+                currentName={displayName}
+                currentPhotoURL={profile?.photoURL}
+                noteEditorOpen={pulseNoteEditorOpen}
+                onNoteEditorOpenChange={setPulseNoteEditorOpen}
+                stories={followingMomentGroups}
+                notes={pulseNotes}
+                viewedStoryIds={viewedStoryIds}
+                onOpenStories={openStoryGroup}
+                onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
+                onSaveNote={text => savePulseNote(user.uid, text)}
+                onDeleteNote={() => deletePulseNote(user.uid)}
+                onReplyToNote={uid => {
+                  const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
+                  if (person && uid !== user.uid) void openMessage(person);
+                }}
+              />
+            )}
+              )}
+
               <label className="pulse-search">
                 <Search size={17} />
                 <input
