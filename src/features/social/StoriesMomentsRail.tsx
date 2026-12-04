@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, X, Send, Pencil } from 'lucide-react';
+import { Plus, X, Send } from 'lucide-react';
 import type { PulseNote, PulsePost } from '../../lib/pulse-data';
 
 type StoryGroup = {
