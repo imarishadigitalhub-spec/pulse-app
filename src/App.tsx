@@ -878,11 +878,13 @@ function App() {
       const previousState =
         event.state && typeof event.state === 'object' ? event.state : {};
       const restoreBackEntry = () => {
-        window.history.pushState(
-          { ...previousState, pulseBackGuard: true },
-          '',
-          window.location.href,
-        );
+        const restoredState = {
+          ...previousState,
+          pulseTab: activeTab,
+          pulseBackGuard: true,
+        };
+        if (selectedId) restoredState.pulseConversationId = selectedId;
+        window.history.pushState(restoredState, '', window.location.href);
       };
 
       // Dismiss the topmost transient surface before changing screens.
