@@ -43,6 +43,10 @@ export default function PostMediaLightbox({ items, initialIndex, caption, onClos
     pinchOrigin.current = null;
   }, [index]);
 
+  useEffect(() => {
+    if (scale <= 1.05) setOffset({ x: 0, y: 0 });
+  }, [scale]);
+
   if (!current) return null;
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
