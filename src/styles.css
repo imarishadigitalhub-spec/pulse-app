@@ -8749,3 +8749,147 @@ html[data-pulse-theme="light"] .pulse-settings-export p {
   .pulse-settings-security-signout { width:min(420px,calc(100% - 2 * clamp(24px,5vw,76px))); margin-left:clamp(24px,5vw,76px); }
 }
 @media (prefers-reduced-motion:reduce) { .pulse-settings-security-signout { transition:none; } }
+
+
+/* PULSE viewport and navigation polish — December 2026 */
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+body { min-height: 0; }
+.pulse-live-app {
+  height: 100dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.pulse-content {
+  min-height: 0;
+  min-width: 0;
+}
+.pulse-content-chats {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.pulse-chat-layout {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+}
+.pulse-inbox {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pulse-inbox-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(92px + env(safe-area-inset-bottom));
+}
+.pulse-chat-window {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.pulse-chat-heading,
+.pulse-composer-dock {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  background: #0e121d;
+}
+.pulse-message-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.pulse-explore-controls {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px clamp(12px, 2vw, 22px);
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.16);
+  border-radius: 0;
+  background: #0b111e;
+  box-shadow: none;
+}
+.pulse-explore-feed-tabs {
+  background: transparent;
+  padding: 0;
+  gap: 18px;
+}
+.pulse-explore-feed-tabs button {
+  position: relative;
+  min-height: 40px;
+  padding: 8px 4px;
+  border-radius: 0;
+  color: #9aa8bd;
+  background: transparent;
+}
+.pulse-explore-feed-tabs button.is-active {
+  color: #fff;
+  background: transparent;
+  box-shadow: none;
+}
+.pulse-explore-feed-tabs button.is-active::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+  background: #3b82f6;
+}
+.pulse-explore-type-tabs button {
+  border-color: transparent;
+  background: transparent;
+  color: #9aa8bd;
+}
+.pulse-explore-type-tabs button.is-active {
+  color: #fff;
+  background: #1a2942;
+  border-color: #263b5e;
+}
+.pulse-explore-scroll {
+  touch-action: pan-y;
+}
+.pulse-profile-content-tabs {
+  touch-action: pan-y;
+}
+@media (max-width: 700px) {
+  .pulse-chat-layout { display: flex; }
+  .pulse-inbox { width: 100%; border-right: 0; }
+  .pulse-chat-layout.conversation-open .pulse-inbox { display: none; }
+  .pulse-chat-window { width: 100%; flex: 1 1 auto; }
+  .pulse-chat-heading { min-height: 68px; padding: 10px 12px; gap: 8px; }
+  .pulse-chat-profile-trigger { min-width: 0; flex: 1 1 auto; }
+  .pulse-chat-contact-identity { min-width: 0; }
+  .pulse-chat-contact-identity strong,
+  .pulse-chat-contact-identity small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pulse-chat-presence-slot { flex: 0 1 auto; min-width: 0; }
+  .pulse-message-list { padding: 14px 12px; }
+  .pulse-explore-controls { padding: 7px 12px; }
+  .pulse-explore-feed-tabs { gap: 12px; }
+  .pulse-explore-feed-tabs button { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-explore-feed-tabs button { transition: none; }
+}
