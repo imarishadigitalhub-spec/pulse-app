@@ -51,11 +51,13 @@ export default function PulsePostCard({
   const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
   const articleRef = useRef<HTMLElement | null>(null);
   const tapTimerRef = useRef<number | null>(null);
+  const burstTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const [heartBurst, setHeartBurst] = useState<{ x: number; y: number; token: number } | null>(null);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
   }, []);
 
   const triggerDoubleTapLike = (event: ReactMouseEvent<HTMLElement>) => {
@@ -68,6 +70,8 @@ export default function PulsePostCard({
       });
     }
     window.dispatchEvent(new CustomEvent('pulse:double-tap-like', { detail: { postId: post.id } }));
+    if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => setHeartBurst(null), 850);
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(30);
     } catch { /* Haptics are optional and browser-controlled. */ }
