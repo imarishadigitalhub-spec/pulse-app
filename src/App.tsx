@@ -571,17 +571,27 @@ function App() {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
     const content = document.querySelector('.pulse-explore-scroll');
     if (!content) return;
+    const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+    const syncViewport = () => {
+      if (!isMobile()) setExploreHeaderHidden(false);
+    };
+    syncViewport();
     let previousTop = content.scrollTop;
     const onScroll = () => {
       const nextTop = content.scrollTop;
       const delta = nextTop - previousTop;
       setExploreShowTop(nextTop > 420);
-      if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
+      if (!isMobile()) setExploreHeaderHidden(false);
+      else if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
       else if (delta > 5) setExploreHeaderHidden(true);
       previousTop = nextTop;
     };
     content.addEventListener('scroll', onScroll, { passive: true });
-    return () => content.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      content.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', syncViewport);
+    };
   }, [activeTab]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
