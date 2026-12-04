@@ -1,0 +1,127 @@
+import { useMemo, useState } from 'react';
+import { Plus, X, Send, Pencil } from 'lucide-react';
+import type { PulseNote, PulsePost } from '../../lib/pulse-data';
+
+type StoryGroup = {
+  uid: string;
+  name: string;
+  photoURL?: string;
+  posts: PulsePost[];
+};
+
+type Props = {
+  currentUid: string;
+  stories: StoryGroup[];
+  notes: Record<string, PulseNote | null>;
+  viewedStoryIds: string[];
+  onOpenStories: (posts: PulsePost[]) => void;
+  onCreateStory: () => void;
+  onSaveNote: (text: string) => Promise<void>;
+  onDeleteNote: () => Promise<void>;
+  onReplyToNote: (uid: string) => void;
+};
+
+function activeNote(note?: PulseNote | null): note is PulseNote {
+  if (!note?.text) return false;
+  const expiry = note.expiresAt as { toDate?: () => Date } | Date | undefined;
+  const expiryDate = expiry instanceof Date
+    ? expiry
+    : expiry && typeof expiry.toDate === 'function' ? expiry.toDate() : null;
+  return Boolean(expiryDate && expiryDate.getTime() > Date.now());
+}
+
+export default function StoriesMomentsRail({
+  currentUid, stories, notes, viewedStoryIds, onOpenStories, onCreateStory,
+  onSaveNote, onDeleteNote, onReplyToNote,
+}: Props) {
+  const [noteEditorOpen, setNoteEditorOpen] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const ownNote = notes[currentUid] ?? null;
+  const ownStory = stories.find(group => group.uid === currentUid);
+  const orderedStories = useMemo(() => stories.filter(group => group.uid !== currentUid), [stories]);
+
+  const submitNote = async () => {
+    const value = draft.trim();
+    if (!value || value.length > 60 || saving) return;
+    setSaving(true);
+    try {
+      await onSaveNote(value);
+      setNoteEditorOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <section className="pulse-moments-rail" aria-label="Stories and Notes">
+        <div className="pulse-moments-heading">
+          <div><span className="pulse-moments-eyebrow">24-HOUR MOMENTS</span><strong>Stories & Notes</strong></div>
+          <span className="pulse-moments-live">LIVE</span>
+        </div>
+        <div className="pulse-moments-scroll">
+          <div className="pulse-moment-item pulse-moment-own">
+            <button type="button" className="pulse-moment-note" onClick={() => {
+              setDraft(ownNote?.text || '');
+              setNoteEditorOpen(true);
+            }}>
+              {activeNote(ownNote) ? ownNote.text : 'Add a Note…'}
+              <span className="pulse-moment-note-tail" />
+            </button>
+            <button type="button" className="pulse-moment-avatar-button" onClick={() => ownStory ? onOpenStories(ownStory.posts) : onCreateStory()} aria-label={ownStory ? 'View your story' : 'Add to your story'}>
+              <span className={ownStory ? 'pulse-moment-ring is-own' : 'pulse-moment-ring is-empty'}>
+                <span className="pulse-moment-avatar-fallback">You</span>
+              </span>
+              {!ownStory && <span className="pulse-moment-add"><Plus size={13} /></span>}
+            </button>
+            <strong>Your story</strong>
+            <button type="button" className="pulse-moment-note-action" onClick={() => {
+              setDraft(ownNote?.text || '');
+              setNoteEditorOpen(true);
+            }}>{activeNote(ownNote) ? 'Edit note' : 'Add note'}</button>
+          </div>
+
+          {orderedStories.map(group => {
+            const unseen = group.posts.some(post => !viewedStoryIds.includes(post.id));
+            const note = notes[group.uid];
+            return (
+              <div className="pulse-moment-item" key={group.uid}>
+                {activeNote(note) && (
+                  <button type="button" className="pulse-moment-note" onClick={() => onReplyToNote(group.uid)} aria-label={`Reply to ${group.name}'s Note`}>
+                    {note.text}<span className="pulse-moment-note-tail" />
+                  </button>
+                )}
+                <button type="button" className="pulse-moment-avatar-button" onClick={() => onOpenStories(group.posts)} aria-label={`View ${group.name}'s story`}>
+                  <span className={`pulse-moment-ring ${unseen ? 'is-unseen' : 'is-seen'}`}>
+                    {group.photoURL
+                      ? <img src={group.photoURL} alt="" />
+                      : <span className="pulse-moment-avatar-fallback">{group.name.slice(0, 1).toUpperCase()}</span>}
+                  </span>
+                </button>
+                <strong>{group.name.split(' ')[0]}</strong>
+                {activeNote(note) && <button type="button" className="pulse-moment-note-action" onClick={() => onReplyToNote(group.uid)}>Reply</button>}
+              </div>
+            );
+          })}
+          {orderedStories.length === 0 && (
+            <div className="pulse-moments-empty">Your friends' stories will appear here</div>
+          )}
+        </div>
+      </section>
+
+      {noteEditorOpen && (
+        <div className="pulse-note-editor-backdrop" role="presentation" onClick={() => setNoteEditorOpen(false)}>
+          <section className="pulse-note-editor" role="dialog" aria-modal="true" aria-label="Edit Pulse Note" onClick={event => event.stopPropagation()}>
+            <header><strong>Your Note</strong><button type="button" onClick={() => setNoteEditorOpen(false)} aria-label="Close"><X size={19} /></button></header>
+            <textarea autoFocus maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Share a little moment…" />
+            <footer><span>{draft.length}/60 · Expires in 24 hours</span>
+              {activeNote(ownNote) && <button type="button" className="pulse-note-delete" onClick={async () => { await onDeleteNote(); setNoteEditorOpen(false); }}>Remove</button>}
+              <button type="button" className="pulse-note-save" disabled={!draft.trim() || draft.length > 60 || saving} onClick={() => void submitNote()}>{saving ? 'Saving…' : <><Send size={14} /> Share</>}</button>
+            </footer>
+          </section>
+        </div>
+      )}
+    </>
+  );
+}
