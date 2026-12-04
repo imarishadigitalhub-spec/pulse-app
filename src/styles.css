@@ -9489,3 +9489,16 @@ body { min-height: 0; }
   font-size: 13px;
   line-height: 1.5;
 }
+
+
+/* Desktop: keep Explore heading and feed controls visible while scrolling. */
+@media (min-width: 701px) {
+  .pulse-explore-page .pulse-explore-heading,
+  .pulse-explore-page .pulse-explore-controls {
+    transform: none !important;
+    opacity: 1 !important;
+    max-height: none !important;
+    pointer-events: auto !important;
+    margin-bottom: 0;
+  }
+}

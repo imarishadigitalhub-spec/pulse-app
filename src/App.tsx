@@ -11,6 +11,7 @@ import {
   Compass,
   Camera,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Trash2,
   LogOut,
@@ -571,17 +572,27 @@ function App() {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
     const content = document.querySelector('.pulse-explore-scroll');
     if (!content) return;
+    const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+    const syncViewport = () => {
+      if (!isMobile()) setExploreHeaderHidden(false);
+    };
+    syncViewport();
     let previousTop = content.scrollTop;
     const onScroll = () => {
       const nextTop = content.scrollTop;
       const delta = nextTop - previousTop;
       setExploreShowTop(nextTop > 420);
-      if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
+      if (!isMobile()) setExploreHeaderHidden(false);
+      else if (nextTop < 72 || delta < -5) setExploreHeaderHidden(false);
       else if (delta > 5) setExploreHeaderHidden(true);
       previousTop = nextTop;
     };
     content.addEventListener('scroll', onScroll, { passive: true });
-    return () => content.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', syncViewport);
+    return () => {
+      content.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', syncViewport);
+    };
   }, [activeTab]);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -3035,27 +3046,6 @@ function App() {
                 </button>
               </div>
 
-              {!showNewChat && (
-                <StoriesMomentsRail
-                  currentUid={user.uid}
-                  currentName={displayName}
-                  currentPhotoURL={profile?.photoURL}
-                  noteEditorOpen={pulseNoteEditorOpen}
-                  onNoteEditorOpenChange={setPulseNoteEditorOpen}
-                  stories={chatMomentGroups}
-                  notes={pulseNotes}
-                  viewedStoryIds={viewedStoryIds}
-                  onOpenStories={openStoryGroup}
-                  onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
-                  onSaveNote={text => savePulseNote(user.uid, text)}
-                  onDeleteNote={() => deletePulseNote(user.uid)}
-                  onReplyToNote={uid => {
-                    const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
-                    if (person && uid !== user.uid) void openMessage(person);
-                  }}
-                />
-              )}
-
               <label className="pulse-search">
                 <Search size={17} />
                 <input
@@ -4622,6 +4612,25 @@ function App() {
               </div>
             )}
 
+            <StoriesMomentsRail
+              currentUid={user.uid}
+              currentName={displayName}
+              currentPhotoURL={profile?.photoURL}
+              noteEditorOpen={pulseNoteEditorOpen}
+              onNoteEditorOpenChange={setPulseNoteEditorOpen}
+              stories={exploreFeed === 'Following' ? followingMomentGroups : chatMomentGroups}
+              notes={pulseNotes}
+              viewedStoryIds={viewedStoryIds}
+              onOpenStories={openStoryGroup}
+              onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
+              onSaveNote={text => savePulseNote(user.uid, text)}
+              onDeleteNote={() => deletePulseNote(user.uid)}
+              onReplyToNote={uid => {
+                const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
+                if (person && uid !== user.uid) void openMessage(person);
+              }}
+            />
+
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
@@ -4673,26 +4682,6 @@ function App() {
               />
             ) : (
               <>
-            {exploreFeed === 'Following' && (
-              <StoriesMomentsRail
-                currentUid={user.uid}
-                currentName={displayName}
-                currentPhotoURL={profile?.photoURL}
-                noteEditorOpen={pulseNoteEditorOpen}
-                onNoteEditorOpenChange={setPulseNoteEditorOpen}
-                stories={followingMomentGroups}
-                notes={pulseNotes}
-                viewedStoryIds={viewedStoryIds}
-                onOpenStories={openStoryGroup}
-                onCreateStory={() => { setCreateMode('story'); setActiveTab('Create'); }}
-                onSaveNote={text => savePulseNote(user.uid, text)}
-                onDeleteNote={() => deletePulseNote(user.uid)}
-                onReplyToNote={uid => {
-                  const person = relationshipProfiles[uid] || peopleByUid.get(uid);
-                  if (person && uid !== user.uid) void openMessage(person);
-                }}
-              />
-            )}
 
             <div className="pulse-post-feed">
               {!postsLoaded && Array.from({ length: 3 }, (_, index) => (
@@ -5438,9 +5427,9 @@ function App() {
           </div>
           {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
           <div className="pulse-story-viewer-nav">
-            <button type="button" onClick={() => moveStory(-1)} disabled={storyQueueIndex === 0}>Previous</button>
+            <button type="button" onClick={() => moveStory(-1)} disabled={storyQueueIndex === 0} aria-label="Previous story"><ChevronLeft size={22} /></button>
             <span>{storyQueueIndex + 1} of {storyQueue.length}</span>
-            <button type="button" onClick={() => moveStory(1)}>Next</button>
+            <button type="button" onClick={() => moveStory(1)} aria-label="Next story"><ChevronRight size={22} /></button>
           </div>
         </div>
       )}
