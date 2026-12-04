@@ -3190,6 +3190,17 @@ function App() {
               </div>
             </div>
 
+            {!selectedId && (
+              <div className="pulse-chat-empty-panel">
+                <div className="pulse-chat-empty-content">
+                  <span className="pulse-chat-empty-icon"><MessageCircle size={28} /></span>
+                  <h2>Your conversations</h2>
+                  <p>Select a conversation from your inbox, or discover PULSE members to start a new one.</p>
+                  <button type="button" onClick={() => setActiveTab('Explore')}>Discover members</button>
+                </div>
+              </div>
+            )}
+
             {selectedId && (
               <div className="pulse-chat-window">
                 <>
