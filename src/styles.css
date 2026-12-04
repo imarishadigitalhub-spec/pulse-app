@@ -9531,3 +9531,18 @@ body { min-height: 0; }
   flex: 0 0 auto;
   margin-top: 18px;
 }
+
+/* Single-screen Chats navigation: show an explicit return-to-inbox control. */
+.pulse-content-chats .pulse-back-button {
+  display: inline-flex !important;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  color: #e2e8f0;
+  background: #171c28;
+  cursor: pointer;
+}
