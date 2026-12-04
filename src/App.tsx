@@ -1581,35 +1581,7 @@ function App() {
     });
   }, [user, viewingStory?.id]);
 
-  const storyGroups = useMemo(() => {
-    const grouped = new Map<string, PulsePost[]>();
-    activePosts.filter(post => Boolean(post.expiresAt)).forEach(post => {
-      const items = grouped.get(post.ownerUid) || [];
-      items.push(post);
-      grouped.set(post.ownerUid, items);
-    });
-    return Array.from(grouped.entries()).map(([uid, items]) => ({
-      uid,
-      name: items[0]?.authorName || 'PULSE member',
-      photoURL: items[0]?.authorPhotoURL || '',
-      posts: [...items].sort((a, b) => {
-        const time = (value: unknown) => {
-          if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
-          if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
-          return 0;
-        };
-        return time(a.createdAt) - time(b.createdAt);
-      }),
-    })).sort((a, b) => {
-      const latest = (group: typeof a) => {
-        const value = group.posts[group.posts.length - 1]?.createdAt;
-        if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
-        if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
-        return 0;
-      };
-      return latest(b) - latest(a);
-    });
-  }, [activePosts]);
+
 
   useEffect(() => {
     if (!user) {
@@ -1997,6 +1969,36 @@ function App() {
     }),
     [posts],
   );
+
+  const storyGroups = useMemo(() => {
+    const grouped = new Map<string, PulsePost[]>();
+    activePosts.filter(post => Boolean(post.expiresAt)).forEach(post => {
+      const items = grouped.get(post.ownerUid) || [];
+      items.push(post);
+      grouped.set(post.ownerUid, items);
+    });
+    return Array.from(grouped.entries()).map(([uid, items]) => ({
+      uid,
+      name: items[0]?.authorName || 'PULSE member',
+      photoURL: items[0]?.authorPhotoURL || '',
+      posts: [...items].sort((a, b) => {
+        const time = (value: unknown) => {
+          if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
+          if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
+          return 0;
+        };
+        return time(a.createdAt) - time(b.createdAt);
+      }),
+    })).sort((a, b) => {
+      const latest = (group: typeof a) => {
+        const value = group.posts[group.posts.length - 1]?.createdAt;
+        if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
+        if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
+        return 0;
+      };
+      return latest(b) - latest(a);
+    });
+  }, [activePosts]);
 
   const profilePosts = useMemo(
     () => profileTimelinePosts.filter(post => {
