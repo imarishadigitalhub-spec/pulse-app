@@ -4653,6 +4653,8 @@ function App() {
             {exploreFeed === 'Following' && (
               <StoriesMomentsRail
                 currentUid={user.uid}
+                currentName={displayName}
+                currentPhotoURL={profile?.photoURL}
                 stories={followingStoryGroups}
                 notes={pulseNotes}
                 viewedStoryIds={viewedStoryIds}
@@ -4722,32 +4724,7 @@ function App() {
             )}
               </>
             )}
-            {viewingStory && (
-              <div className="pulse-story-viewer pulse-story-viewer-premium" role="dialog" aria-modal="true" aria-label="PULSE Story">
-                <div className="pulse-story-progress-row">
-                  {storyQueue.map((item, index) => <span key={item.id} className={index < storyQueueIndex ? 'is-complete' : index === storyQueueIndex ? 'is-current' : ''} />)}
-                </div>
-                <div className="pulse-story-viewer-top">
-                  <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong><small>24h</small></span>
-                  <button type="button" onClick={closeStoryViewer} aria-label="Close story"><X size={20} /></button>
-                </div>
-                <div className="pulse-story-viewer-media" onClick={event => {
-                  if ((event.target as HTMLElement).closest('video')) return;
-                  const bounds = event.currentTarget.getBoundingClientRect();
-                  moveStory(event.clientX < bounds.left + bounds.width * 0.35 ? -1 : 1);
-                }}>
-                  {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
-                  {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline onEnded={() => moveStory(1)} />}
-                  {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
-                </div>
-                {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
-                <div className="pulse-story-viewer-nav">
-                  <button type="button" onClick={() => moveStory(-1)} disabled={storyQueueIndex === 0}>Previous</button>
-                  <span>{storyQueueIndex + 1} of {storyQueue.length}</span>
-                  <button type="button" onClick={() => moveStory(1)}>Next</button>
-                </div>
-              </div>
-            )}
+
             {selectedExplorePost && (
               <div className="pulse-post-detail-overlay" role="dialog" aria-modal="true" aria-label="Post conversation">
                 <section className="pulse-post-detail">
@@ -5411,6 +5388,32 @@ function App() {
         )}
       </main>
 
+      {viewingStory && (
+        <div className="pulse-story-viewer pulse-story-viewer-premium" role="dialog" aria-modal="true" aria-label="PULSE Story">
+          <div className="pulse-story-progress-row">
+            {storyQueue.map((item, index) => <span key={item.id} className={index < storyQueueIndex ? 'is-complete' : index === storyQueueIndex ? 'is-current' : ''} />)}
+          </div>
+          <div className="pulse-story-viewer-top">
+            <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong><small>24h</small></span>
+            <button type="button" onClick={closeStoryViewer} aria-label="Close story"><X size={20} /></button>
+          </div>
+          <div className="pulse-story-viewer-media" onClick={event => {
+            if ((event.target as HTMLElement).closest('video')) return;
+            const bounds = event.currentTarget.getBoundingClientRect();
+            moveStory(event.clientX < bounds.left + bounds.width * 0.35 ? -1 : 1);
+          }}>
+            {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
+            {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline onEnded={() => moveStory(1)} />}
+            {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
+          </div>
+          {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
+          <div className="pulse-story-viewer-nav">
+            <button type="button" onClick={() => moveStory(-1)} disabled={storyQueueIndex === 0}>Previous</button>
+            <span>{storyQueueIndex + 1} of {storyQueue.length}</span>
+            <button type="button" onClick={() => moveStory(1)}>Next</button>
+          </div>
+        </div>
+      )}
       <SettingsHub
         open={settingsHubOpen}
         userId={user.uid}
