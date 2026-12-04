@@ -3,7 +3,7 @@ import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
-import ImageCarousel from './ImageCarousel';
+import PostMediaGrid from './PostMediaGrid';
 import LinkPreview from './LinkPreview';
 import PostInteractiveContent from './PostInteractiveContent';
 import VerifiedBadge, { type VerificationTier } from '../settings/VerifiedBadge';
@@ -185,7 +185,7 @@ export default function PulsePostCard({
           </div>
         )}
         {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
-          <ImageCarousel items={post.mediaItems} caption={post.caption} onTap={(event, url, items, index) => handleSurfaceTap(event, () => onOpenImage(url, items, index))} />
+          <PostMediaGrid items={post.mediaItems} caption={post.caption} onTap={(event, url, items, index) => handleSurfaceTap(event, () => onOpenImage(url, items, index))} />
         ) : post.postType === 'image' && post.mediaURL ? (
           <button type="button" className="pulse-post-image-open" onClick={event => handleSurfaceTap(event, () => onOpenImage(post.mediaURL!, [{ url: post.mediaURL!, path: post.mediaPath || post.id, type: post.mediaType || 'image' }], 0))} aria-label="Expand photo">
             <img className="pulse-post-media" src={post.mediaURL} alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
