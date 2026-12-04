@@ -8719,3 +8719,33 @@ html[data-pulse-theme="light"] .pulse-settings-export p {
 .pulse-settings-font-grid>button>svg{flex:0 0 auto;color:#70b2ff}
 .pulse-settings-font-grid>button:focus-visible{outline:2px solid #60a5fa;outline-offset:3px}
 @media(max-width:680px){.pulse-settings-font-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-left:16px;margin-right:16px}.pulse-settings-font-grid>button{gap:8px;padding:10px}.pulse-settings-font-grid>button>strong{flex-basis:34px;height:36px}}
+
+
+/* PULSE Settings: full-bleed editorial surfaces rather than nested cards. */
+.pulse-settings-scroll h2 { margin:18px 22px 8px; font-size:clamp(23px,3vw,29px); letter-spacing:-.7px; font-weight:760; }
+.pulse-settings-scroll h3 { margin:30px 22px 10px; font-size:12px; letter-spacing:1.15px; text-transform:uppercase; color:#8ea5c4; }
+.pulse-settings-intro { margin:0 22px 22px; max-width:720px; font-size:13px; line-height:1.7; }
+.pulse-settings-row { min-height:74px; padding:14px 22px; gap:15px; border-bottom:1px solid rgba(148,163,184,.075); }
+.pulse-settings-row-icon { width:38px; height:38px; flex-basis:38px; border-radius:13px; background:rgba(59,130,246,.10); }
+.pulse-settings-info-row { min-height:58px; padding:14px 22px; border-bottom:1px solid rgba(148,163,184,.075); }
+.pulse-settings-control-row { min-height:78px; padding:15px 22px; border-bottom:1px solid rgba(148,163,184,.075); }
+.pulse-settings-note { margin:16px 22px; max-width:760px; line-height:1.65; }
+.pulse-settings-hero,.pulse-settings-plan,.pulse-settings-application,.pulse-settings-earnings,.pulse-settings-export { margin:0; padding:22px; border:0; border-bottom:1px solid rgba(148,163,184,.12); border-radius:0; background:transparent; box-shadow:none; }
+.pulse-settings-hero { position:relative; overflow:hidden; }
+.pulse-settings-hero:after { content:""; display:block; width:64px; height:3px; margin-top:18px; border-radius:4px; background:var(--accent-primary); opacity:.9; }
+.pulse-settings-security-heading { display:flex; align-items:center; gap:13px; padding:20px 22px; border-top:1px solid rgba(148,163,184,.08); border-bottom:1px solid rgba(148,163,184,.08); }
+.pulse-settings-security-mark { display:grid; place-items:center; width:42px; height:42px; border-radius:14px; background:rgba(16,185,129,.12); color:#5ee0b1; }
+.pulse-settings-security-heading>div { display:grid; gap:4px; min-width:0; }
+.pulse-settings-security-heading strong { color:#edf5ff; font-size:14px; }
+.pulse-settings-security-heading small { color:#91a4bd; font-size:11px; }
+.pulse-settings-security-live { margin-left:auto; color:#69d8aa; font-size:11px; font-weight:750; letter-spacing:.5px; }
+.pulse-settings-security-signout { display:flex; align-items:center; justify-content:center; gap:9px; width:calc(100% - 44px); min-height:48px; margin:16px 22px; padding:0 16px; border:1px solid rgba(248,113,113,.35); border-radius:12px; background:rgba(248,113,113,.07); color:#fda4a4; font-size:13px; font-weight:700; cursor:pointer; transition:background .18s ease,border-color .18s ease; }
+.pulse-settings-security-signout:hover { background:rgba(248,113,113,.13); border-color:rgba(248,113,113,.55); }
+@media (min-width:760px) {
+  .pulse-settings-screen { max-width:none; }
+  .pulse-settings-scroll { padding:24px 0 48px; }
+  .pulse-settings-scroll h2,.pulse-settings-scroll h3,.pulse-settings-intro,.pulse-settings-note { margin-left:clamp(24px,5vw,76px); margin-right:clamp(24px,5vw,76px); }
+  .pulse-settings-row,.pulse-settings-info-row,.pulse-settings-control-row { padding-left:clamp(24px,5vw,76px); padding-right:clamp(24px,5vw,76px); }
+  .pulse-settings-security-signout { width:min(420px,calc(100% - 2 * clamp(24px,5vw,76px))); margin-left:clamp(24px,5vw,76px); }
+}
+@media (prefers-reduced-motion:reduce) { .pulse-settings-security-signout { transition:none; } }
