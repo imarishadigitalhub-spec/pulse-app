@@ -3196,6 +3196,19 @@ function App() {
                   <div ref={conversationHeadingRef} className="pulse-chat-heading">
                     <button
                       type="button"
+                      className="pulse-back-button"
+                      aria-label="Back to conversations"
+                      title="Back to conversations"
+                      onClick={() => {
+                        setSelectedId(null);
+                        setCallMenuOpen(false);
+                        setConversationMenuOpen(false);
+                      }}
+                    >
+                      <ArrowLeft size={20} />
+                    </button>
+                    <button
+                      type="button"
                       className="pulse-chat-profile-trigger"
                       disabled={!selectedPerson}
                       onClick={() => {
