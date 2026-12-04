@@ -825,6 +825,18 @@ function App() {
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, []);
+  // Tag the root browser-history entry so tab navigation can unwind reliably.
+  useEffect(() => {
+    const currentState = window.history.state;
+    if (!currentState || typeof currentState !== 'object' || !('pulseTab' in currentState)) {
+      window.history.replaceState(
+        { ...(currentState && typeof currentState === 'object' ? currentState : {}), pulseTab: activeTab },
+        '',
+        window.location.href,
+      );
+    }
+  }, []);
+
   // Keep conversation navigation in browser history so Android Back,
   // browser Back and installed-PWA Back return to the previous chat state.
   useEffect(() => {
@@ -1039,6 +1051,16 @@ function App() {
       if (!selectedId && activeTab === 'Activity'
           && activitySection === 'Discover' && discoverShowAll) {
         setDiscoverShowAll(false);
+        return;
+      }
+
+      // Restore the previous bottom-navigation destination recorded by
+      // navigateMainTab. Nested profile/chat routes above take precedence.
+      const previousTab = nextHistoryState.pulseTab;
+      if (previousTab && ['Chats', 'Explore', 'Create', 'Activity', 'Profile'].includes(previousTab)
+          && previousTab !== activeTab) {
+        setActiveTab(previousTab as Tab);
+        backExitArmedRef.current = false;
         return;
       }
 
@@ -2613,6 +2635,16 @@ function App() {
 
   function navigateMainTab(label: Tab) {
     setAccountMenuOpen(false);
+    if (label !== activeTab) {
+      window.history.pushState(
+        {
+          ...(window.history.state && typeof window.history.state === 'object' ? window.history.state : {}),
+          pulseTab: label,
+        },
+        '',
+        window.location.href,
+      );
+    }
     if (label === 'Chats') {
       setSelectedId(null);
       setActiveTab('Chats');
