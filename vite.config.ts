@@ -39,6 +39,12 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // Use a new cache namespace for this release so older installed PULSE
+        // clients cannot keep serving an obsolete precache after an update.
+        cacheId: 'pulse-release-2026-12',
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         navigateFallback: '/index.html',
         globPatterns: ['**/*.{js,css,html,svg,png,ico}']
       }
