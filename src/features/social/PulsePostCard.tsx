@@ -120,7 +120,16 @@ export default function PulsePostCard({
         }
       }}
     >
-      {repostAttribution && <div className="pulse-post-repost-context"><Repeat2 size={14} aria-hidden="true" /><span>{repostAttribution.displayName} <span>@{repostAttribution.username}</span> reposted</span><time>{timestampLabel(repostAttribution.createdAt || post.repostedAt)}</time></div>}
+      {repostAttribution && <div className="pulse-post-repost-context">
+        <span className="pulse-post-repost-avatar">
+          {repostAttribution.photoURL
+            ? <img src={repostAttribution.photoURL} alt="" />
+            : (repostAttribution.displayName.slice(0, 1).toUpperCase() || 'P')}
+        </span>
+        <Repeat2 size={14} aria-hidden="true" />
+        <span><strong>{repostAttribution.displayName}</strong> <span>@{repostAttribution.username}</span> reposted</span>
+        <time>{timestampLabel(repostAttribution.createdAt || post.repostedAt)}</time>
+      </div>}
       {!repostAttribution && repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
       {isPinned && <div className="pulse-post-pinned-context">📌 Pinned</div>}
       <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile" onClick={onOpenAuthor}>
