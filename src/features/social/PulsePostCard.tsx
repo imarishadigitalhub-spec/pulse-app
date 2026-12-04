@@ -54,6 +54,7 @@ export default function PulsePostCard({
   const tapTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const pendingSingleTapRef = useRef<(() => void) | null>(null);
   const [heartBurst, setHeartBurst] = useState<{ x: number; y: number; token: number } | null>(null);
 
   useEffect(() => () => {
@@ -90,15 +91,23 @@ export default function PulsePostCard({
       if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
       tapTimerRef.current = null;
       lastTapRef.current = null;
+      pendingSingleTapRef.current = null;
       triggerDoubleTapLike(event);
       return;
     }
+    if (tapTimerRef.current !== null) {
+      window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      pendingSingleTapRef.current?.();
+    }
     lastTapRef.current = { time: now, x: event.clientX, y: event.clientY };
-    if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+    pendingSingleTapRef.current = singleTap;
     tapTimerRef.current = window.setTimeout(() => {
       tapTimerRef.current = null;
       lastTapRef.current = null;
-      singleTap();
+      const action = pendingSingleTapRef.current;
+      pendingSingleTapRef.current = null;
+      action?.();
     }, 290);
   };
 
