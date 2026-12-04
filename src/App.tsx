@@ -131,6 +131,7 @@ import PostRichText from './features/social/PostRichText';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
 import StoriesMomentsRail from './features/social/StoriesMomentsRail';
+import PostMediaLightbox from './features/social/PostMediaLightbox';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
@@ -423,7 +424,7 @@ function App() {
   const [selectedActivityCommentId, setSelectedActivityCommentId] = useState<string | null>(null);
   const [showSelectedPostQuotes, setShowSelectedPostQuotes] = useState(false);
   const [showPostOptions, setShowPostOptions] = useState(false);
-  const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
+  const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string; items: Array<{ url: string; path: string; type: string }>; index: number } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
   const exploreTouchStartX = useRef<number | null>(null);
   const profileTouchStart = useRef<{ x: number; y: number } | null>(null);
@@ -4715,7 +4716,7 @@ function App() {
                     onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                     onFollow={() => { if (author) void toggleFollow(author); }}
                     onOpenDetail={() => setSelectedExplorePost(post)}
-                    onOpenImage={url => setViewingPostImage({ url, caption: post.caption })}
+                    onOpenImage={(url, items, index) => setViewingPostImage({ url, caption: post.caption, items, index })}
                     onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
                     onMention={username => {
                       const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase());
@@ -4737,15 +4738,7 @@ function App() {
             {exploreShowTop && <button type="button" className="pulse-explore-back-top" onClick={() => {
               document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
             }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
-            {viewingPostImage && (
-              <div className="pulse-story-viewer pulse-post-lightbox" role="dialog" aria-modal="true"
-                aria-label="Expanded post photo" onClick={() => setViewingPostImage(null)}>
-                <button type="button" className="pulse-post-lightbox-close" aria-label="Close photo"
-                  onClick={() => setViewingPostImage(null)}><X size={22} /></button>
-                <img src={viewingPostImage.url} alt={viewingPostImage.caption || 'Expanded PULSE post'} />
-                {viewingPostImage.caption && <p>{viewingPostImage.caption}</p>}
-              </div>
-            )}
+
               </>
             )}
 
@@ -5417,6 +5410,14 @@ function App() {
         )}
       </main>
 
+      {viewingPostImage && (
+        <PostMediaLightbox
+          items={viewingPostImage.items}
+          initialIndex={viewingPostImage.index}
+          caption={viewingPostImage.caption}
+          onClose={() => setViewingPostImage(null)}
+        />
+      )}
       {viewingStory && (
         <div className="pulse-story-viewer pulse-story-viewer-premium" role="dialog" aria-modal="true" aria-label="PULSE Story">
           <div className="pulse-story-progress-row">
