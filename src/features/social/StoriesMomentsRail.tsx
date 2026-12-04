@@ -39,6 +39,7 @@ export default function StoriesMomentsRail({
   const [noteEditorOpen, setNoteEditorOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const ownNote = notes[currentUid] ?? null;
   const ownStory = stories.find(group => group.uid === currentUid);
   const orderedStories = useMemo(() => stories.filter(group => group.uid !== currentUid), [stories]);
@@ -47,9 +48,12 @@ export default function StoriesMomentsRail({
     const value = draft.trim();
     if (!value || value.length > 60 || saving) return;
     setSaving(true);
+    setSaveError('');
     try {
       await onSaveNote(value);
       setNoteEditorOpen(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Your Note could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -117,8 +121,9 @@ export default function StoriesMomentsRail({
           <section className="pulse-note-editor" role="dialog" aria-modal="true" aria-label="Edit Pulse Note" onClick={event => event.stopPropagation()}>
             <header><strong>Your Note</strong><button type="button" onClick={() => setNoteEditorOpen(false)} aria-label="Close"><X size={19} /></button></header>
             <textarea autoFocus maxLength={60} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Share a little moment…" />
+            {saveError && <p className="pulse-note-error" role="alert">{saveError}</p>}
             <footer><span>{draft.length}/60 · Expires in 24 hours</span>
-              {activeNote(ownNote) && <button type="button" className="pulse-note-delete" onClick={async () => { await onDeleteNote(); setNoteEditorOpen(false); }}>Remove</button>}
+              {activeNote(ownNote) && <button type="button" className="pulse-note-delete" onClick={async () => { try { await onDeleteNote(); setNoteEditorOpen(false); setSaveError(''); } catch (error) { setSaveError(error instanceof Error ? error.message : 'Your Note could not be removed.'); } }}>Remove</button>}
               <button type="button" className="pulse-note-save" disabled={!draft.trim() || draft.length > 60 || saving} onClick={() => void submitNote()}>{saving ? 'Saving…' : <><Send size={14} /> Share</>}</button>
             </footer>
           </section>
