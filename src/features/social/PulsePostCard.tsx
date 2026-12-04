@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BadgeCheck, MapPin, UserPlus } from 'lucide-react';
+import { BadgeCheck, MapPin, UserPlus, Repeat2 } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
@@ -18,6 +18,7 @@ type Props = {
   following: boolean;
   className?: string;
   repostContext?: string;
+  repostAttribution?: { displayName: string; username: string; photoURL?: string | null; createdAt?: unknown };
   isPinned?: boolean;
   onOpenAuthor: () => void;
   onFollow?: () => void;
@@ -38,7 +39,7 @@ function timestampLabel(value: unknown): string {
 
 export default function PulsePostCard({
   post, uid, viewerName, viewerUsername, author, avatar, following,
-  className = '', repostContext, isPinned = false, onOpenAuthor, onFollow,
+  className = '', repostContext, repostAttribution, isPinned = false, onOpenAuthor, onFollow,
   onOpenDetail, onOpenImage, onHashtag, onMention, onMoreOptions, onSwipeDM,
 }: Props) {
   const verifiedAuthor = author as (PublicProfile & {
@@ -67,7 +68,8 @@ export default function PulsePostCard({
         }
       }}
     >
-      {repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
+      {repostAttribution && <div className="pulse-post-repost-context"><Repeat2 size={14} aria-hidden="true" /><span>{repostAttribution.displayName} <span>@{repostAttribution.username}</span> reposted</span><time>{timestampLabel(repostAttribution.createdAt || post.repostedAt)}</time></div>}
+      {!repostAttribution && repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
       {isPinned && <div className="pulse-post-pinned-context">📌 Pinned</div>}
       <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile" onClick={onOpenAuthor}>
         {avatar}
