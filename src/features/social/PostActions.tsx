@@ -11,7 +11,7 @@ import PostRichText from './PostRichText';
 type CommentItem = { id: string; authorUid: string; authorName: string; authorUsername: string; authorPhotoURL?: string; text: string; replyToCommentId?: string; replyToAuthorUid?: string; replyToAuthorUsername?: string; createdAt?: { toDate?: () => Date } };
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
-  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void; focusCommentId?: string;
+  postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void; focusCommentId?: string; surfaceId?: string;
   onOpenDetail?: () => void; onViewQuotes?: () => void; onWhisper?: (comment: CommentItem) => void; profiles?: Map<string, PublicProfile>; detailMode?: boolean; authorPhotoURL?: string | null;
 };
 
@@ -26,8 +26,9 @@ function hasActiveSession(uid: string): boolean {
   return false;
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL, surfaceId }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
+  const [likesLoaded, setLikesLoaded] = useState(false);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
@@ -66,6 +67,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const unsubs: Unsubscribe[] = [
       onSnapshot(collection(db, 'posts', postId, 'likes'), snap => {
         setLikes(snap.docs.map(item => item.id));
+        setLikesLoaded(true);
         publishCount('likes', snap.size);
       }),
       onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => {
@@ -113,6 +115,17 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
       notify('Your like could not be saved. Please try again.');
     } finally { setPending(false); }
   }
+
+  useEffect(() => {
+    const handleDoubleTapLike = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string; surfaceId?: string }>).detail;
+      if (detail?.postId === postId && detail.surfaceId === surfaceId && likesLoaded && !likes.includes(uid) && !pending) {
+        void toggleLike();
+      }
+    };
+    window.addEventListener('pulse:double-tap-like', handleDoubleTapLike);
+    return () => window.removeEventListener('pulse:double-tap-like', handleDoubleTapLike);
+  }, [postId, uid, likes, likesLoaded, pending, ownerUid, surfaceId]);
 
   async function toggleRepost(quote = false) {
     if (!db || pending || !hasActiveSession(uid)) return;
