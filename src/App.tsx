@@ -3066,6 +3066,8 @@ function App() {
               {!showNewChat && (
                 <StoriesMomentsRail
                   currentUid={user.uid}
+                  currentName={displayName}
+                  currentPhotoURL={profile?.photoURL}
                   stories={storyGroups}
                   notes={pulseNotes}
                   viewedStoryIds={viewedStoryIds}
