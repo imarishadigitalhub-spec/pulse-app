@@ -1512,9 +1512,9 @@ function App() {
 
   const pulseNoteUids = useMemo(
     () => [...new Set([user?.uid, ...Object.keys(relationshipProfiles)])]
-      .filter((uid): uid is string => Boolean(uid))
+      .filter((uid): uid is string => Boolean(uid) && !blockedUids.includes(uid))
       .slice(0, 81),
-    [user?.uid, relationshipProfiles],
+    [user?.uid, relationshipProfiles, blockedUids],
   );
 
   useEffect(() => {
@@ -2019,14 +2019,16 @@ function App() {
 
   const chatStoryGroups = useMemo(() => storyGroups.filter(group =>
     group.uid === user?.uid
-    || followingUids.includes(group.uid)
-    || followerUids.includes(group.uid)
-    || conversations.some(conversation => conversation.participants.includes(group.uid)),
-  ), [storyGroups, user?.uid, followingUids, followerUids, conversations]);
+    || (!blockedUids.includes(group.uid) && (
+      followingUids.includes(group.uid)
+      || followerUids.includes(group.uid)
+      || conversations.some(conversation => conversation.participants.includes(group.uid))
+    )),
+  ), [storyGroups, user?.uid, followingUids, followerUids, conversations, blockedUids]);
 
   const followingStoryGroups = useMemo(
-    () => storyGroups.filter(group => group.uid === user?.uid || followingUids.includes(group.uid)),
-    [storyGroups, user?.uid, followingUids],
+    () => storyGroups.filter(group => group.uid === user?.uid || (!blockedUids.includes(group.uid) && followingUids.includes(group.uid))),
+    [storyGroups, user?.uid, followingUids, blockedUids],
   );
 
   const profilePosts = useMemo(
