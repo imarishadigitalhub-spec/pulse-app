@@ -5383,7 +5383,7 @@ function App() {
                       onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                       onFollow={() => { if (author) void toggleFollow(author); }}
                       onOpenDetail={() => setSelectedExplorePost(post)}
-                      onOpenImage={url => setViewingPostImage({ url, caption: post.caption })}
+                      onOpenImage={(url, items, index) => setViewingPostImage({ url, caption: post.caption, items, index })}
                       onHashtag={tag => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}
                       onMention={username => {
                         const mentioned = people.find(person => person.username.toLowerCase() === username.toLowerCase());
