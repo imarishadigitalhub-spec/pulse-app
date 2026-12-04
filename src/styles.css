@@ -9187,3 +9187,10 @@ body { min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pulse-story-progress-row span.is-current::after { animation-duration: 0s; }
 }
+
+.pulse-moment-note-text {
+  display: block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
