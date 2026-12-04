@@ -717,6 +717,32 @@ test('a like notification cannot be created without its matching like', async ()
 });
 
 
+test('members can query their own repost history through a collection-group query', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('posts/alice-repost/reposts/alice').set({
+      uid: 'alice', createdAt: new Date(),
+    });
+    await firestore.doc('posts/bob-repost/reposts/bob').set({
+      uid: 'bob', createdAt: new Date(),
+    });
+  });
+
+  const ownReposts = query(
+    collectionGroup(aliceDb, 'reposts'),
+    where('uid', '==', 'alice'),
+  );
+  const snapshot = await assertSucceeds(getDocs(ownReposts));
+  assert.equal(snapshot.size, 1);
+  assert.equal(snapshot.docs[0].ref.path, 'posts/alice-repost/reposts/alice');
+
+  await assertFails(getDocs(collectionGroup(aliceDb, 'reposts')));
+  await assertFails(getDocs(query(
+    collectionGroup(aliceDb, 'reposts'),
+    where('uid', '==', 'bob'),
+  )));
+});
+
 test('a repost commits independently and its Activity notification can follow', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('posts/post-reposted').set({
