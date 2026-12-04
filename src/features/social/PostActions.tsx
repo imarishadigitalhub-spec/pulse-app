@@ -114,6 +114,17 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     } finally { setPending(false); }
   }
 
+  useEffect(() => {
+    const handleDoubleTapLike = (event: Event) => {
+      const detail = (event as CustomEvent<{ postId?: string }>).detail;
+      if (detail?.postId === postId && !likes.includes(uid) && !pending) {
+        void toggleLike();
+      }
+    };
+    window.addEventListener('pulse:double-tap-like', handleDoubleTapLike);
+    return () => window.removeEventListener('pulse:double-tap-like', handleDoubleTapLike);
+  }, [postId, uid, likes, pending, ownerUid]);
+
   async function toggleRepost(quote = false) {
     if (!db || pending || !hasActiveSession(uid)) return;
     setRepostMenuOpen(false);
