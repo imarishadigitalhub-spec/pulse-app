@@ -11,6 +11,8 @@ type StoryGroup = {
 
 type Props = {
   currentUid: string;
+  currentName: string;
+  currentPhotoURL?: string | null;
   stories: StoryGroup[];
   notes: Record<string, PulseNote | null>;
   viewedStoryIds: string[];
@@ -31,7 +33,7 @@ function activeNote(note?: PulseNote | null): note is PulseNote {
 }
 
 export default function StoriesMomentsRail({
-  currentUid, stories, notes, viewedStoryIds, onOpenStories, onCreateStory,
+  currentUid, currentName, currentPhotoURL, stories, notes, viewedStoryIds, onOpenStories, onCreateStory,
   onSaveNote, onDeleteNote, onReplyToNote,
 }: Props) {
   const [noteEditorOpen, setNoteEditorOpen] = useState(false);
@@ -71,7 +73,7 @@ export default function StoriesMomentsRail({
             </button>
             <button type="button" className="pulse-moment-avatar-button" onClick={() => ownStory ? onOpenStories(ownStory.posts) : onCreateStory()} aria-label={ownStory ? 'View your story' : 'Add to your story'}>
               <span className={ownStory ? 'pulse-moment-ring is-own' : 'pulse-moment-ring is-empty'}>
-                <span className="pulse-moment-avatar-fallback">You</span>
+                {currentPhotoURL ? <img src={currentPhotoURL} alt="" /> : <span className="pulse-moment-avatar-fallback">{currentName.slice(0, 1).toUpperCase()}</span>}
               </span>
               {!ownStory && <span className="pulse-moment-add"><Plus size={13} /></span>}
             </button>
