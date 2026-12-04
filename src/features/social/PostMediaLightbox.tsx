@@ -13,9 +13,10 @@ type Props = {
 type Point = { x: number; y: number };
 type TouchOrigin = { x: number; y: number; offset: Point };
 type PinchOrigin = { distance: number; scale: number };
+type TouchPoint = { clientX: number; clientY: number };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const distance = (a: Touch, b: Touch) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+const distance = (a: TouchPoint, b: TouchPoint) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
 export default function PostMediaLightbox({ items, initialIndex, caption, onClose }: Props) {
   const [index, setIndex] = useState(clamp(initialIndex, 0, Math.max(0, items.length - 1)));
