@@ -1,49 +1,29 @@
-import { useRef, useState, type TouchEvent } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { GalleryItem } from './PostMediaLightbox';
 
-type GalleryItem = { url: string; path: string; type: string };
 type Props = {
   items: GalleryItem[];
   caption: string;
-  onOpen: (url: string) => void;
+  onOpen: (url: string, items: GalleryItem[], index: number) => void;
 };
 
 export default function ImageCarousel({ items, caption, onOpen }: Props) {
-  const [index, setIndex] = useState(0);
-  const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const current = items[index];
-  if (!current) return null;
+  const visibleItems = items.slice(0, 4);
+  if (!visibleItems.length) return null;
+
   return (
-    <div className="pulse-image-carousel" aria-label={`Photo gallery, image ${index + 1} of ${items.length}`}
-      onTouchStart={(event: TouchEvent<HTMLDivElement>) => {
-        const touch = event.touches[0];
-        if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY };
-      }}
-      onTouchEnd={(event: TouchEvent<HTMLDivElement>) => {
-        const start = touchStart.current;
-        const touch = event.changedTouches[0];
-        touchStart.current = null;
-        if (!start || !touch) return;
-        const dx = touch.clientX - start.x;
-        const dy = touch.clientY - start.y;
-        if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy)) return;
-        setIndex(current => Math.max(0, Math.min(items.length - 1, current + (dx < 0 ? 1 : -1))));
-      }}>
-      <img src={current.url} alt={caption || `Photo ${index + 1}`} loading="lazy" onClick={() => onOpen(current.url)} />
-      <span className="pulse-image-carousel-count">{index + 1}/{items.length}</span>
-      {items.length > 1 && (
-        <div className="pulse-image-carousel-controls">
-          <button type="button" aria-label="Previous photo" disabled={index === 0} onClick={() => setIndex(value => Math.max(0, value - 1))}>
-            <ChevronLeft size={20} />
-          </button>
-          <button type="button" aria-label="Next photo" disabled={index === items.length - 1} onClick={() => setIndex(value => Math.min(items.length - 1, value + 1))}>
-            <ChevronRight size={20} />
-          </button>
-        </div>
-      )}
-      <div className="pulse-image-carousel-dots" aria-hidden="true">
-        {items.map((item, itemIndex) => <span key={item.path} className={itemIndex === index ? 'is-active' : ''} />)}
-      </div>
+    <div className={`pulse-image-grid pulse-image-grid-${visibleItems.length}`} aria-label={`Photo gallery, ${items.length} photos`}>
+      {visibleItems.map((item, index) => (
+        <button
+          type="button"
+          className={`pulse-image-grid-tile pulse-image-grid-tile-${index + 1}`}
+          key={item.path || item.url}
+          onClick={() => onOpen(item.url, items, index)}
+          aria-label={`Open photo ${index + 1} of ${items.length}`}
+        >
+          <img src={item.url} alt={caption || `Photo ${index + 1}`} loading="lazy" />
+          {index === 3 && items.length > 4 && <span className="pulse-image-grid-more">+{items.length - 4}</span>}
+        </button>
+      ))}
     </div>
   );
 }
