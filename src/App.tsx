@@ -2017,15 +2017,6 @@ function App() {
     });
   }, [activePosts]);
 
-  const chatStoryGroups = useMemo(() => storyGroups.filter(group =>
-    group.uid === user?.uid
-    || (!blockedUids.includes(group.uid) && (
-      followingUids.includes(group.uid)
-      || followerUids.includes(group.uid)
-      || conversations.some(conversation => conversation.participants.includes(group.uid))
-    )),
-  ), [storyGroups, user?.uid, followingUids, followerUids, conversations, blockedUids]);
-
   const chatMomentGroups = useMemo(() => {
     const connectionUids = [...new Set([
       user?.uid,
