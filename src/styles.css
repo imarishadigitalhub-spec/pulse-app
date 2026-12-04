@@ -9160,3 +9160,30 @@ body { min-height: 0; }
   .pulse-moments-rail { padding: 12px 12px 9px; }
   .pulse-moments-scroll { gap: 11px; }
 }
+
+.pulse-note-error {
+  margin: -5px 0 10px;
+  color: #fca5a5;
+  font-size: 11px;
+}
+.pulse-story-progress-row span.is-current {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255,255,255,.24);
+}
+.pulse-story-progress-row span.is-current::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  border-radius: inherit;
+  background: #fff;
+  animation: pulse-story-progress 6s linear forwards;
+}
+@keyframes pulse-story-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-story-progress-row span.is-current::after { animation-duration: 0s; }
+}
