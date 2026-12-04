@@ -23,7 +23,7 @@ type Props = {
   onOpenAuthor: () => void;
   onFollow?: () => void;
   onOpenDetail: () => void;
-  onOpenImage: (url: string) => void;
+  onOpenImage: (url: string, items: Array<{ url: string; path: string; type: string }>, index: number) => void;
   onHashtag: (tag: string) => void;
   onMention: (username: string) => void;
   onMoreOptions: () => void;
@@ -110,7 +110,7 @@ export default function PulsePostCard({
         {post.postType === 'image' && post.mediaItems && post.mediaItems.length > 1 ? (
           <ImageCarousel items={post.mediaItems} caption={post.caption} onOpen={onOpenImage} />
         ) : post.postType === 'image' && post.mediaURL ? (
-          <button type="button" className="pulse-post-image-open" onClick={() => onOpenImage(post.mediaURL!)} aria-label="Expand photo">
+          <button type="button" className="pulse-post-image-open" onClick={() => onOpenImage(post.mediaURL!, [{ url: post.mediaURL!, path: post.mediaPath || post.id, type: post.mediaType || 'image' }], 0)} aria-label="Expand photo">
             <img className="pulse-post-media" src={post.mediaURL} alt={post.caption || 'Photo shared by a PULSE member'} loading="lazy" />
           </button>
         ) : null}
