@@ -1581,6 +1581,23 @@ function App() {
     });
   }, [user, viewingStory?.id]);
 
+  useEffect(() => {
+    if (!viewingStory || viewingStory.postType === 'video') return;
+    const timeout = window.setTimeout(() => {
+      setStoryQueueIndex(current => {
+        const next = current + 1;
+        if (next >= storyQueue.length) {
+          setViewingStory(null);
+          setStoryQueue([]);
+          return 0;
+        }
+        setViewingStory(storyQueue[next]);
+        return next;
+      });
+    }, 6000);
+    return () => window.clearTimeout(timeout);
+  }, [viewingStory?.id, viewingStory?.postType, storyQueue]);
+
 
 
   useEffect(() => {
@@ -4715,11 +4732,12 @@ function App() {
                   <button type="button" onClick={closeStoryViewer} aria-label="Close story"><X size={20} /></button>
                 </div>
                 <div className="pulse-story-viewer-media" onClick={event => {
+                  if ((event.target as HTMLElement).closest('video')) return;
                   const bounds = event.currentTarget.getBoundingClientRect();
                   moveStory(event.clientX < bounds.left + bounds.width * 0.35 ? -1 : 1);
                 }}>
                   {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
-                  {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline />}
+                  {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline onEnded={() => moveStory(1)} />}
                   {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
                 </div>
                 {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
