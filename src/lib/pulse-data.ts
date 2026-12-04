@@ -997,6 +997,63 @@ export type PulsePost = {
   publishedByUid?: string;
 };
 
+
+export type PulseNote = {
+  uid: string;
+  text: string;
+  createdAt?: unknown;
+  expiresAt?: unknown;
+};
+
+export function watchPulseNote(
+  uid: string,
+  callback: (note: PulseNote | null) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(database(), 'publicProfiles', uid, 'pulseNotes', 'current'),
+    snapshot => callback(snapshot.exists() ? snapshot.data() as PulseNote : null),
+    error => onError?.(error),
+  );
+}
+
+export async function savePulseNote(uid: string, text: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before updating your Note.');
+  }
+  const value = text.trim();
+  if (!value || value.length > 60) {
+    throw new Error('A Pulse Note must contain between 1 and 60 characters.');
+  }
+  await setDoc(doc(database(), 'publicProfiles', uid, 'pulseNotes', 'current'), {
+    uid,
+    text: value,
+    createdAt: serverTimestamp(),
+    expiresAt: Timestamp.fromDate(new Date(Date.now() + 24 * 60 * 60 * 1000)),
+  });
+}
+
+export async function deletePulseNote(uid: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before removing your Note.');
+  }
+  await deleteDoc(doc(database(), 'publicProfiles', uid, 'pulseNotes', 'current'));
+}
+
+export async function fetchViewedStoryIds(uid: string): Promise<string[]> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) return [];
+  const snapshot = await getDocs(collection(database(), 'users', uid, 'storyViews'));
+  return snapshot.docs.map(item => item.id);
+}
+
+export async function markStoryViewed(uid: string, storyId: string): Promise<void> {
+  if (!uid || !storyId || !auth?.currentUser || auth.currentUser.uid !== uid) return;
+  await setDoc(doc(database(), 'users', uid, 'storyViews', storyId), {
+    storyId,
+    viewedAt: serverTimestamp(),
+  });
+}
+
 function database() {
   if (!db) {
     throw new Error('PULSE database is not configured. Check your Firebase environment variables.');

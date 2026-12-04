@@ -1324,3 +1324,80 @@ test('premium appearance values require a server-issued active PULSE+ entitlemen
     active: false,
   }));
 });
+
+
+test('members can safely check for a missing Note without reading another member\'s content', async () => {
+  await assertSucceeds(outsiderDb.doc('publicProfiles/alice/pulseNotes/current').get());
+});
+
+test('members can publish a 60-character Pulse Note that expires within 24 hours', async () => {
+  const note = aliceDb.doc('publicProfiles/alice/pulseNotes/current');
+  await assertSucceeds(note.set({
+    uid: 'alice',
+    text: 'Heading to Nyali 🌴',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+});
+
+test('members cannot publish oversized or overlong Pulse Notes', async () => {
+  const note = aliceDb.doc('publicProfiles/alice/pulseNotes/current');
+  await assertFails(note.set({
+    uid: 'alice',
+    text: 'x'.repeat(61),
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+  }));
+  await assertFails(note.set({
+    uid: 'alice',
+    text: 'Too far in the future',
+    createdAt: new Date(),
+    expiresAt: new Date(Date.now() + 25 * 60 * 60 * 1000),
+  }));
+});
+
+test('only followers or followed members can read an active Pulse Note, and blocks override access', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const firestore = context.firestore();
+    await firestore.doc('publicProfiles/alice/pulseNotes/current').set({
+      uid: 'alice',
+      text: 'Listening to Sauti Sol 🎶',
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000),
+    });
+    await firestore.doc('followRelationships/bob_alice').set({
+      followerUid: 'bob', followingUid: 'alice', createdAt: new Date(),
+    });
+  });
+
+  await assertSucceeds(bobDb.doc('publicProfiles/alice/pulseNotes/current').get());
+  await assertFails(outsiderDb.doc('publicProfiles/alice/pulseNotes/current').get());
+
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/blockedUsers/alice').set({
+      blockedUid: 'alice', createdAt: new Date(),
+    });
+  });
+  await assertFails(bobDb.doc('publicProfiles/alice/pulseNotes/current').get());
+});
+
+test('members can only mark active stories as viewed in their own story-view collection', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('posts/story-active').set({
+      ownerUid: 'alice',
+      caption: 'A temporary story',
+      postType: 'text',
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+    });
+  });
+
+  await assertSucceeds(aliceDb.doc('users/alice/storyViews/story-active').set({
+    storyId: 'story-active',
+    viewedAt: new Date(),
+  }));
+  await assertFails(bobDb.doc('users/alice/storyViews/story-active').set({
+    storyId: 'story-active',
+    viewedAt: new Date(),
+  }));
+});
