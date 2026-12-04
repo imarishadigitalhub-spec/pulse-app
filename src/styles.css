@@ -9464,3 +9464,28 @@ body { min-height: 0; }
   .pulse-post-card-x .pulse-post-caption { font-size: 15px; line-height: 1.55; }
   .pulse-post-card-x .pulse-post-image-open { margin-top: 10px; border-radius: 14px; }
 }
+
+.pulse-post-card-x .pulse-quoted-post {
+  margin: 12px 0 4px;
+  padding: 13px 15px;
+  border: 1px solid rgba(120,153,198,.22);
+  border-left: 3px solid rgba(59,130,246,.7);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(21,37,61,.72), rgba(12,20,34,.78));
+}
+.pulse-post-card-x .pulse-quoted-post small {
+  color: #7eaefb;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.pulse-post-card-x .pulse-quoted-post strong {
+  color: #e7eefb;
+  font-size: 12px;
+}
+.pulse-post-card-x .pulse-quoted-post p {
+  color: #c2cee0;
+  font-size: 13px;
+  line-height: 1.5;
+}
