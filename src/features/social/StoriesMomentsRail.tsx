@@ -13,6 +13,8 @@ type Props = {
   currentUid: string;
   currentName: string;
   currentPhotoURL?: string | null;
+  noteEditorOpen: boolean;
+  onNoteEditorOpenChange: (open: boolean) => void;
   stories: StoryGroup[];
   notes: Record<string, PulseNote | null>;
   viewedStoryIds: string[];
@@ -33,10 +35,9 @@ function activeNote(note?: PulseNote | null): note is PulseNote {
 }
 
 export default function StoriesMomentsRail({
-  currentUid, currentName, currentPhotoURL, stories, notes, viewedStoryIds, onOpenStories, onCreateStory,
+  currentUid, currentName, currentPhotoURL, noteEditorOpen, onNoteEditorOpenChange, stories, notes, viewedStoryIds, onOpenStories, onCreateStory,
   onSaveNote, onDeleteNote, onReplyToNote,
 }: Props) {
-  const [noteEditorOpen, setNoteEditorOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -67,7 +68,7 @@ export default function StoriesMomentsRail({
     setSaveError('');
     try {
       await onSaveNote(value);
-      setNoteEditorOpen(false);
+      onNoteEditorOpenChange(false);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Your Note could not be saved.');
     } finally {
@@ -86,7 +87,7 @@ export default function StoriesMomentsRail({
           <div className="pulse-moment-item pulse-moment-own">
             <button type="button" className="pulse-moment-note" onClick={() => {
               setDraft(ownNote?.text || '');
-              setNoteEditorOpen(true);
+              onNoteEditorOpenChange(true);
             }}>
               <span className="pulse-moment-note-text">{activeNote(ownNote) ? ownNote.text : 'Add a Note…'}</span>
               <span className="pulse-moment-note-tail" />
