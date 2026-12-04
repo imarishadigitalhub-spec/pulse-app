@@ -1296,6 +1296,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Collection-group queries cannot rely on the nested /posts/{postId}/reposts rule.
+    // Allow a member to query only repost records whose stored uid matches their auth uid.
+    // The query in watchMemberReposts filters uid == request.auth.uid, so Firestore can prove this.
+    match /{path=**}/reposts/{memberUid} {
+      allow get, list: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
     // Everything else is denied unless a specific rule is added.
     match /{document=**} {
       allow read, write: if false;
