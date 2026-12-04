@@ -878,7 +878,7 @@ function App() {
       const previousState =
         event.state && typeof event.state === 'object' ? event.state : {};
       const restoreBackEntry = () => {
-        const restoredState = {
+        const restoredState: Record<string, unknown> = {
           ...previousState,
           pulseTab: activeTab,
           pulseBackGuard: true,
