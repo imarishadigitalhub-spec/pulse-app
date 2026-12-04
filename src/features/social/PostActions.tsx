@@ -28,6 +28,7 @@ function hasActiveSession(uid: string): boolean {
 
 export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL, surfaceId }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
+  const [likesLoaded, setLikesLoaded] = useState(false);
   const [reposts, setReposts] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [draft, setDraft] = useState('');
@@ -66,6 +67,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
     const unsubs: Unsubscribe[] = [
       onSnapshot(collection(db, 'posts', postId, 'likes'), snap => {
         setLikes(snap.docs.map(item => item.id));
+        setLikesLoaded(true);
         publishCount('likes', snap.size);
       }),
       onSnapshot(collection(db, 'posts', postId, 'reposts'), snap => {
@@ -117,13 +119,13 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
   useEffect(() => {
     const handleDoubleTapLike = (event: Event) => {
       const detail = (event as CustomEvent<{ postId?: string; surfaceId?: string }>).detail;
-      if (detail?.postId === postId && detail.surfaceId === surfaceId && !likes.includes(uid) && !pending) {
+      if (detail?.postId === postId && detail.surfaceId === surfaceId && likesLoaded && !likes.includes(uid) && !pending) {
         void toggleLike();
       }
     };
     window.addEventListener('pulse:double-tap-like', handleDoubleTapLike);
     return () => window.removeEventListener('pulse:double-tap-like', handleDoubleTapLike);
-  }, [postId, uid, likes, pending, ownerUid, surfaceId]);
+  }, [postId, uid, likes, likesLoaded, pending, ownerUid, surfaceId]);
 
   async function toggleRepost(quote = false) {
     if (!db || pending || !hasActiveSession(uid)) return;
