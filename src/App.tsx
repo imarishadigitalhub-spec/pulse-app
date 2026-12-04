@@ -579,6 +579,8 @@ function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const conversationHistoryRef = useRef<string | null>(null);
   const handlingPopStateRef = useRef(false);
+  const backExitArmedRef = useRef(false);
+  const backExitTimerRef = useRef<number | null>(null);
   const profileReturnRef = useRef<{
     activeTab: Tab;
     activitySection: 'Notifications' | 'Discover';
@@ -861,7 +863,18 @@ function App() {
 
   useEffect(() => {
     function handleBrowserBack(event: PopStateEvent) {
-      // Appearance is the top layer: Back closes it before leaving the conversation.
+      const previousState =
+        event.state && typeof event.state === 'object' ? event.state : {};
+      const restoreBackEntry = () => {
+        window.history.pushState(
+          { ...previousState, pulseBackGuard: true },
+          '',
+          window.location.href,
+        );
+      };
+
+      // Dismiss the topmost transient surface before changing screens.
+      // Re-arm the current entry so a second Back continues within PULSE.
       if (selectedId && appearanceOpen) {
         const previousState =
           event.state && typeof event.state === 'object' ? event.state : {};
@@ -873,6 +886,90 @@ function App() {
         );
 
         discardAppearanceChanges();
+        return;
+      }
+
+      if (viewingPostImage) {
+        setViewingPostImage(null);
+        restoreBackEntry();
+        return;
+      }
+      if (showPostOptions) {
+        setShowPostOptions(false);
+        restoreBackEntry();
+        return;
+      }
+      if (showSelectedPostQuotes) {
+        setShowSelectedPostQuotes(false);
+        restoreBackEntry();
+        return;
+      }
+      if (exploreSearchOpen) {
+        setExploreSearchOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (callMenuOpen) {
+        setCallMenuOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (conversationMenuOpen) {
+        setConversationMenuOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (messageSearchOpen) {
+        setMessageSearchOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (mediaBrowserOpen) {
+        setMediaBrowserOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (pinnedMessagesOpen) {
+        setPinnedMessagesOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (selectedMessageId) {
+        setSelectedMessageId(null);
+        setReplyingTo(null);
+        restoreBackEntry();
+        return;
+      }
+      if (viewingStory) {
+        setViewingStory(null);
+        restoreBackEntry();
+        return;
+      }
+      if (organizationReviewOpen) {
+        setOrganizationReviewOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (organizationWorkspaceOpen) {
+        setOrganizationWorkspaceOpen(false);
+        restoreBackEntry();
+        return;
+      }
+      if (relationshipView) {
+        setRelationshipView(null);
+        restoreBackEntry();
+        return;
+      }
+      if (editingProfile) {
+        setEditingProfile(false);
+        restoreBackEntry();
+        return;
+      }
+      if (accountMenuOpen || showNewChat || settingsHubOpen) {
+        if (accountMenuOpen) setAccountMenuOpen(false);
+        if (showNewChat) setShowNewChat(false);
+        if (settingsHubOpen) setSettingsHubOpen(false);
+        restoreBackEntry();
         return;
       }
 
@@ -945,10 +1042,35 @@ function App() {
         return;
       }
 
-      // Close transient account UI before allowing the browser to leave PULSE.
-      if (accountMenuOpen) setAccountMenuOpen(false);
-      if (showNewChat) setShowNewChat(false);
-      if (settingsHubOpen) setSettingsHubOpen(false);
+      // At the app root, keep the first Back press inside PULSE. A second
+      // press within two seconds is allowed to follow the browser's normal exit.
+      if (activeTab !== 'Chats') {
+        setActiveTab('Chats');
+        restoreBackEntry();
+        backExitArmedRef.current = false;
+        return;
+      }
+
+      if (!backExitArmedRef.current) {
+        backExitArmedRef.current = true;
+        setToastMessage('Press back again to exit PULSE');
+        if (backExitTimerRef.current !== null) {
+          window.clearTimeout(backExitTimerRef.current);
+        }
+        backExitTimerRef.current = window.setTimeout(() => {
+          backExitArmedRef.current = false;
+          backExitTimerRef.current = null;
+          setToastMessage(current => current === 'Press back again to exit PULSE' ? '' : current);
+        }, 2000);
+        restoreBackEntry();
+        return;
+      }
+
+      backExitArmedRef.current = false;
+      if (backExitTimerRef.current !== null) {
+        window.clearTimeout(backExitTimerRef.current);
+        backExitTimerRef.current = null;
+      }
     }
 
     window.addEventListener('popstate', handleBrowserBack);
@@ -963,6 +1085,21 @@ function App() {
     accountMenuOpen,
     showNewChat,
     settingsHubOpen,
+    viewingPostImage,
+    showPostOptions,
+    showSelectedPostQuotes,
+    exploreSearchOpen,
+    callMenuOpen,
+    conversationMenuOpen,
+    messageSearchOpen,
+    mediaBrowserOpen,
+    pinnedMessagesOpen,
+    selectedMessageId,
+    viewingStory,
+    organizationReviewOpen,
+    organizationWorkspaceOpen,
+    relationshipView,
+    editingProfile,
   ]);
 
   useEffect(() => {
