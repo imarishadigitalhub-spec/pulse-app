@@ -4260,7 +4260,7 @@ function App() {
               </div>
             )}
 
-            <div className="pulse-explore-controls" aria-label="Explore feeds">
+            <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
                   <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
