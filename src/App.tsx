@@ -70,6 +70,11 @@ import {
   fetchOlderNotifications,
   watchUnreadNotificationCount,
   markNotificationRead,
+  watchPulseNote,
+  savePulseNote,
+  deletePulseNote,
+  fetchViewedStoryIds,
+  markStoryViewed,
   markAllNotificationsRead,
   followMember,
   unfollowMember,
@@ -117,6 +122,7 @@ import {
   type PulseReaction,
   type PulseNotification,
   type PulseOrganization,
+  type PulseNote,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
 import PulsePostCard from './features/social/PulsePostCard';
@@ -124,6 +130,7 @@ import PostActions from './features/social/PostActions';
 import PostRichText from './features/social/PostRichText';
 import PostInteractiveContent from './features/social/PostInteractiveContent';
 import ShortVideoFeed from './features/social/ShortVideoFeed';
+import StoriesMomentsRail from './features/social/StoriesMomentsRail';
 import OrganizationDirectory from './features/organizations/OrganizationDirectory';
 import OrganizationWorkspace from './features/organizations/OrganizationWorkspace';
 import OrganizationProfile from './features/organizations/OrganizationProfile';
@@ -699,6 +706,10 @@ function App() {
   const [posts, setPosts] = useState<PulsePost[]>([]);
   const [postEngagement, setPostEngagement] = useState<Record<string, { likes: number; comments: number; reposts: number }>>({});
   const [viewingStory, setViewingStory] = useState<PulsePost | null>(null);
+  const [storyQueue, setStoryQueue] = useState<PulsePost[]>([]);
+  const [storyQueueIndex, setStoryQueueIndex] = useState(0);
+  const [pulseNotes, setPulseNotes] = useState<Record<string, PulseNote | null>>({});
+  const [viewedStoryIds, setViewedStoryIds] = useState<string[]>([]);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentProgress, setAttachmentProgress] = useState(0);
   const [createCaption, setCreateCaption] = useState('');
@@ -1498,6 +1509,107 @@ function App() {
 
     return () => unsubscribers.forEach(unsubscribe => unsubscribe());
   }, [selectedId, user, messageIds]);
+
+  const pulseNoteUids = useMemo(
+    () => [...new Set([user?.uid, ...Object.keys(relationshipProfiles)])]
+      .filter((uid): uid is string => Boolean(uid))
+      .slice(0, 81),
+    [user?.uid, relationshipProfiles],
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setPulseNotes({});
+      setViewedStoryIds([]);
+      return;
+    }
+    let active = true;
+    void fetchViewedStoryIds(user.uid).then(ids => {
+      if (active) setViewedStoryIds(ids);
+    }).catch(err => {
+      if (active) setError('Story views: ' + (err instanceof Error ? err.message : 'Could not load viewed stories.'));
+    });
+    return () => { active = false; };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || pulseNoteUids.length === 0) {
+      setPulseNotes({});
+      return;
+    }
+    const activeUids = new Set(pulseNoteUids);
+    setPulseNotes(current => Object.fromEntries(
+      Object.entries(current).filter(([uid]) => activeUids.has(uid)),
+    ));
+    const subscriptions = pulseNoteUids.map(uid => watchPulseNote(
+      uid,
+      note => setPulseNotes(current => ({ ...current, [uid]: note })),
+      err => setError('Pulse Notes: ' + err.message),
+    ));
+    return () => subscriptions.forEach(unsubscribe => unsubscribe());
+  }, [user, pulseNoteUids]);
+
+  const openStoryGroup = (items: PulsePost[]) => {
+    if (!items.length) return;
+    setStoryQueue(items);
+    setStoryQueueIndex(0);
+    setViewingStory(items[0]);
+  };
+
+  const closeStoryViewer = () => {
+    setViewingStory(null);
+    setStoryQueue([]);
+    setStoryQueueIndex(0);
+  };
+
+  const moveStory = (direction: -1 | 1) => {
+    const nextIndex = storyQueueIndex + direction;
+    if (nextIndex < 0) return;
+    if (nextIndex >= storyQueue.length) {
+      closeStoryViewer();
+      return;
+    }
+    setStoryQueueIndex(nextIndex);
+    setViewingStory(storyQueue[nextIndex]);
+  };
+
+  useEffect(() => {
+    if (!user || !viewingStory) return;
+    setViewedStoryIds(current => current.includes(viewingStory.id) ? current : [...current, viewingStory.id]);
+    void markStoryViewed(user.uid, viewingStory.id).catch(err => {
+      setError('Could not save story view: ' + (err instanceof Error ? err.message : 'Please try again.'));
+    });
+  }, [user, viewingStory?.id]);
+
+  const storyGroups = useMemo(() => {
+    const grouped = new Map<string, PulsePost[]>();
+    activePosts.filter(post => Boolean(post.expiresAt)).forEach(post => {
+      const items = grouped.get(post.ownerUid) || [];
+      items.push(post);
+      grouped.set(post.ownerUid, items);
+    });
+    return Array.from(grouped.entries()).map(([uid, items]) => ({
+      uid,
+      name: items[0]?.authorName || 'PULSE member',
+      photoURL: items[0]?.authorPhotoURL || '',
+      posts: [...items].sort((a, b) => {
+        const time = (value: unknown) => {
+          if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
+          if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
+          return 0;
+        };
+        return time(a.createdAt) - time(b.createdAt);
+      }),
+    })).sort((a, b) => {
+      const latest = (group: typeof a) => {
+        const value = group.posts[group.posts.length - 1]?.createdAt;
+        if (value && typeof value === 'object' && 'toMillis' in value && typeof (value as {toMillis?: unknown}).toMillis === 'function') return (value as {toMillis: () => number}).toMillis();
+        if (value && typeof value === 'object' && 'toDate' in value && typeof (value as {toDate?: unknown}).toDate === 'function') return (value as {toDate: () => Date}).toDate().getTime();
+        return 0;
+      };
+      return latest(b) - latest(a);
+    });
+  }, [activePosts]);
 
   useEffect(() => {
     if (!user) {
@@ -2949,6 +3061,22 @@ function App() {
                 </div>
               )}
 
+              {!showNewChat && (
+                <StoriesMomentsRail
+                  currentUid={user.uid}
+                  stories={storyGroups}
+                  notes={pulseNotes}
+                  viewedStoryIds={viewedStoryIds}
+                  onOpenStories={openStoryGroup}
+                  onCreateStory={() => { setCreateMode('story'); setActiveTab('Create'); }}
+                  onSaveNote={text => savePulseNote(user.uid, text)}
+                  onDeleteNote={() => deletePulseNote(user.uid)}
+                  onReplyToNote={uid => {
+                    const person = relationshipProfiles[uid] || peopleByUid.get(uid);
+                    if (person && uid !== user.uid) void openMessage(person);
+                  }}
+                />
+              )}
               <div className={`pulse-inbox-list ${showNewChat ? 'pulse-inbox-list-hidden' : ''}`}>
                 {inboxConversations.map(({ conversation, partner, latest, preference, unread }) => (
                   <div
@@ -4489,20 +4617,21 @@ function App() {
               />
             ) : (
               <>
-            {activePosts.some(post => Boolean(post.expiresAt)) && (
-              <section className="pulse-stories-section" aria-label="PULSE Stories">
-                <div className="pulse-discover-feature-heading">
-                  <div><span className="pulse-discover-kicker">24-HOUR MOMENTS</span><h3>Stories</h3></div>
-                </div>
-                <div className="pulse-stories-rail">
-                  {activePosts.filter(post => Boolean(post.expiresAt)).map(post => (
-                    <button type="button" className="pulse-story-tile" key={post.id} onClick={() => setViewingStory(post)}>
-                      <span className="pulse-story-ring"><Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small /></span>
-                      <strong>{post.authorName || 'PULSE member'}</strong>
-                    </button>
-                  ))}
-                </div>
-              </section>
+            {exploreFeed === 'Following' && (
+              <StoriesMomentsRail
+                currentUid={user.uid}
+                stories={storyGroups}
+                notes={pulseNotes}
+                viewedStoryIds={viewedStoryIds}
+                onOpenStories={openStoryGroup}
+                onCreateStory={() => { setCreateMode('story'); setActiveTab('Create'); }}
+                onSaveNote={text => savePulseNote(user.uid, text)}
+                onDeleteNote={() => deletePulseNote(user.uid)}
+                onReplyToNote={uid => {
+                  const person = relationshipProfiles[uid] || peopleByUid.get(uid);
+                  if (person && uid !== user.uid) void openMessage(person);
+                }}
+              />
             )}
 
             <div className="pulse-post-feed">
@@ -4561,17 +4690,28 @@ function App() {
               </>
             )}
             {viewingStory && (
-              <div className="pulse-story-viewer" role="dialog" aria-modal="true" aria-label="PULSE Story">
-                <div className="pulse-story-viewer-top">
-                  <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong></span>
-                  <button type="button" onClick={() => setViewingStory(null)} aria-label="Close story"><X size={20} /></button>
+              <div className="pulse-story-viewer pulse-story-viewer-premium" role="dialog" aria-modal="true" aria-label="PULSE Story">
+                <div className="pulse-story-progress-row">
+                  {storyQueue.map((item, index) => <span key={item.id} className={index < storyQueueIndex ? 'is-complete' : index === storyQueueIndex ? 'is-current' : ''} />)}
                 </div>
-                <div className="pulse-story-viewer-media">
+                <div className="pulse-story-viewer-top">
+                  <span><Avatar name={viewingStory.authorName || 'PULSE member'} photoURL={viewingStory.authorPhotoURL} small /> <strong>{viewingStory.authorName || 'PULSE member'}</strong><small>24h</small></span>
+                  <button type="button" onClick={closeStoryViewer} aria-label="Close story"><X size={20} /></button>
+                </div>
+                <div className="pulse-story-viewer-media" onClick={event => {
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  moveStory(event.clientX < bounds.left + bounds.width * 0.35 ? -1 : 1);
+                }}>
                   {viewingStory.postType === 'image' && viewingStory.mediaURL && <img src={viewingStory.mediaURL} alt="PULSE story" />}
                   {viewingStory.postType === 'video' && viewingStory.mediaURL && <video src={viewingStory.mediaURL} controls autoPlay playsInline />}
                   {viewingStory.postType === 'text' && <p>{viewingStory.caption}</p>}
                 </div>
                 {viewingStory.caption && viewingStory.postType !== 'text' && <p className="pulse-story-viewer-caption">{viewingStory.caption}</p>}
+                <div className="pulse-story-viewer-nav">
+                  <button type="button" onClick={() => moveStory(-1)} disabled={storyQueueIndex === 0}>Previous</button>
+                  <span>{storyQueueIndex + 1} of {storyQueue.length}</span>
+                  <button type="button" onClick={() => moveStory(1)}>Next</button>
+                </div>
               </div>
             )}
             {selectedExplorePost && (
