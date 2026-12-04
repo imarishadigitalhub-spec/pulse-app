@@ -9502,3 +9502,27 @@ body { min-height: 0; }
     margin-bottom: 0;
   }
 }
+
+
+/* Mobile sign-in: keep the complete auth form reachable on short screens. */
+.auth-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  padding: max(24px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+.auth-card,
+.pulse-auth-card {
+  flex: 0 0 auto;
+}
+.auth-bottom {
+  position: static;
+  flex: 0 0 auto;
+  margin-top: 18px;
+}
