@@ -4618,7 +4618,7 @@ function App() {
               currentPhotoURL={profile?.photoURL}
               noteEditorOpen={pulseNoteEditorOpen}
               onNoteEditorOpenChange={setPulseNoteEditorOpen}
-              stories={chatMomentGroups}
+              stories={exploreFeed === 'Following' ? followingMomentGroups : chatMomentGroups}
               notes={pulseNotes}
               viewedStoryIds={viewedStoryIds}
               onOpenStories={openStoryGroup}
