@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Plus, X, Send } from 'lucide-react';
 import type { PulseNote, PulsePost } from '../../lib/pulse-data';
 
@@ -40,9 +40,25 @@ export default function StoriesMomentsRail({
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [, setExpiryTick] = useState(0);
   const ownNote = notes[currentUid] ?? null;
   const ownStory = stories.find(group => group.uid === currentUid);
   const orderedStories = useMemo(() => stories.filter(group => group.uid !== currentUid && (group.posts.length > 0 || activeNote(notes[group.uid]))), [stories, currentUid, notes]);
+
+  useEffect(() => {
+    const expiries = Object.values(notes).map(note => {
+      const value = note?.expiresAt as { toDate?: () => Date } | Date | undefined;
+      if (value instanceof Date) return value.getTime();
+      if (value && typeof value.toDate === 'function') return value.toDate().getTime();
+      return 0;
+    }).filter(value => value > Date.now());
+    if (!expiries.length) return;
+    const timeout = window.setTimeout(
+      () => setExpiryTick(current => current + 1),
+      Math.max(0, Math.min(...expiries) - Date.now() + 100),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [notes]);
 
   const submitNote = async () => {
     const value = draft.trim();
