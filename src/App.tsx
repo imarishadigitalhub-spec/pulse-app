@@ -418,6 +418,8 @@ function App() {
   const [showPostOptions, setShowPostOptions] = useState(false);
   const [viewingPostImage, setViewingPostImage] = useState<{ url: string; caption: string } | null>(null);
   const exploreTouchStartY = useRef<number | null>(null);
+  const exploreTouchStartX = useRef<number | null>(null);
+  const profileTouchStart = useRef<{ x: number; y: number } | null>(null);
   const [exploreType, setExploreType] = useState<'All' | 'Posts' | 'Photos' | 'Videos'>('All');
   const [activitySection, setActivitySection] = useState<'Notifications' | 'Discover'>('Notifications');
   const [discoverKind, setDiscoverKind] = useState<'People' | 'Organizations'>('People');
@@ -2532,17 +2534,32 @@ function App() {
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
     const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
-    exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1
-      ? event.touches[0].clientY
-      : null;
+    const touch = event.touches[0];
+    exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1 ? touch?.clientY ?? null : null;
+    exploreTouchStartX.current = touch?.clientX ?? null;
   };
 
   const handleExploreTouchEnd = (event: React.TouchEvent<HTMLElement>) => {
     const startY = exploreTouchStartY.current;
+    const startX = exploreTouchStartX.current;
     exploreTouchStartY.current = null;
+    exploreTouchStartX.current = null;
     const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
-    if (startY === null || !content || content.scrollTop > 2 || !event.changedTouches.length) return;
-    if (event.changedTouches[0].clientY - startY > 76) void refreshExploreFeed();
+    const touch = event.changedTouches[0];
+    if (!touch) return;
+    if (startX !== null) {
+      const dx = touch.clientX - startX;
+      const dy = startY === null ? 0 : touch.clientY - startY;
+      if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+        const feeds = ['For You', 'Following', 'Friends'] as const;
+        const current = feeds.indexOf(exploreFeed);
+        const next = Math.max(0, Math.min(feeds.length - 1, current + (dx < 0 ? 1 : -1)));
+        if (next !== current) setExploreFeed(feeds[next]);
+        return;
+      }
+    }
+    if (startY === null || !content || content.scrollTop > 2) return;
+    if (touch.clientY - startY > 76) void refreshExploreFeed();
   };
 
   return (
@@ -4791,7 +4808,18 @@ function App() {
         )}
 
         {activeTab === 'Profile' && (
-          <section className="pulse-standard-page pulse-social-profile-page">
+          <section className="pulse-standard-page pulse-social-profile-page"
+            onTouchStart={event => { const touch = event.touches[0]; profileTouchStart.current = touch ? { x: touch.clientX, y: touch.clientY } : null; }}
+            onTouchEnd={event => {
+              const start = profileTouchStart.current; profileTouchStart.current = null;
+              const touch = event.changedTouches[0]; if (!start || !touch) return;
+              const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
+              if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+              const tabs = ['Posts', 'Reposts', 'Media'] as const;
+              const current = tabs.indexOf(profileContentTab);
+              const next = Math.max(0, Math.min(tabs.length - 1, current + (dx < 0 ? 1 : -1)));
+              if (next !== current) setProfileContentTab(tabs[next]);
+            }}>
             <header className="pulse-profile-topbar">
               <button type="button" className="pulse-profile-icon-button" aria-label="Open profile menu" onClick={() => setAccountMenuOpen(value => !value)}>
                 <Menu size={22} />
