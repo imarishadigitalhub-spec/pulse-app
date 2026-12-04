@@ -1512,7 +1512,7 @@ function App() {
 
   const pulseNoteUids = useMemo(
     () => [...new Set([user?.uid, ...Object.keys(relationshipProfiles)])]
-      .filter((uid): uid is string => Boolean(uid) && !blockedUids.includes(uid))
+      .filter((uid): uid is string => typeof uid === 'string' && !blockedUids.includes(uid))
       .slice(0, 81),
     [user?.uid, relationshipProfiles, blockedUids],
   );
@@ -2023,7 +2023,7 @@ function App() {
       ...followingUids,
       ...followerUids,
       ...conversations.flatMap(conversation => conversation.participants),
-    ])].filter((uid): uid is string => Boolean(uid) && (uid === user?.uid || !blockedUids.includes(uid)));
+    ])].filter((uid): uid is string => typeof uid === 'string' && (uid === user?.uid || !blockedUids.includes(uid)));
     return connectionUids.map(uid => {
       const story = storyGroups.find(group => group.uid === uid);
       const person = uid === user?.uid ? profile : relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
