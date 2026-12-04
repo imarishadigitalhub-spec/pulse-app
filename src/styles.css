@@ -9365,3 +9365,26 @@ body { min-height: 0; }
   .pulse-image-grid-tile img,
   .pulse-media-lightbox-stage img { transition: none; }
 }
+
+.pulse-post-card-x { position: relative; }
+.pulse-post-heart-burst {
+  position: absolute;
+  z-index: 18;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  color: #fb315d;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 22px rgba(244,63,94,.38));
+  animation: pulse-heart-burst .82s cubic-bezier(.18,.85,.28,1) both;
+}
+@keyframes pulse-heart-burst {
+  0% { opacity: 0; transform: translate(-50%,-50%) scale(.12) rotate(-18deg); }
+  32% { opacity: 1; transform: translate(-50%,-50%) scale(1.28) rotate(8deg); }
+  52% { opacity: 1; transform: translate(-50%,-50%) scale(.92) rotate(-3deg); }
+  72% { opacity: 1; transform: translate(-50%,-50%) scale(1.06) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%,-62%) scale(1.2) rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-post-heart-burst { animation-duration: .12s; }
+}
