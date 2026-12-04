@@ -3117,7 +3117,7 @@ function App() {
                   onSaveNote={text => savePulseNote(user.uid, text)}
                   onDeleteNote={() => deletePulseNote(user.uid)}
                   onReplyToNote={uid => {
-                    const person = relationshipProfiles[uid] || peopleByUid.get(uid);
+                    const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
                     if (person && uid !== user.uid) void openMessage(person);
                   }}
                 />
