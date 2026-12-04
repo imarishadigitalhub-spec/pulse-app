@@ -42,7 +42,7 @@ export default function StoriesMomentsRail({
   const [saveError, setSaveError] = useState('');
   const ownNote = notes[currentUid] ?? null;
   const ownStory = stories.find(group => group.uid === currentUid);
-  const orderedStories = useMemo(() => stories.filter(group => group.uid !== currentUid), [stories]);
+  const orderedStories = useMemo(() => stories.filter(group => group.uid !== currentUid && (group.posts.length > 0 || activeNote(notes[group.uid]))), [stories, currentUid, notes]);
 
   const submitNote = async () => {
     const value = draft.trim();
@@ -72,7 +72,7 @@ export default function StoriesMomentsRail({
               setDraft(ownNote?.text || '');
               setNoteEditorOpen(true);
             }}>
-              {activeNote(ownNote) ? ownNote.text : 'Add a Note…'}
+              <span className="pulse-moment-note-text">{activeNote(ownNote) ? ownNote.text : 'Add a Note…'}</span>
               <span className="pulse-moment-note-tail" />
             </button>
             <button type="button" className="pulse-moment-avatar-button" onClick={() => ownStory ? onOpenStories(ownStory.posts) : onCreateStory()} aria-label={ownStory ? 'View your story' : 'Add to your story'}>
@@ -89,17 +89,17 @@ export default function StoriesMomentsRail({
           </div>
 
           {orderedStories.map(group => {
-            const unseen = group.posts.some(post => !viewedStoryIds.includes(post.id));
+            const unseen = group.posts.length > 0 && group.posts.some(post => !viewedStoryIds.includes(post.id));
             const note = notes[group.uid];
             return (
               <div className="pulse-moment-item" key={group.uid}>
                 {activeNote(note) && (
                   <button type="button" className="pulse-moment-note" onClick={() => onReplyToNote(group.uid)} aria-label={`Reply to ${group.name}'s Note`}>
-                    {note.text}<span className="pulse-moment-note-tail" />
+                    <span className="pulse-moment-note-text">{note.text}</span><span className="pulse-moment-note-tail" />
                   </button>
                 )}
-                <button type="button" className="pulse-moment-avatar-button" onClick={() => onOpenStories(group.posts)} aria-label={`View ${group.name}'s story`}>
-                  <span className={`pulse-moment-ring ${unseen ? 'is-unseen' : 'is-seen'}`}>
+                <button type="button" className="pulse-moment-avatar-button" onClick={() => group.posts.length ? onOpenStories(group.posts) : onReplyToNote(group.uid)} aria-label={group.posts.length ? `View ${group.name}'s story` : `Reply to ${group.name}'s Note`}>
+                  <span className={`pulse-moment-ring ${group.posts.length === 0 ? 'is-empty' : unseen ? 'is-unseen' : 'is-seen'}`}>
                     {group.photoURL
                       ? <img src={group.photoURL} alt="" />
                       : <span className="pulse-moment-avatar-fallback">{group.name.slice(0, 1).toUpperCase()}</span>}
