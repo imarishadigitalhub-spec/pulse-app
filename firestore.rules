@@ -300,12 +300,17 @@ service cloud.firestore {
       match /pulseNotes/{noteId} {
         allow read: if signedIn()
           && noteId == 'current'
-          && resource.data.uid == uid
-          && !isBlockedBetween(uid, request.auth.uid)
           && (
-            isOwner(uid)
-            || isFollowedByViewer(uid)
-            || followsViewer(uid)
+            !exists(/databases/$(database)/documents/publicProfiles/$(uid)/pulseNotes/current)
+            || (
+              resource.data.uid == uid
+              && !isBlockedBetween(uid, request.auth.uid)
+              && (
+                isOwner(uid)
+                || isFollowedByViewer(uid)
+                || followsViewer(uid)
+              )
+            )
           );
 
         allow create: if isOwner(uid)
