@@ -1326,6 +1326,10 @@ test('premium appearance values require a server-issued active PULSE+ entitlemen
 });
 
 
+test('members can safely check for a missing Note without reading another member\'s content', async () => {
+  await assertSucceeds(outsiderDb.doc('publicProfiles/alice/pulseNotes/current').get());
+});
+
 test('members can publish a 60-character Pulse Note that expires within 24 hours', async () => {
   const note = aliceDb.doc('publicProfiles/alice/pulseNotes/current');
   await assertSucceeds(note.set({
