@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
@@ -49,6 +49,7 @@ export default function PulsePostCard({
   const tier = verifiedAuthor?.verificationTier;
   const validTier = ['individual', 'business', 'pbo', 'government'].includes(tier || '');
   const firstLink = post.caption.match(/https:\/\/[^\s<>"']+/i)?.[0];
+  const surfaceId = useId();
   const articleRef = useRef<HTMLElement | null>(null);
   const tapTimerRef = useRef<number | null>(null);
   const burstTimerRef = useRef<number | null>(null);
@@ -69,7 +70,7 @@ export default function PulsePostCard({
         token: Date.now(),
       });
     }
-    window.dispatchEvent(new CustomEvent('pulse:double-tap-like', { detail: { postId: post.id } }));
+    window.dispatchEvent(new CustomEvent('pulse:double-tap-like', { detail: { postId: post.id, surfaceId } }));
     if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
     burstTimerRef.current = window.setTimeout(() => setHeartBurst(null), 850);
     try {
@@ -190,7 +191,7 @@ export default function PulsePostCard({
         <PostActions postId={post.id} uid={uid} ownerUid={post.ownerUid}
           authorName={viewerName} authorUsername={viewerUsername}
           postAuthorName={post.authorName} postAuthorUsername={post.authorUsername}
-          postCaption={post.caption} onSwipeDM={onSwipeDM} onOpenDetail={onOpenDetail} />
+          postCaption={post.caption} onSwipeDM={onSwipeDM} onOpenDetail={onOpenDetail} surfaceId={surfaceId} />
       </div>
     </article>
   );
