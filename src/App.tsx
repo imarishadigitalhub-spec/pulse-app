@@ -2026,9 +2026,28 @@ function App() {
     )),
   ), [storyGroups, user?.uid, followingUids, followerUids, conversations, blockedUids]);
 
-  const followingStoryGroups = useMemo(
-    () => storyGroups.filter(group => group.uid === user?.uid || (!blockedUids.includes(group.uid) && followingUids.includes(group.uid))),
-    [storyGroups, user?.uid, followingUids, blockedUids],
+  const chatMomentGroups = useMemo(() => {
+    const connectionUids = [...new Set([
+      user?.uid,
+      ...followingUids,
+      ...followerUids,
+      ...conversations.flatMap(conversation => conversation.participants),
+    ])].filter((uid): uid is string => Boolean(uid) && (uid === user?.uid || !blockedUids.includes(uid)));
+    return connectionUids.map(uid => {
+      const story = storyGroups.find(group => group.uid === uid);
+      const person = uid === user?.uid ? profile : relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
+      return {
+        uid,
+        name: story?.name || person?.displayName || 'PULSE member',
+        photoURL: story?.photoURL || person?.photoURL || '',
+        posts: story?.posts || [],
+      };
+    });
+  }, [user?.uid, followingUids, followerUids, conversations, blockedUids, storyGroups, profile, relationshipProfiles, peopleByUid, conversationProfiles]);
+
+  const followingMomentGroups = useMemo(
+    () => chatMomentGroups.filter(group => group.uid === user?.uid || followingUids.includes(group.uid)),
+    [chatMomentGroups, user?.uid, followingUids],
   );
 
   const profilePosts = useMemo(
@@ -3099,7 +3118,7 @@ function App() {
                   currentUid={user.uid}
                   currentName={displayName}
                   currentPhotoURL={profile?.photoURL}
-                  stories={chatStoryGroups}
+                  stories={chatMomentGroups}
                   notes={pulseNotes}
                   viewedStoryIds={viewedStoryIds}
                   onOpenStories={openStoryGroup}
@@ -4657,7 +4676,7 @@ function App() {
                 currentUid={user.uid}
                 currentName={displayName}
                 currentPhotoURL={profile?.photoURL}
-                stories={followingStoryGroups}
+                stories={followingMomentGroups}
                 notes={pulseNotes}
                 viewedStoryIds={viewedStoryIds}
                 onOpenStories={openStoryGroup}
