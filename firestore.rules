@@ -301,8 +301,6 @@ service cloud.firestore {
         allow read: if signedIn()
           && noteId == 'current'
           && resource.data.uid == uid
-          && resource.data.expiresAt is timestamp
-          && resource.data.expiresAt > request.time
           && !isBlockedBetween(uid, request.auth.uid)
           && (
             isOwner(uid)
