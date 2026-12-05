@@ -2055,11 +2055,6 @@ function App() {
     });
   }, [user?.uid, followingUids, followerUids, conversations, blockedUids, storyGroups, profile, relationshipProfiles, peopleByUid, conversationProfiles]);
 
-  const followingMomentGroups = useMemo(
-    () => chatMomentGroups.filter(group => group.uid === user?.uid || followingUids.includes(group.uid)),
-    [chatMomentGroups, user?.uid, followingUids],
-  );
-
   const profilePosts = useMemo(
     () => profileTimelinePosts.filter(post => {
       if (post.ownerUid !== (viewedProfile?.uid ?? user?.uid)) return false;
