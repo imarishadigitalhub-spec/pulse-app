@@ -9546,3 +9546,21 @@ body { min-height: 0; }
   background: #171c28;
   cursor: pointer;
 }
+
+/* Keep the Explore Moments rail in its own opaque row above feed navigation. */
+.pulse-content-explore .pulse-moments-rail {
+  position: relative;
+  z-index: 21;
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  isolation: isolate;
+  background: #0b111e;
+}
+.pulse-content-explore .pulse-explore-controls {
+  position: relative !important;
+  z-index: 22 !important;
+  flex: 0 0 auto !important;
+  background: #0b111e !important;
+}
