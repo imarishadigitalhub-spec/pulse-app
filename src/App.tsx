@@ -2055,11 +2055,6 @@ function App() {
     });
   }, [user?.uid, followingUids, followerUids, conversations, blockedUids, storyGroups, profile, relationshipProfiles, peopleByUid, conversationProfiles]);
 
-  const followingMomentGroups = useMemo(
-    () => chatMomentGroups.filter(group => group.uid === user?.uid || followingUids.includes(group.uid)),
-    [chatMomentGroups, user?.uid, followingUids],
-  );
-
   const profilePosts = useMemo(
     () => profileTimelinePosts.filter(post => {
       if (post.ownerUid !== (viewedProfile?.uid ?? user?.uid)) return false;
@@ -3046,27 +3041,6 @@ function App() {
                 </button>
               </div>
 
-              {!showNewChat && (
-                <StoriesMomentsRail
-                  currentUid={user.uid}
-                  currentName={displayName}
-                  currentPhotoURL={profile?.photoURL}
-                  noteEditorOpen={pulseNoteEditorOpen}
-                  onNoteEditorOpenChange={setPulseNoteEditorOpen}
-                  stories={chatMomentGroups}
-                  notes={pulseNotes}
-                  viewedStoryIds={viewedStoryIds}
-                  onOpenStories={openStoryGroup}
-                  onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
-                  onSaveNote={text => savePulseNote(user.uid, text)}
-                  onDeleteNote={() => deletePulseNote(user.uid)}
-                  onReplyToNote={uid => {
-                    const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
-                    if (person && uid !== user.uid) void openMessage(person);
-                  }}
-                />
-              )}
-
               <label className="pulse-search">
                 <Search size={17} />
                 <input
@@ -3200,7 +3174,7 @@ function App() {
                     </strong>
                     <p>
                       {conversations.length === 0
-                        ? 'When you message another registered PULSE member, your shared conversation will appear here automatically.'
+                        ? 'Find people on PULSE and start your first conversation. Your chats will appear here.'
                         : 'Try another name, username or message keyword.'}
                     </p>
                     {conversations.length === 0 && (
@@ -3211,21 +3185,23 @@ function App() {
               </div>
             </div>
 
-            {!selectedId && (
-              <div className="pulse-chat-empty-panel">
-                <div className="pulse-chat-empty-content">
-                  <span className="pulse-chat-empty-icon"><MessageCircle size={28} /></span>
-                  <h2>Your conversations</h2>
-                  <p>Select a conversation from your inbox, or discover PULSE members to start a new one.</p>
-                  <button type="button" onClick={() => setActiveTab('Explore')}>Discover members</button>
-                </div>
-              </div>
-            )}
-
             {selectedId && (
               <div className="pulse-chat-window">
                 <>
                   <div ref={conversationHeadingRef} className="pulse-chat-heading">
+                    <button
+                      type="button"
+                      className="pulse-back-button"
+                      aria-label="Back to conversations"
+                      title="Back to conversations"
+                      onClick={() => {
+                        setSelectedId(null);
+                        setCallMenuOpen(false);
+                        setConversationMenuOpen(false);
+                      }}
+                    >
+                      <ArrowLeft size={20} />
+                    </button>
                     <button
                       type="button"
                       className="pulse-chat-profile-trigger"
@@ -4644,26 +4620,24 @@ function App() {
               </div>
             )}
 
-            {exploreFeed === 'Following' && (
-              <StoriesMomentsRail
-                currentUid={user.uid}
-                currentName={displayName}
-                currentPhotoURL={profile?.photoURL}
-                noteEditorOpen={pulseNoteEditorOpen}
-                onNoteEditorOpenChange={setPulseNoteEditorOpen}
-                stories={followingMomentGroups}
-                notes={pulseNotes}
-                viewedStoryIds={viewedStoryIds}
-                onOpenStories={openStoryGroup}
-                onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
-                onSaveNote={text => savePulseNote(user.uid, text)}
-                onDeleteNote={() => deletePulseNote(user.uid)}
-                onReplyToNote={uid => {
-                  const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
-                  if (person && uid !== user.uid) void openMessage(person);
-                }}
-              />
-            )}
+            <StoriesMomentsRail
+              currentUid={user.uid}
+              currentName={displayName}
+              currentPhotoURL={profile?.photoURL}
+              noteEditorOpen={pulseNoteEditorOpen}
+              onNoteEditorOpenChange={setPulseNoteEditorOpen}
+              stories={chatMomentGroups}
+              notes={pulseNotes}
+              viewedStoryIds={viewedStoryIds}
+              onOpenStories={openStoryGroup}
+              onCreateStory={() => { setCreateMode('story'); navigateMainTab('Create'); }}
+              onSaveNote={text => savePulseNote(user.uid, text)}
+              onDeleteNote={() => deletePulseNote(user.uid)}
+              onReplyToNote={uid => {
+                const person = relationshipProfiles[uid] || peopleByUid.get(uid) || conversationProfiles[uid];
+                if (person && uid !== user.uid) void openMessage(person);
+              }}
+            />
 
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
               <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
