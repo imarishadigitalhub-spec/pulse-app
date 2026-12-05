@@ -3174,7 +3174,7 @@ function App() {
                     </strong>
                     <p>
                       {conversations.length === 0
-                        ? 'When you message another registered PULSE member, your shared conversation will appear here automatically.'
+                        ? 'Find people on PULSE and start your first conversation. Your chats will appear here.'
                         : 'Try another name, username or message keyword.'}
                     </p>
                     {conversations.length === 0 && (
