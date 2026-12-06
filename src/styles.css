@@ -10184,3 +10184,23 @@ body { min-height: 0; }
 @media (prefers-reduced-motion:reduce) {
   .pulse-explore-tab-refresh .is-refreshing { animation:none; }
 }
+
+
+/* Explore navigation: hide the feed switcher on downward scroll and restore it on upward scroll. */
+@media (max-width:760px) {
+  .pulse-content-explore .pulse-explore-feed-tabs {
+    position:sticky !important;
+    top:0 !important;
+    z-index:80 !important;
+    transition:top .2s ease, opacity .18s ease !important;
+    will-change:top,opacity;
+  }
+  .pulse-content-explore .pulse-explore-feed-tabs.is-hidden {
+    top:-54px !important;
+    opacity:0 !important;
+    pointer-events:none !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .pulse-content-explore .pulse-explore-feed-tabs { transition:none !important; }
+}
