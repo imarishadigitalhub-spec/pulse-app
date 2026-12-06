@@ -10021,8 +10021,8 @@ body { min-height: 0; }
   .pulse-discovery-topic strong { color:#8dbbff;font-size:12px; }
   .pulse-discovery-topic small { color:#8190a7;font-size:10px; }
 }
-@media (min-width:1440px) {
-  .pulse-live-app { display:grid !important;grid-template-columns:256px minmax(560px,1fr) 320px !important;grid-template-rows:72px minmax(0,1fr) !important; }
+@media (min-width:1280px) {
+  .pulse-live-app { display:grid !important;grid-template-columns:256px minmax(520px,1fr) 300px !important;grid-template-rows:72px minmax(0,1fr) !important; }
   .pulse-desktop-nav { grid-column:1;grid-row:1 / span 2; }
   .pulse-topbar { grid-column:2;grid-row:1; }
   .pulse-content-explore { grid-column:2;grid-row:1 / span 2; }
@@ -10038,7 +10038,7 @@ body { min-height: 0; }
 }
 
 /* Keep the desktop discovery rail out of the two-column workspace. */
-@media (min-width:761px) and (max-width:1439px) {
+@media (min-width:761px) and (max-width:1279px) {
   .pulse-explore-discovery { display:none !important; }
 }
 @media (min-width:1440px) {
