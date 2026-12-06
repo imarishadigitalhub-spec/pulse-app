@@ -420,7 +420,6 @@ function App() {
   const [exploreSearchQuery, setExploreSearchQuery] = useState('');
   const [exploreShowTop, setExploreShowTop] = useState(false);
   const [postsLoaded, setPostsLoaded] = useState(false);
-  const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
   const [selectedActivityCommentId, setSelectedActivityCommentId] = useState<string | null>(null);
@@ -2110,12 +2109,8 @@ function App() {
       if(index<0)index=0;
       interleaved.push(remaining.splice(index,1)[0]);
     }
-    if(exploreRefreshCount>0 && interleaved.length>1){
-      const offset=(exploreRefreshCount*Math.max(1,Math.floor(interleaved.length/4)))%interleaved.length;
-      return [...interleaved.slice(offset),...interleaved.slice(0,offset)].map(item=>item.post);
-    }
     return interleaved.map(item=>item.post);
-  },[activePosts,exploreFeed,exploreType,followingUids,followerUids,conversations,user?.uid,exploreRefreshCount,postEngagement]);
+  },[activePosts,exploreFeed,exploreType,followingUids,followerUids,conversations,user?.uid,postEngagement]);
 
   const exploreDisplayPosts = useMemo(() => {
     const term = exploreSearchQuery.trim().toLowerCase().replace(/^#/, '');
@@ -2871,7 +2866,6 @@ function App() {
     try {
       const freshPosts = await fetchLatestExplorePosts();
       setPosts(freshPosts);
-      setExploreRefreshCount(value => value + 1);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not refresh Explore right now.');
