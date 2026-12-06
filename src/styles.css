@@ -10054,3 +10054,16 @@ body { min-height: 0; }
     border-color:rgba(59,130,246,.5);background:rgba(37,99,235,.18);color:#dbeafe;
   }
 }
+
+/* Keep mobile Explore focused on content: search lives in the sticky tab row. */
+.pulse-explore-tab-search {
+  display:grid;place-items:center;flex:0 0 42px;width:42px;min-width:42px;height:42px;
+  margin:5px 0 5px 6px;border:0;border-radius:50%;background:transparent;color:#c5d3e8;cursor:pointer;
+}
+.pulse-explore-tab-search:hover { background:rgba(255,255,255,.07);color:#fff; }
+@media (max-width:760px) {
+  .pulse-content-explore .pulse-explore-heading { display:none !important; }
+  .pulse-content-explore .pulse-explore-feed-tabs { justify-content:space-between !important; }
+  .pulse-content-explore .pulse-explore-feed-tabs button { flex:1 1 0 !important; }
+  .pulse-content-explore .pulse-explore-tab-search { flex:0 0 40px !important;width:40px !important;min-width:40px !important; }
+}
