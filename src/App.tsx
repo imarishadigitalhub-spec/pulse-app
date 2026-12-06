@@ -570,7 +570,7 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
-    const content = document.querySelector('.pulse-explore-scroll');
+    const content = document.querySelector('.pulse-content-explore');
     if (!content) return;
     const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
     const syncViewport = () => {
@@ -2880,7 +2880,7 @@ function App() {
   };
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
-    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
     const touch = event.touches[0];
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1 ? touch?.clientY ?? null : null;
     exploreTouchStartX.current = touch?.clientX ?? null;
@@ -4733,7 +4733,7 @@ function App() {
               )}
             </div>
             {exploreShowTop && <button type="button" className="pulse-explore-back-top" onClick={() => {
-              document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+              document.querySelector('.pulse-content-explore')?.scrollTo({ top: 0, behavior: 'smooth' });
             }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
 
               </>
@@ -5431,7 +5431,7 @@ function App() {
             </div>
             {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).slice(0, 4).map(person => (
               <div className="pulse-discovery-person" key={person.uid}>
-                <button type="button" className="pulse-discovery-person-profile" onClick={() => openMemberProfile(person.uid)}>
+                <button type="button" className="pulse-discovery-person-profile" onClick={() => openMemberProfile(person)}>
                   <Avatar name={person.displayName} photoURL={person.photoURL} small />
                   <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
                 </button>
