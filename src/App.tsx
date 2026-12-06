@@ -5407,6 +5407,55 @@ function App() {
         )}
       </main>
 
+      {activeTab === 'Explore' && (
+        <aside className="pulse-explore-discovery" aria-label="Explore discovery">
+          <label className="pulse-discovery-search">
+            <Search size={17} />
+            <button type="button" onClick={() => setExploreSearchOpen(true)}>Search PULSE</button>
+          </label>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Suggested communities</h2>
+              <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('Organizations'); navigateMainTab('Activity'); }}>Explore</button>
+            </div>
+            <p>Find organisations and communities to connect with on PULSE.</p>
+            <button type="button" className="pulse-discovery-community-link"
+              onClick={() => { setActivitySection('Discover'); setDiscoverKind('Organizations'); navigateMainTab('Activity'); }}>
+              <UsersRound size={17} /> Discover communities <ChevronRight size={16} />
+            </button>
+          </section>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Who to follow</h2>
+              <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+            </div>
+            {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).slice(0, 4).map(person => (
+              <div className="pulse-discovery-person" key={person.uid}>
+                <button type="button" className="pulse-discovery-person-profile" onClick={() => openMemberProfile(person.uid)}>
+                  <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                  <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
+                </button>
+                <button type="button" className="pulse-discovery-follow" onClick={() => void toggleFollow(person)}>Follow</button>
+              </div>
+            ))}
+            {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).length === 0 && (
+              <p className="pulse-discovery-muted">You're connected with everyone currently suggested.</p>
+            )}
+          </section>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Trending topics</h2><span>From recent posts</span>
+            </div>
+            {exploreTrendingTopics.length ? exploreTrendingTopics.map(([tag, count]) => (
+              <button type="button" className="pulse-discovery-topic" key={tag}
+                onClick={() => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}>
+                <span><strong>{tag}</strong><small>{count} post{count === 1 ? '' : 's'}</small></span><ChevronRight size={15} />
+              </button>
+            )) : <p className="pulse-discovery-muted">Topics will appear as people publish and discuss posts.</p>}
+          </section>
+        </aside>
+      )}
+
       {viewingPostImage && (
         <PostMediaLightbox
           items={viewingPostImage.items}
