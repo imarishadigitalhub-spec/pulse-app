@@ -9758,3 +9758,81 @@ body { min-height: 0; }
     min-width: max-content !important;
   }
 }
+
+
+/* Fix header targeting: the conversation-open state lives on .pulse-chat-layout,
+   not on a .pulse-conversation-active ancestor. */
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-heading {
+  display: grid !important;
+  grid-template-columns: 38px minmax(180px, 1fr) auto auto !important;
+  align-items: center !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-height: 64px !important;
+  height: 64px !important;
+  box-sizing: border-box !important;
+  padding: 8px 18px !important;
+}
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-back-button {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: inline-flex !important;
+}
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-profile-trigger {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-presence-slot {
+  grid-column: 3 !important;
+  grid-row: 1 !important;
+  justify-self: center !important;
+  white-space: nowrap !important;
+}
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-call-actions {
+  grid-column: 4 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-self: end !important;
+  gap: 8px !important;
+  min-width: max-content !important;
+}
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-call-dropdown-trigger,
+.pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-menu-trigger {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+}
+
+/* Compact header on narrow screens: Android/browser Back remains system-handled. */
+@media (max-width: 760px) {
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-heading {
+    grid-template-columns: minmax(0, 1fr) auto auto !important;
+    gap: 8px !important;
+    min-height: 62px !important;
+    height: 62px !important;
+    padding: 7px 12px !important;
+  }
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-back-button {
+    display: none !important;
+  }
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-profile-trigger {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+  }
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-presence-slot {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    font-size: 11px !important;
+  }
+  .pulse-content-chats .pulse-chat-layout.conversation-open .pulse-chat-call-actions {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    gap: 4px !important;
+  }
+}
