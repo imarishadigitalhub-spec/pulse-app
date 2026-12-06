@@ -46,6 +46,7 @@ import {
   Image as ImageIcon,
   BadgeCheck,
   Flag,
+  RefreshCw,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { deleteDoc, doc } from 'firebase/firestore';
@@ -419,7 +420,6 @@ function App() {
   const [exploreSearchQuery, setExploreSearchQuery] = useState('');
   const [exploreShowTop, setExploreShowTop] = useState(false);
   const [postsLoaded, setPostsLoaded] = useState(false);
-  const [exploreRefreshCount, setExploreRefreshCount] = useState(0);
   const [exploreHeaderHidden, setExploreHeaderHidden] = useState(false);
   const [selectedExplorePost, setSelectedExplorePost] = useState<PulsePost | null>(null);
   const [selectedActivityCommentId, setSelectedActivityCommentId] = useState<string | null>(null);
@@ -570,9 +570,9 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
-    const content = document.querySelector('.pulse-explore-scroll');
+    const content = document.querySelector('.pulse-content-explore');
     if (!content) return;
-    const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+    const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
     const syncViewport = () => {
       if (!isMobile()) setExploreHeaderHidden(false);
     };
@@ -2109,12 +2109,8 @@ function App() {
       if(index<0)index=0;
       interleaved.push(remaining.splice(index,1)[0]);
     }
-    if(exploreRefreshCount>0 && interleaved.length>1){
-      const offset=(exploreRefreshCount*Math.max(1,Math.floor(interleaved.length/4)))%interleaved.length;
-      return [...interleaved.slice(offset),...interleaved.slice(0,offset)].map(item=>item.post);
-    }
     return interleaved.map(item=>item.post);
-  },[activePosts,exploreFeed,exploreType,followingUids,followerUids,conversations,user?.uid,exploreRefreshCount,postEngagement]);
+  },[activePosts,exploreFeed,exploreType,followingUids,followerUids,conversations,user?.uid,postEngagement]);
 
   const exploreDisplayPosts = useMemo(() => {
     const term = exploreSearchQuery.trim().toLowerCase().replace(/^#/, '');
@@ -2870,7 +2866,6 @@ function App() {
     try {
       const freshPosts = await fetchLatestExplorePosts();
       setPosts(freshPosts);
-      setExploreRefreshCount(value => value + 1);
       setError('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not refresh Explore right now.');
@@ -2880,7 +2875,7 @@ function App() {
   };
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
-    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
     const touch = event.touches[0];
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1 ? touch?.clientY ?? null : null;
     exploreTouchStartX.current = touch?.clientX ?? null;
@@ -2891,13 +2886,15 @@ function App() {
     const startX = exploreTouchStartX.current;
     exploreTouchStartY.current = null;
     exploreTouchStartX.current = null;
-    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
     const touch = event.changedTouches[0];
     if (!touch) return;
-    if (startX !== null) {
+    const target = event.target instanceof Element ? event.target : null;
+    const isInteractiveOrMedia = Boolean(target?.closest('button,a,input,textarea,video,img,[role="button"],.pulse-post-media,.pulse-post-gallery,.pulse-short-video-feed'));
+    if (startX !== null && !isInteractiveOrMedia) {
       const dx = touch.clientX - startX;
       const dy = startY === null ? 0 : touch.clientY - startY;
-      if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 76 && Math.abs(dx) > Math.abs(dy) * 1.35) {
         const feeds = ['For You', 'Following', 'Friends'] as const;
         const current = feeds.indexOf(exploreFeed);
         const next = Math.max(0, Math.min(feeds.length - 1, current + (dx < 0 ? 1 : -1)));
@@ -2906,7 +2903,7 @@ function App() {
       }
     }
     if (startY === null || !content || content.scrollTop > 2) return;
-    if (touch.clientY - startY > 76) void refreshExploreFeed();
+    if (touch.clientY - startY > 72) void refreshExploreFeed();
   };
 
   return (
@@ -4646,6 +4643,12 @@ function App() {
                     className={exploreFeed === feed ? 'is-active' : ''}
                     onClick={() => setExploreFeed(feed)}>{feed}</button>
                 ))}
+                <button type="button" className="pulse-explore-tab-refresh" aria-label="Refresh Explore"
+                  title="Refresh feed" disabled={exploreRefreshing} onClick={() => void refreshExploreFeed()}>
+                  <RefreshCw size={17} className={exploreRefreshing ? 'is-refreshing' : ''} />
+                </button>
+                <button type="button" className="pulse-explore-tab-search" aria-label="Search Explore"
+                  onClick={() => setExploreSearchOpen(true)}><Search size={18} /></button>
               </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
                 {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
@@ -4733,7 +4736,7 @@ function App() {
               )}
             </div>
             {exploreShowTop && <button type="button" className="pulse-explore-back-top" onClick={() => {
-              document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
+              document.querySelector('.pulse-content-explore')?.scrollTo({ top: 0, behavior: 'smooth' });
             }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
 
               </>
@@ -5406,6 +5409,64 @@ function App() {
           </section>
         )}
       </main>
+
+      {activeTab === 'Explore' && (
+        <aside className="pulse-explore-discovery" aria-label="Explore discovery">
+          <label className="pulse-discovery-search">
+            <Search size={17} />
+            <button type="button" onClick={() => setExploreSearchOpen(true)}>Search PULSE</button>
+          </label>
+          <section className="pulse-discovery-section pulse-discovery-media">
+            <div className="pulse-discovery-section-heading"><h2>Media type</h2></div>
+            <div className="pulse-discovery-media-filters">
+              {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
+                <button type="button" key={type} className={exploreType === type ? 'active' : ''}
+                  onClick={() => setExploreType(type)}>{type}</button>
+              ))}
+            </div>
+          </section>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Suggested communities</h2>
+              <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('Organizations'); navigateMainTab('Activity'); }}>Explore</button>
+            </div>
+            <p>Find organisations and communities to connect with on PULSE.</p>
+            <button type="button" className="pulse-discovery-community-link"
+              onClick={() => { setActivitySection('Discover'); setDiscoverKind('Organizations'); navigateMainTab('Activity'); }}>
+              <UsersRound size={17} /> Discover communities <ChevronRight size={16} />
+            </button>
+          </section>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Who to follow</h2>
+              <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+            </div>
+            {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).slice(0, 4).map(person => (
+              <div className="pulse-discovery-person" key={person.uid}>
+                <button type="button" className="pulse-discovery-person-profile" onClick={() => openMemberProfile(person)}>
+                  <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                  <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
+                </button>
+                <button type="button" className="pulse-discovery-follow" onClick={() => void toggleFollow(person)}>Follow</button>
+              </div>
+            ))}
+            {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).length === 0 && (
+              <p className="pulse-discovery-muted">You're connected with everyone currently suggested.</p>
+            )}
+          </section>
+          <section className="pulse-discovery-section">
+            <div className="pulse-discovery-section-heading">
+              <h2>Trending topics</h2><span>From recent posts</span>
+            </div>
+            {exploreTrendingTopics.length ? exploreTrendingTopics.map(([tag, count]) => (
+              <button type="button" className="pulse-discovery-topic" key={tag}
+                onClick={() => { setExploreSearchOpen(true); setExploreSearchQuery(tag); setExploreFeed('For You'); setExploreType('All'); }}>
+                <span><strong>{tag}</strong><small>{count} post{count === 1 ? '' : 's'}</small></span><ChevronRight size={15} />
+              </button>
+            )) : <p className="pulse-discovery-muted">Topics will appear as people publish and discuss posts.</p>}
+          </section>
+        </aside>
+      )}
 
       {viewingPostImage && (
         <PostMediaLightbox
