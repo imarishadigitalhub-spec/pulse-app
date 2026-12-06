@@ -10036,3 +10036,21 @@ body { min-height: 0; }
   .pulse-content-explore .pulse-explore-type-tabs { padding-left:14px !important;padding-right:14px !important; }
   .pulse-explore-discovery { display:none !important; }
 }
+
+/* Keep the desktop discovery rail out of the two-column workspace. */
+@media (min-width:761px) and (max-width:1439px) {
+  .pulse-explore-discovery { display:none !important; }
+}
+@media (min-width:1440px) {
+  .pulse-explore-discovery { display:block !important; }
+  .pulse-content-explore .pulse-explore-type-tabs { display:none !important; }
+  .pulse-discovery-media-filters { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+  .pulse-discovery-media-filters button {
+    min-height:34px;padding:0 8px;border:1px solid rgba(148,163,184,.14);
+    border-radius:9px;background:rgba(255,255,255,.025);color:#9eacc1;
+    font-size:10px;font-weight:750;cursor:pointer;
+  }
+  .pulse-discovery-media-filters button.active {
+    border-color:rgba(59,130,246,.5);background:rgba(37,99,235,.18);color:#dbeafe;
+  }
+}
