@@ -46,6 +46,7 @@ import {
   Image as ImageIcon,
   BadgeCheck,
   Flag,
+  RefreshCw,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { deleteDoc, doc } from 'firebase/firestore';
@@ -2891,13 +2892,15 @@ function App() {
     const startX = exploreTouchStartX.current;
     exploreTouchStartY.current = null;
     exploreTouchStartX.current = null;
-    const content = event.currentTarget.closest('.pulse-explore-scroll') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
     const touch = event.changedTouches[0];
     if (!touch) return;
-    if (startX !== null) {
+    const target = event.target instanceof Element ? event.target : null;
+    const isInteractiveOrMedia = Boolean(target?.closest('button,a,input,textarea,video,img,[role="button"],.pulse-post-media,.pulse-post-gallery,.pulse-short-video-feed'));
+    if (startX !== null && !isInteractiveOrMedia) {
       const dx = touch.clientX - startX;
       const dy = startY === null ? 0 : touch.clientY - startY;
-      if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      if (Math.abs(dx) > 76 && Math.abs(dx) > Math.abs(dy) * 1.35) {
         const feeds = ['For You', 'Following', 'Friends'] as const;
         const current = feeds.indexOf(exploreFeed);
         const next = Math.max(0, Math.min(feeds.length - 1, current + (dx < 0 ? 1 : -1)));
@@ -2906,7 +2909,7 @@ function App() {
       }
     }
     if (startY === null || !content || content.scrollTop > 2) return;
-    if (touch.clientY - startY > 76) void refreshExploreFeed();
+    if (touch.clientY - startY > 72) void refreshExploreFeed();
   };
 
   return (
@@ -4646,6 +4649,10 @@ function App() {
                     className={exploreFeed === feed ? 'is-active' : ''}
                     onClick={() => setExploreFeed(feed)}>{feed}</button>
                 ))}
+                <button type="button" className="pulse-explore-tab-refresh" aria-label="Refresh Explore"
+                  title="Refresh feed" disabled={exploreRefreshing} onClick={() => void refreshExploreFeed()}>
+                  <RefreshCw size={17} className={exploreRefreshing ? 'is-refreshing' : ''} />
+                </button>
                 <button type="button" className="pulse-explore-tab-search" aria-label="Search Explore"
                   onClick={() => setExploreSearchOpen(true)}><Search size={18} /></button>
               </div>
