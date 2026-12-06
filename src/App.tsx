@@ -5413,6 +5413,15 @@ function App() {
             <Search size={17} />
             <button type="button" onClick={() => setExploreSearchOpen(true)}>Search PULSE</button>
           </label>
+          <section className="pulse-discovery-section pulse-discovery-media">
+            <div className="pulse-discovery-section-heading"><h2>Media type</h2></div>
+            <div className="pulse-discovery-media-filters">
+              {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
+                <button type="button" key={type} className={exploreType === type ? 'active' : ''}
+                  onClick={() => setExploreType(type)}>{type}</button>
+              ))}
+            </div>
+          </section>
           <section className="pulse-discovery-section">
             <div className="pulse-discovery-section-heading">
               <h2>Suggested communities</h2>
