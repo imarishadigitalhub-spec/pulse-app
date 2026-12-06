@@ -4646,6 +4646,8 @@ function App() {
                     className={exploreFeed === feed ? 'is-active' : ''}
                     onClick={() => setExploreFeed(feed)}>{feed}</button>
                 ))}
+                <button type="button" className="pulse-explore-tab-search" aria-label="Search Explore"
+                  onClick={() => setExploreSearchOpen(true)}><Search size={18} /></button>
               </div>
               <div className="pulse-explore-type-tabs" aria-label="Filter content">
                 {(['All', 'Posts', 'Photos', 'Videos'] as const).map(type => (
