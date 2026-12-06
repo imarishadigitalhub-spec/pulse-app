@@ -573,7 +573,7 @@ function App() {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
     const content = document.querySelector('.pulse-content-explore');
     if (!content) return;
-    const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+    const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
     const syncViewport = () => {
       if (!isMobile()) setExploreHeaderHidden(false);
     };
