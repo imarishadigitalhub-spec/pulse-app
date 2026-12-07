@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type TouchEvent, type WheelEvent } from 'react';
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut, Download } from 'lucide-react';
 
 export type GalleryItem = { url: string; path: string; type: string };
 
@@ -22,6 +22,7 @@ export default function PostMediaLightbox({ items, initialIndex, caption, onClos
   const [index, setIndex] = useState(clamp(initialIndex, 0, Math.max(0, items.length - 1)));
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
+  const [downloadNotice, setDownloadNotice] = useState('');
   const touchOrigin = useRef<TouchOrigin | null>(null);
   const pinchOrigin = useRef<PinchOrigin | null>(null);
   const current = items[index];
@@ -100,6 +101,12 @@ export default function PostMediaLightbox({ items, initialIndex, caption, onClos
     setScale(value => clamp(value + (event.deltaY < 0 ? 0.2 : -0.2), 1, 4));
   };
 
+  const downloadCurrentImage = async () => {
+    if (!current) return;
+    try { const response = await fetch(current.url, { mode: 'cors', credentials: 'omit' }); if (!response.ok) throw new Error('Image download failed'); const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob); const anchor = document.createElement('a'); const extension = (current.path.split('?')[0].split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'; anchor.href = objectUrl; anchor.download = `pulse-photo-${index + 1}.${extension}`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500); setDownloadNotice('Download started'); }
+    catch { window.open(current.url, '_blank', 'noopener,noreferrer'); setDownloadNotice('Opened original image. Use your browser menu to save it.'); }
+  };
+
   const resetZoom = () => {
     setScale(1);
     setOffset({ x: 0, y: 0 });
@@ -110,6 +117,7 @@ export default function PostMediaLightbox({ items, initialIndex, caption, onClos
       <header className="pulse-media-lightbox-header" onClick={event => event.stopPropagation()}>
         <span>{index + 1} / {items.length}</span>
         <div>
+          <button type="button" onClick={downloadCurrentImage} aria-label="Download image" title="Download image"><Download size={19} /></button>
           <button type="button" onClick={() => setScale(value => clamp(value - 0.5, 1, 4))} aria-label="Zoom out" disabled={scale <= 1}><ZoomOut size={19} /></button>
           <button type="button" onClick={() => setScale(value => clamp(value + 0.5, 1, 4))} aria-label="Zoom in" disabled={scale >= 4}><ZoomIn size={19} /></button>
           <button type="button" onClick={resetZoom} aria-label="Reset zoom">1:1</button>
@@ -128,6 +136,7 @@ export default function PostMediaLightbox({ items, initialIndex, caption, onClos
         />
         {items.length > 1 && <button type="button" className="pulse-media-lightbox-arrow is-right" onClick={() => setIndex(value => Math.min(items.length - 1, value + 1))} disabled={index === items.length - 1} aria-label="Next photo"><ChevronRight size={25} /></button>}
       </div>
+      {downloadNotice && <p className="pulse-media-download-notice" role="status">{downloadNotice}</p>}
       {caption && <p className="pulse-media-lightbox-caption" onClick={event => event.stopPropagation()}>{caption}</p>}
       <span className="pulse-media-lightbox-hint">Pinch to zoom · Swipe down to close</span>
     </div>
