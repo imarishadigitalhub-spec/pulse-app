@@ -4723,7 +4723,6 @@ function App() {
                       if (mentioned) openMemberProfile(mentioned);
                       else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); }
                     }}
-                    onMoreOptions={() => setError('Post pinning and additional post controls are not available yet.')}
                     onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
                   />
                 );
@@ -5390,7 +5389,6 @@ function App() {
                         if (mentioned) openMemberProfile(mentioned);
                         else { setExploreSearchOpen(true); setExploreSearchQuery('@' + username); }
                       }}
-                      onMoreOptions={() => setError('Post pinning and additional post controls are not available yet.')}
                       onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
                     />
                   );
