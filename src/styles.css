@@ -10239,3 +10239,32 @@ body { min-height: 0; }
     height:36px !important;
   }
 }
+
+
+/* Social feed refinement: readable long-form captions, media actions and compact author previews. */
+.pulse-post-card-x .pulse-post-caption { max-width:100%; margin:7px 0 12px; color:#e8edf6; font-size:15.5px; line-height:1.62; font-weight:400; letter-spacing:.002em; text-align:left; white-space:pre-wrap; overflow-wrap:break-word; word-break:normal; hyphens:auto; }
+.pulse-post-card-x .pulse-post-caption a,.pulse-post-card-x .pulse-post-caption button { overflow-wrap:anywhere; }
+.pulse-post-main { position:relative; }
+.pulse-post-more { display:grid; place-items:center; width:34px; height:34px; flex:0 0 34px; border-radius:50%; }
+.pulse-post-more:hover,.pulse-post-more[aria-expanded="true"] { background:rgba(148,163,184,.13); color:#eaf2ff; }
+.pulse-post-context-menu { position:absolute; z-index:90; top:34px; right:0; width:min(245px,calc(100vw - 86px)); padding:6px; border:1px solid rgba(148,163,184,.22); border-radius:14px; background:#111b2b; box-shadow:0 16px 44px rgba(0,0,0,.48); backdrop-filter:blur(18px); }
+.pulse-post-context-menu button { display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:8px 10px; border:0; border-radius:9px; background:transparent; color:#e7eefb; text-align:left; font-size:12px; }
+.pulse-post-context-menu button:hover { background:rgba(96,165,250,.12); }
+.pulse-post-context-menu button svg { color:#9fc6ff; flex:0 0 auto; }
+.pulse-author-hover-card { position:absolute; z-index:95; top:37px; left:0; width:min(330px,calc(100vw - 88px)); overflow:hidden; border:1px solid rgba(148,163,184,.25); border-radius:17px; background:#101a2a; box-shadow:0 20px 55px rgba(0,0,0,.55); color:#edf4ff; }
+.pulse-author-hover-cover { height:76px; background:linear-gradient(120deg,#153c70,#17253c 60%,#1e3557); }
+.pulse-author-hover-cover img { display:block; width:100%; height:100%; object-fit:cover; }
+.pulse-author-hover-body { padding:0 14px 14px; }
+.pulse-author-hover-top { display:flex; align-items:flex-end; justify-content:space-between; min-height:40px; margin-bottom:8px; }
+.pulse-author-hover-avatar { display:grid; place-items:center; width:64px; height:64px; margin-top:-29px; overflow:hidden; border:3px solid #101a2a; border-radius:50%; background:#263b58; color:white; font-size:21px; font-weight:800; }
+.pulse-author-hover-avatar img { width:100%; height:100%; object-fit:cover; }
+.pulse-author-hover-follow,.pulse-author-hover-view { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:33px; padding:0 12px; border:1px solid #42618a; border-radius:999px; background:#1b3556; color:#eaf3ff; font-size:11px; font-weight:700; }
+.pulse-author-hover-name { display:flex; align-items:center; gap:5px; font-size:14px; }
+.pulse-author-hover-name svg { color:#60a5fa; }
+.pulse-author-hover-handle { display:block; margin-top:2px; color:#8fa2bd; font-size:11px; }
+.pulse-author-hover-body p { margin:9px 0; color:#d2dced; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.pulse-author-hover-stats { display:flex; gap:16px; margin:10px 0 12px; color:#91a3bc; font-size:10px; }
+.pulse-author-hover-stats b { color:#f1f6ff; font-size:11px; }
+.pulse-author-hover-view { width:100%; min-height:36px; background:#1c4d91; border-color:#2d68b7; }
+.pulse-media-download-notice { flex:0 0 auto; margin:0; padding:5px 14px; color:#b8d8ff; text-align:center; font-size:11px; }
+@media(max-width:520px) { .pulse-post-card-x .pulse-post-caption { font-size:15.5px; line-height:1.6; } .pulse-author-hover-card { position:fixed; top:50%; left:50%; width:min(340px,calc(100vw - 32px)); transform:translate(-50%,-50%); } }
