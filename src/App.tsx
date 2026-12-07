@@ -4554,7 +4554,7 @@ function App() {
                 <h1>Explore</h1>
               </div>
               <div className="pulse-explore-heading-actions">
-                <span className="pulse-explore-heading-note">Discover what’s happening</span>
+                <span className="pulse-explore-heading-note">What’s happening</span>
                 <button type="button" className="pulse-explore-search-trigger"
                   aria-label="Search Explore" aria-expanded={exploreSearchOpen}
                   onClick={() => setExploreSearchOpen(value => !value)}><Search size={18} /></button>
@@ -4562,10 +4562,10 @@ function App() {
             </header>
 
             {exploreSearchOpen && (
-              <div className="pulse-explore-search-overlay" role="dialog" aria-modal="true" aria-label="Search PULSE">
+              <div className="pulse-explore-search-overlay" role="dialog" aria-modal="true" aria-label="Search Explore">
                 <div className="pulse-explore-search-sheet">
                   <div className="pulse-explore-search-sheet-heading">
-                    <strong>Search PULSE</strong>
+                    <strong>Search Explore</strong>
                     <button type="button" aria-label="Close search" onClick={() => { setExploreSearchOpen(false); setExploreSearchQuery(''); }}><X size={21} /></button>
                   </div>
                   <label className="pulse-explore-search-field">
@@ -4577,7 +4577,7 @@ function App() {
                   </label>
                   {!exploreSearchQuery.trim() && exploreTrendingTopics.length > 0 && (
                     <section className="pulse-explore-search-section">
-                      <h3>Trending in PULSE</h3>
+                      <h3>Trending in Explore</h3>
                       {exploreTrendingTopics.map(([tag, count]) => (
                         <button type="button" className="pulse-explore-search-result" key={tag} onClick={() => setExploreSearchQuery(tag)}>
                           <span><strong>{tag}</strong><small>{count} post{count === 1 ? '' : 's'} mention this topic</small></span><ChevronRight size={17} />
@@ -4637,7 +4637,7 @@ function App() {
             />
 
             <div className={`pulse-explore-controls ${exploreHeaderHidden ? "is-hidden" : ""}`} aria-label="Explore feeds">
-              <div className="pulse-explore-feed-tabs" role="tablist" aria-label="Choose feed">
+              <div className={`pulse-explore-feed-tabs ${exploreHeaderHidden ? "is-hidden" : ""}`} role="tablist" aria-label="Choose feed">
                 {(['For You', 'Following', 'Friends'] as const).map(feed => (
                   <button key={feed} type="button" role="tab" aria-selected={exploreFeed === feed}
                     className={exploreFeed === feed ? 'is-active' : ''}
@@ -5414,7 +5414,7 @@ function App() {
         <aside className="pulse-explore-discovery" aria-label="Explore discovery">
           <label className="pulse-discovery-search">
             <Search size={17} />
-            <button type="button" onClick={() => setExploreSearchOpen(true)}>Search PULSE</button>
+            <button type="button" onClick={() => setExploreSearchOpen(true)}>Search Explore</button>
           </label>
           <section className="pulse-discovery-section pulse-discovery-media">
             <div className="pulse-discovery-section-heading"><h2>Media type</h2></div>

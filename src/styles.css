@@ -10184,3 +10184,58 @@ body { min-height: 0; }
 @media (prefers-reduced-motion:reduce) {
   .pulse-explore-tab-refresh .is-refreshing { animation:none; }
 }
+
+
+/* Explore navigation: hide the feed switcher on downward scroll and restore it on upward scroll. */
+@media (max-width:760px) {
+  .pulse-content-explore .pulse-explore-feed-tabs {
+    position:sticky !important;
+    top:0 !important;
+    z-index:80 !important;
+    transition:top .2s ease, opacity .18s ease !important;
+    will-change:top,opacity;
+  }
+  .pulse-content-explore .pulse-explore-feed-tabs.is-hidden {
+    top:-54px !important;
+    opacity:0 !important;
+    pointer-events:none !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .pulse-content-explore .pulse-explore-feed-tabs { transition:none !important; }
+}
+
+
+/* Mobile Explore keeps its own clear title and context; no global wordmark in this surface. */
+@media (max-width:760px) {
+  .pulse-content-explore .pulse-explore-heading {
+    display:flex !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    min-height:54px !important;
+    margin:0 !important;
+    padding:0 14px !important;
+  }
+  .pulse-content-explore .pulse-explore-heading h1 {
+    margin:0 !important;
+    font-size:21px !important;
+    line-height:1.15 !important;
+    font-weight:850 !important;
+  }
+  .pulse-content-explore .pulse-explore-heading-actions {
+    display:flex !important;
+    align-items:center !important;
+    gap:9px !important;
+  }
+  .pulse-content-explore .pulse-explore-heading-note {
+    display:inline !important;
+    color:#9aaac0 !important;
+    font-size:11px !important;
+    white-space:nowrap !important;
+  }
+  .pulse-content-explore .pulse-explore-search-trigger {
+    flex:0 0 36px !important;
+    width:36px !important;
+    height:36px !important;
+  }
+}
