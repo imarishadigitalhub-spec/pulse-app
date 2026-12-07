@@ -4728,9 +4728,26 @@ function App() {
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
-                <div className="pulse-post-empty">
-                  <strong>{exploreSearchQuery ? 'No matching posts' : exploreFeed === 'Following' ? 'You’re caught up with people you follow' : exploreFeed === 'Friends' ? 'You’re caught up with your friends' : 'You’re all caught up'}</strong>
-                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : exploreFeed === 'Following' ? 'New posts from followed accounts will appear here.' : exploreFeed === 'Friends' ? 'When your friends share something new, it will appear here.' : 'New posts from your community will appear here as they are shared.'}</span>
+                <div className={`pulse-post-empty ${exploreFeed === 'Following' && !exploreSearchQuery ? 'pulse-following-empty' : ''}`}>
+                  <strong>{exploreSearchQuery ? 'No matching posts' : exploreFeed === 'Following' ? 'Nothing new from your circle yet' : exploreFeed === 'Friends' ? 'You’re caught up with your friends' : 'You’re all caught up'}</strong>
+                  <span>{exploreSearchQuery ? 'Try another name, phrase or hashtag.' : exploreFeed === 'Following' ? 'New posts from people you follow will appear here. Discover a few more accounts while you wait.' : exploreFeed === 'Friends' ? 'When your friends share something new, it will appear here.' : 'New posts from your community will appear here as they are shared.'}</span>
+                  {exploreFeed === 'Following' && !exploreSearchQuery && (
+                    <div className="pulse-following-empty-discovery">
+                      <strong>People to discover</strong>
+                      {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).slice(0, 3).map(person => (
+                        <div className="pulse-following-suggestion" key={person.uid}>
+                          <button type="button" className="pulse-following-suggestion-profile" onClick={() => openMemberProfile(person)}>
+                            <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                            <span><b>{person.displayName}</b><small>@{person.username || 'member'}</small></span>
+                          </button>
+                          <button type="button" className="pulse-discovery-follow" onClick={() => void toggleFollow(person)}>Follow</button>
+                        </div>
+                      ))}
+                      {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).length === 0 && (
+                        <button type="button" className="pulse-following-search" onClick={() => setExploreSearchOpen(true)}>Search people on PULSE</button>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
