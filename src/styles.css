@@ -10268,3 +10268,89 @@ body { min-height: 0; }
 .pulse-author-hover-view { width:100%; min-height:36px; background:#1c4d91; border-color:#2d68b7; }
 .pulse-media-download-notice { flex:0 0 auto; margin:0; padding:5px 14px; color:#b8d8ff; text-align:center; font-size:11px; }
 @media(max-width:520px) { .pulse-post-card-x .pulse-post-caption { font-size:15.5px; line-height:1.6; } .pulse-author-hover-card { position:fixed; top:50%; left:50%; width:min(340px,calc(100vw - 32px)); transform:translate(-50%,-50%); } }
+
+
+/* Seamless Explore finish: reserve space for the bottom nav once, not at every nested layer. */
+@media (max-width:760px) {
+  .pulse-content-explore .pulse-explore-page {
+    padding-bottom:18px !important;
+  }
+}
+
+/* A useful, compact Following empty state instead of an oversized dark void. */
+.pulse-following-empty {
+  align-items:stretch !important;
+  gap:8px !important;
+  margin:12px 0 18px !important;
+  padding:18px 16px 14px !important;
+  text-align:left !important;
+}
+.pulse-following-empty > strong {
+  font-size:15px;
+  line-height:1.35;
+}
+.pulse-following-empty > span {
+  max-width:520px;
+  font-size:12px;
+  line-height:1.5;
+}
+.pulse-following-empty-discovery {
+  display:grid;
+  gap:7px;
+  margin-top:7px;
+  padding-top:12px;
+  border-top:1px solid rgba(148,163,184,.14);
+}
+.pulse-following-empty-discovery > strong {
+  margin-bottom:2px;
+  color:#cbd8eb;
+  font-size:11px;
+  font-weight:800;
+}
+.pulse-following-suggestion {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  min-height:46px;
+}
+.pulse-following-suggestion-profile {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#edf3ff;
+  text-align:left;
+  cursor:pointer;
+}
+.pulse-following-suggestion-profile > span {
+  display:grid;
+  gap:3px;
+  min-width:0;
+}
+.pulse-following-suggestion-profile b {
+  overflow:hidden;
+  max-width:220px;
+  color:#e8eef9;
+  font-size:12px;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.pulse-following-suggestion-profile small {
+  color:#8494ac;
+  font-size:10px;
+}
+.pulse-following-search {
+  justify-self:start;
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid rgba(96,165,250,.38);
+  border-radius:999px;
+  background:rgba(37,99,235,.14);
+  color:#bfdbfe;
+  font-size:11px;
+  font-weight:800;
+}
