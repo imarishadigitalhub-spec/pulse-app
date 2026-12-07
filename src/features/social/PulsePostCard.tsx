@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart } from 'lucide-react';
+import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart, MoreVertical, Copy, Download, UserRound, Share2 } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
@@ -26,7 +26,6 @@ type Props = {
   onOpenImage: (url: string, items: Array<{ url: string; path: string; type: string }>, index: number) => void;
   onHashtag: (tag: string) => void;
   onMention: (username: string) => void;
-  onMoreOptions: () => void;
   onSwipeDM?: () => void;
 };
 
@@ -41,7 +40,7 @@ function timestampLabel(value: unknown): string {
 export default function PulsePostCard({
   post, uid, viewerName, viewerUsername, author, avatar, following,
   className = '', repostContext, repostAttribution, isPinned = false, onOpenAuthor, onFollow,
-  onOpenDetail, onOpenImage, onHashtag, onMention, onMoreOptions, onSwipeDM,
+  onOpenDetail, onOpenImage, onHashtag, onMention, onSwipeDM,
 }: Props) {
   const verifiedAuthor = author as (PublicProfile & {
     isVerified?: boolean;
@@ -57,11 +56,28 @@ export default function PulsePostCard({
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
   const pendingSingleTapRef = useRef<(() => void) | null>(null);
   const [heartBurst, setHeartBurst] = useState<{ x: number; y: number; token: number } | null>(null);
+  const [authorPreviewOpen, setAuthorPreviewOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const previewTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     if (burstTimerRef.current !== null) window.clearTimeout(burstTimerRef.current);
+    if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current);
   }, []);
+
+  const clearPreviewTimer = () => { if (previewTimerRef.current !== null) window.clearTimeout(previewTimerRef.current); previewTimerRef.current = null; };
+  const scheduleAuthorPreview = () => { if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) { clearPreviewTimer(); previewTimerRef.current = window.setTimeout(() => setAuthorPreviewOpen(true), 380); } };
+  const dismissAuthorPreview = () => { clearPreviewTimer(); previewTimerRef.current = window.setTimeout(() => setAuthorPreviewOpen(false), 180); };
+  const copyPostLink = async () => { const url = new URL(window.location.href); url.searchParams.set('post', post.id); try { await navigator.clipboard.writeText(url.toString()); window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Post link copied.' })); } catch { window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Copy is unavailable in this browser.' })); } setMoreMenuOpen(false); };
+  const sharePost = async () => { const url = new URL(window.location.href); url.searchParams.set('post', post.id); try { if (navigator.share) await navigator.share({ title: 'PULSE post', url: url.toString() }); else await navigator.clipboard.writeText(url.toString()); } catch (error) { if ((error as Error)?.name !== 'AbortError') window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Sharing is unavailable on this device.' })); } setMoreMenuOpen(false); };
+  const downloadFirstPhoto = async () => {
+    const first = post.mediaItems?.[0] || (post.mediaURL ? { url: post.mediaURL, path: post.mediaPath || post.id, type: post.mediaType || 'image' } : null);
+    if (!first) return;
+    try { const response = await fetch(first.url, { mode: 'cors', credentials: 'omit' }); if (!response.ok) throw new Error('Image download failed'); const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob); const anchor = document.createElement('a'); const extension = (first.path.split('?')[0].split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'; anchor.href = objectUrl; anchor.download = `pulse-photo-${post.id.slice(0, 8)}.${extension}`; document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500); window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Image download started.' })); }
+    catch { window.open(first.url, '_blank', 'noopener,noreferrer'); window.dispatchEvent(new CustomEvent('pulse:toast', { detail: 'Opened the original image. Use your browser menu to save it.' })); }
+    setMoreMenuOpen(false);
+  };
 
   const triggerDoubleTapLike = (event: ReactMouseEvent<HTMLElement>) => {
     const bounds = articleRef.current?.getBoundingClientRect();
@@ -143,7 +159,7 @@ export default function PulsePostCard({
       </div>}
       {!repostAttribution && repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
       {isPinned && <div className="pulse-post-pinned-context">📌 Pinned</div>}
-      <button type="button" className="pulse-post-avatar-trigger" aria-label="Open member profile" onClick={onOpenAuthor}>
+      <button type="button" className="pulse-post-avatar-trigger" aria-label="Preview member profile" onClick={() => setAuthorPreviewOpen(value => !value)} onMouseEnter={scheduleAuthorPreview} onMouseLeave={dismissAuthorPreview}>
         {avatar}
       </button>
       {heartBurst && (
@@ -153,7 +169,7 @@ export default function PulsePostCard({
       )}
       <div className="pulse-post-main">
         <div className="pulse-post-x-header">
-          <button type="button" className="pulse-post-author-button" onClick={onOpenAuthor}>
+          <button type="button" className="pulse-post-author-button" onClick={() => setAuthorPreviewOpen(value => !value)} onMouseEnter={scheduleAuthorPreview} onMouseLeave={dismissAuthorPreview} aria-expanded={authorPreviewOpen}>
             <strong>{post.authorName || 'PULSE member'}</strong>
             {validTier ? <VerifiedBadge type={tier as VerificationTier} size={16} /> : verifiedAuthor?.isVerified ? <BadgeCheck size={15} className="pulse-profile-verified" /> : null}
             <span>@{post.authorUsername || 'member'}</span>
@@ -166,8 +182,27 @@ export default function PulsePostCard({
             </button>
           )}
           {Boolean(post.expiresAt) && <span className="pulse-post-temporary">24h</span>}
-          <button type="button" className="pulse-post-more" aria-label="More post options" onClick={onMoreOptions}>···</button>
+          <button type="button" className="pulse-post-more" aria-label="More post options" aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen(value => !value)}><MoreVertical size={19} /></button>
         </div>
+        {moreMenuOpen && <div className="pulse-post-context-menu" role="menu" aria-label="Post actions">
+          <button type="button" role="menuitem" onClick={() => void copyPostLink()}><Copy size={15} /> Copy post link</button>
+          <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); onOpenAuthor(); }}><UserRound size={15} /> View profile</button>
+          {post.postType === 'image' && (Boolean(post.mediaURL) || Boolean(post.mediaItems?.length)) && <button type="button" role="menuitem" onClick={() => void downloadFirstPhoto()}><Download size={15} /> Download first photo</button>}
+          <button type="button" role="menuitem" onClick={() => void sharePost()}><Share2 size={15} /> Share post</button>
+        </div>}
+        {authorPreviewOpen && author && <section className="pulse-author-hover-card" aria-label={`${author.displayName} profile preview`} onMouseEnter={clearPreviewTimer} onMouseLeave={dismissAuthorPreview}>
+          <div className="pulse-author-hover-cover">{(author.bannerURL || author.coverPhotoURL) && <img src={(author.bannerURL || author.coverPhotoURL) || ''} alt="" loading="lazy" />}</div>
+          <div className="pulse-author-hover-body">
+            <div className="pulse-author-hover-top"><span className="pulse-author-hover-avatar">{author.photoURL ? <img src={author.photoURL} alt="" /> : (author.displayName.slice(0, 1).toUpperCase() || 'P')}</span>
+              {author.uid !== uid && onFollow && <button type="button" onClick={onFollow} className="pulse-author-hover-follow"><UserPlus size={13} /> {following ? 'Following' : 'Follow'}</button>}
+            </div>
+            <strong className="pulse-author-hover-name">{author.displayName || post.authorName}{verifiedAuthor?.isVerified && <BadgeCheck size={15} />}</strong>
+            <span className="pulse-author-hover-handle">@{author.username || post.authorUsername || 'member'}</span>
+            {author.bio && <p>{author.bio}</p>}
+            <div className="pulse-author-hover-stats"><span><b>{author.followingCount || 0}</b> Following</span><span><b>{author.followersCount || 0}</b> Followers</span></div>
+            <button type="button" className="pulse-author-hover-view" onClick={onOpenAuthor}>View profile</button>
+          </div>
+        </section>}
         {post.locationTag && <div className="pulse-post-location-tag"><MapPin size={13} /> {post.locationTag}</div>}
         {post.caption && (
           <div className={`pulse-post-caption-wrap pulse-text-card-${post.cardStyle || 'default'}`}>
