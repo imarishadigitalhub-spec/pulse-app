@@ -10429,3 +10429,131 @@ body { min-height: 0; }
     scroll-behavior: auto;
   }
 }
+
+
+/* Mobile Explore: keep the moments rail compact and give the timeline the viewport. */
+@media (max-width: 760px) {
+  .pulse-content.pulse-content-explore {
+    flex: 1 1 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    padding: 0 0 calc(78px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .pulse-content-explore .pulse-explore-page {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: max-content !important;
+    overflow: visible !important;
+    padding: 6px 0 18px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-heading {
+    min-height: 46px !important;
+    padding: 0 14px !important;
+    margin: 0 !important;
+  }
+
+  .pulse-content-explore .pulse-explore-heading-note {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-explore-feed-tabs {
+    flex: 0 0 46px !important;
+    min-height: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-feed-tabs button {
+    min-height: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-moments-rail {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    padding: 7px 12px 8px !important;
+    background: #0b111e !important;
+  }
+
+  .pulse-content-explore .pulse-moments-heading {
+    min-height: 22px !important;
+    margin: 0 0 4px !important;
+  }
+
+  .pulse-content-explore .pulse-moments-eyebrow,
+  .pulse-content-explore .pulse-moments-live {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-moments-heading strong {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+
+  .pulse-content-explore .pulse-moments-scroll {
+    min-height: 0 !important;
+    height: 82px !important;
+    gap: 10px !important;
+    padding: 0 2px !important;
+    align-items: flex-start !important;
+  }
+
+  .pulse-content-explore .pulse-moment-item {
+    flex: 0 0 58px !important;
+    min-width: 58px !important;
+    gap: 3px !important;
+    padding-top: 21px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-avatar-button {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-ring {
+    width: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-item > strong {
+    max-width: 58px !important;
+    font-size: 9px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-note {
+    top: 0 !important;
+    max-width: 82px !important;
+    min-width: 54px !important;
+    padding: 4px 5px !important;
+    font-size: 8px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-note-action,
+  .pulse-content-explore .pulse-moments-empty {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-explore-type-tabs {
+    padding: 5px 10px 7px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-type-tabs button {
+    min-height: 38px !important;
+    padding: 0 13px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-scroll {
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    touch-action: pan-y !important;
+    padding-bottom: 18px !important;
+  }
+}
