@@ -10268,3 +10268,63 @@ body { min-height: 0; }
 .pulse-author-hover-view { width:100%; min-height:36px; background:#1c4d91; border-color:#2d68b7; }
 .pulse-media-download-notice { flex:0 0 auto; margin:0; padding:5px 14px; color:#b8d8ff; text-align:center; font-size:11px; }
 @media(max-width:520px) { .pulse-post-card-x .pulse-post-caption { font-size:15.5px; line-height:1.6; } .pulse-author-hover-card { position:fixed; top:50%; left:50%; width:min(340px,calc(100vw - 32px)); transform:translate(-50%,-50%); } }
+
+
+/* PULSE Explore foundation: prioritize a readable, continuous timeline. */
+.pulse-explore-page .pulse-post-feed {
+  width: 100%;
+  max-width: 760px;
+  gap: 0;
+  margin: 0 auto 28px;
+}
+
+.pulse-explore-page .pulse-post-card {
+  width: 100%;
+  max-width: none;
+  padding: 18px 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pulse-explore-page .pulse-post-caption {
+  font-size: 15px;
+  line-height: 1.62;
+  overflow-wrap: anywhere;
+}
+
+.pulse-explore-page .pulse-post-media {
+  width: 100%;
+  max-height: min(72vh, 760px);
+  object-fit: contain;
+  border-radius: 14px;
+  background: #080d18;
+}
+
+.pulse-explore-page .pulse-post-card + .pulse-post-card {
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .pulse-explore-page .pulse-post-card {
+    padding: 16px 12px;
+  }
+
+  .pulse-explore-page .pulse-post-caption {
+    font-size: 14px;
+    line-height: 1.58;
+  }
+
+  .pulse-explore-page .pulse-post-media {
+    max-height: 68vh;
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-explore-scroll {
+    scroll-behavior: auto;
+  }
+}
