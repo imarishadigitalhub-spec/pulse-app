@@ -5507,6 +5507,7 @@ function App() {
                       following={Boolean(author && followingUids.includes(author.uid))}
                       className="pulse-profile-post-card"
                       repostAttribution={repostAttribution}
+                      onOpenReposter={() => { if (activeProfile) openMemberProfile(activeProfile); }}
                       onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                       onFollow={() => { if (author) void toggleFollow(author); }}
                       onOpenDetail={() => setSelectedExplorePost(post)}
