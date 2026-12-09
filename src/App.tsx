@@ -1855,10 +1855,18 @@ function App() {
     void Promise.all(authorUids.map(async uid => [uid, await fetchPublicProfile(uid)] as const))
       .then(entries => {
         if (!active) return;
+        const resolvedEntries = entries.filter((entry): entry is readonly [string, PublicProfile] => Boolean(entry[1]));
+        if (resolvedEntries.length === 0) return;
         setPostAuthorProfiles(current => {
+          let changed = false;
           const next = { ...current };
-          entries.forEach(([uid, person]) => { if (person) next[uid] = person; });
-          return next;
+          resolvedEntries.forEach(([uid, person]) => {
+            if (next[uid] !== person) {
+              next[uid] = person;
+              changed = true;
+            }
+          });
+          return changed ? next : current;
         });
       })
       .catch(error => console.debug('PULSE author profile lookup unavailable:', error));
