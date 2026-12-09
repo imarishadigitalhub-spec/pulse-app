@@ -1700,7 +1700,7 @@ function App() {
   useEffect(() => {
     if (!user) return;
 
-    const ids = [...new Set([...followingUids, ...followerUids])];
+    const ids = [...new Set([...followingUids, ...followerUids, ...viewedFollowingUids, ...viewedFollowerUids])];
     if (ids.length === 0) {
       setRelationshipProfiles({});
       return;
@@ -1727,7 +1727,7 @@ function App() {
       active = false;
       subscriptions.forEach(unsubscribe => unsubscribe());
     };
-  }, [user, followingUids, followerUids]);
+  }, [user, followingUids, followerUids, viewedFollowingUids, viewedFollowerUids]);
 
   useEffect(() => {
     if (!user) {
