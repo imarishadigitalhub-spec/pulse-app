@@ -4701,9 +4701,16 @@ function App() {
                   <div><span /><span /><span /></div>
                 </div>
               ))}
-              {exploreDisplayPosts.map(post => {
+              {exploreDisplayPosts.map((post, postIndex) => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                const showInlinePeople = postIndex === 3 && exploreFeed === 'For You' && !exploreSearchQuery;
+                const inlinePeople = people
+                  .filter(person => person.uid !== user.uid
+                    && !followingUids.includes(person.uid)
+                    && !blockedUids.includes(person.uid))
+                  .slice(0, 3);
                 return (
+                  <React.Fragment key={post.id}>
                   <PulsePostCard
                     key={post.id}
                     post={post}
@@ -4725,6 +4732,26 @@ function App() {
                     }}
                     onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
                   />
+                  {showInlinePeople && inlinePeople.length > 0 && (
+                    <section className="pulse-inline-people" aria-label="People to follow">
+                      <div className="pulse-inline-people-heading">
+                        <div><strong>Who to follow</strong><span>Discover more people on PULSE</span></div>
+                        <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                      </div>
+                      <div className="pulse-inline-people-list">
+                        {inlinePeople.map(person => (
+                          <div className="pulse-inline-person" key={person.uid}>
+                            <button type="button" className="pulse-inline-person-profile" onClick={() => openMemberProfile(person)}>
+                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                              <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
+                            </button>
+                            <button type="button" className="pulse-inline-person-follow" onClick={() => void toggleFollow(person)}>Follow</button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  </React.Fragment>
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
