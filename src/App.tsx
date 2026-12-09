@@ -4710,7 +4710,7 @@ function App() {
                     && !blockedUids.includes(person.uid))
                   .slice(0, 3);
                 return (
-                  <React.Fragment key={post.id}>
+                  <Fragment key={post.id}>
                   <PulsePostCard
                     key={post.id}
                     post={post}
@@ -4751,7 +4751,7 @@ function App() {
                       </div>
                     </section>
                   )}
-                  </React.Fragment>
+                  </Fragment>
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
