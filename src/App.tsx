@@ -570,7 +570,7 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Explore') { setExploreHeaderHidden(false); return; }
-    const content = document.querySelector('.pulse-content-explore');
+    const content = document.querySelector('.pulse-explore-scroll');
     if (!content) return;
     const isMobile = () => window.matchMedia('(max-width: 760px)').matches;
     const syncViewport = () => {
@@ -2875,7 +2875,7 @@ function App() {
   };
 
   const handleExploreTouchStart = (event: TouchEvent<HTMLElement>) => {
-    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
+    const content = event.currentTarget.querySelector('.pulse-explore-scroll') as HTMLElement | null;
     const touch = event.touches[0];
     exploreTouchStartY.current = content && content.scrollTop <= 2 && event.touches.length === 1 ? touch?.clientY ?? null : null;
     exploreTouchStartX.current = touch?.clientX ?? null;
@@ -2886,7 +2886,7 @@ function App() {
     const startX = exploreTouchStartX.current;
     exploreTouchStartY.current = null;
     exploreTouchStartX.current = null;
-    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
+    const content = event.currentTarget.querySelector('.pulse-explore-scroll') as HTMLElement | null;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const target = event.target instanceof Element ? event.target : null;
@@ -4735,7 +4735,7 @@ function App() {
               )}
             </div>
             {exploreShowTop && <button type="button" className="pulse-explore-back-top" onClick={() => {
-              document.querySelector('.pulse-content-explore')?.scrollTo({ top: 0, behavior: 'smooth' });
+              document.querySelector('.pulse-explore-scroll')?.scrollTo({ top: 0, behavior: 'smooth' });
             }} aria-label="Back to top"><ArrowUpRight size={18} /></button>}
 
               </>
