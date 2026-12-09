@@ -2484,6 +2484,9 @@ function App() {
 
     setViewedProfile(person);
     setProfileMemberMenuOpen(false);
+    void fetchPublicProfile(person.uid).then(fullProfile => {
+      if (fullProfile) setViewedProfile(current => current?.uid === person.uid ? fullProfile : current);
+    }).catch(error => console.debug('PULSE viewed profile refresh unavailable:', error));
     setRelationshipView(null);
     setEditingProfile(false);
     setActiveTab('Profile');
