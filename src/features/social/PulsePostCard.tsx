@@ -19,6 +19,7 @@ type Props = {
   className?: string;
   repostContext?: string;
   repostAttribution?: { displayName: string; username: string; photoURL?: string | null; createdAt?: unknown };
+  onOpenReposter?: () => void;
   isPinned?: boolean;
   onOpenAuthor: () => void;
   onFollow?: () => void;
@@ -40,7 +41,7 @@ function timestampLabel(value: unknown): string {
 export default function PulsePostCard({
   post, uid, viewerName, viewerUsername, author, avatar, following,
   className = '', repostContext, repostAttribution, isPinned = false, onOpenAuthor, onFollow,
-  onOpenDetail, onOpenImage, onHashtag, onMention, onSwipeDM,
+  onOpenDetail, onOpenImage, onHashtag, onMention, onSwipeDM, onOpenReposter,
 }: Props) {
   const verifiedAuthor = author as (PublicProfile & {
     isVerified?: boolean;
@@ -163,7 +164,7 @@ export default function PulsePostCard({
             : (repostAttribution.displayName.slice(0, 1).toUpperCase() || 'P')}
         </span>
         <Repeat2 size={14} aria-hidden="true" />
-        <span><strong>{repostAttribution.displayName}</strong> <span>@{repostAttribution.username}</span> reposted</span>
+        <span><button type="button" className="pulse-post-reposter-link" onClick={onOpenReposter}><strong>{repostAttribution.displayName}</strong> <span>@{repostAttribution.username}</span></button> reposted</span>
         <time>{timestampLabel(repostAttribution.createdAt || post.repostedAt)}</time>
       </div>}
       {!repostAttribution && repostContext && <div className="pulse-post-repost-context">{repostContext}</div>}
