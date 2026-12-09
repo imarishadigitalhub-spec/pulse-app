@@ -10768,3 +10768,10 @@ body { min-height: 0; }
     max-width: 100% !important;
   }
 }
+
+
+/* Universal identity navigation in comment threads. */
+.pulse-comment-avatar > button { display:grid; place-items:center; width:100%; height:100%; padding:0; border:0; border-radius:inherit; overflow:hidden; background:transparent; color:inherit; cursor:pointer; }
+.pulse-comment-avatar > button:focus-visible,.pulse-comment-profile-link:focus-visible { outline:2px solid #60a5fa; outline-offset:3px; }
+.pulse-comment-profile-link { display:inline; padding:0; border:0; background:transparent; color:#f8fafc; font:inherit; font-weight:750; text-align:left; cursor:pointer; }
+.pulse-comment-profile-link:hover { color:#93c5fd; text-decoration:underline; }
