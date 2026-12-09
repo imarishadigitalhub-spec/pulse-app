@@ -1850,7 +1850,7 @@ function App() {
       ...posts.map(item => item.ownerUid),
       ...profileTimelinePosts.map(item => item.ownerUid),
       ...profileRepostPosts.map(item => item.ownerUid),
-    ])].filter(uid => uid && uid !== user?.uid && !peopleByUid.has(uid) && !postAuthorProfiles[uid]).slice(0, 80);
+    ])].filter(uid => uid && uid !== user?.uid && !postAuthorProfiles[uid]).slice(0, 80);
     if (!authorUids.length) return;
     void Promise.all(authorUids.map(async uid => [uid, await fetchPublicProfile(uid)] as const))
       .then(entries => {
@@ -4776,7 +4776,7 @@ function App() {
                 </div>
               ))}
               {exploreDisplayPosts.map((post, postIndex) => {
-                const author = post.ownerUid === user.uid ? profile : (peopleByUid.get(post.ownerUid) || postAuthorProfiles[post.ownerUid]);
+                const author = post.ownerUid === user.uid ? profile : (postAuthorProfiles[post.ownerUid] || peopleByUid.get(post.ownerUid));
                 const showInlinePeople = postIndex === 3 && exploreFeed === 'For You' && !exploreSearchQuery;
                 const inlinePeople = suggestedPeople.slice(0, 3);
                 return (
