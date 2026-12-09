@@ -422,7 +422,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
                 <article id={`pulse-comment-${item.id}`} className={item.replyToCommentId ? 'pulse-post-comment pulse-post-comment-reply' : 'pulse-post-comment'} key={item.id}>
                   <div className="pulse-comment-avatar">
                     <button type="button" aria-label={`View ${item.authorName || item.authorUsername || 'member'} profile`} onClick={() => onOpenProfile?.(profiles?.get(item.authorUid) || { uid: item.authorUid, displayName: item.authorName || 'PULSE member', username: item.authorUsername || 'member', photoURL: item.authorPhotoURL || '', bio: '', discoverable: true } as PublicProfile)}>
-                      {(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) ? <img src={(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
+                      {(profiles?.get(item.authorUid)?.photoURL || item.authorPhotoURL) ? <img src={(profiles?.get(item.authorUid)?.photoURL || item.authorPhotoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
                     </button>
                   </div>
                   <div className="pulse-comment-content">
