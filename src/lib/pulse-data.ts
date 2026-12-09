@@ -412,6 +412,12 @@ export function watchMyOrganizationInvitations(
   );
 }
 
+export async function fetchPublicProfile(uid: string): Promise<PublicProfile | null> {
+  if (!uid) return null;
+  const snapshot = await getDoc(doc(database(), 'publicProfiles', uid));
+  return snapshot.exists() ? ({ ...snapshot.data(), uid: snapshot.id } as PublicProfile) : null;
+}
+
 export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
   const normalized = username.trim().replace(/^@/, '').toLowerCase();
   if (!normalized) return null;

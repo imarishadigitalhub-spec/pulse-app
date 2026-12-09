@@ -30,6 +30,8 @@ import {
   Heart,
   MessageSquare,
   UserPlus,
+  UserMinus,
+  Ban,
   UsersRound,
   AtSign,
   CheckCheck,
@@ -59,6 +61,7 @@ import {
   removeProfileCover,
   watchMemberPosts,
   watchMemberReposts,
+  fetchPublicProfile,
   watchPrivacyPreferences,
   watchNotificationPreferences,
   updatePrivacyPreferences,
@@ -441,6 +444,8 @@ function App() {
   const [organizationWorkspaceOpen, setOrganizationWorkspaceOpen] = useState(false);
   const [selectedPublisherOrganization, setSelectedPublisherOrganization] = useState<PulseOrganization | null>(null);
   const [discoverShowAll, setDiscoverShowAll] = useState(false);
+  const [explorePeopleDirectoryOpen, setExplorePeopleDirectoryOpen] = useState(false);
+  const [explorePeopleSearch, setExplorePeopleSearch] = useState('');
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermission | 'unsupported'>(() =>
       typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
@@ -612,6 +617,8 @@ function App() {
   const followBusyRef = useRef<Set<string>>(new Set());
 
   const [viewedProfile, setViewedProfile] = useState<PublicProfile | null>(null);
+  const [profileMemberMenuOpen, setProfileMemberMenuOpen] = useState(false);
+  const [postAuthorProfiles, setPostAuthorProfiles] = useState<Record<string, PublicProfile>>({});
   const [messageText, setMessageText] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
@@ -1700,7 +1707,7 @@ function App() {
   useEffect(() => {
     if (!user) return;
 
-    const ids = [...new Set([...followingUids, ...followerUids])];
+    const ids = [...new Set([...followingUids, ...followerUids, ...viewedFollowingUids, ...viewedFollowerUids])];
     if (ids.length === 0) {
       setRelationshipProfiles({});
       return;
@@ -1727,7 +1734,7 @@ function App() {
       active = false;
       subscriptions.forEach(unsubscribe => unsubscribe());
     };
-  }, [user, followingUids, followerUids]);
+  }, [user, followingUids, followerUids, viewedFollowingUids, viewedFollowerUids]);
 
   useEffect(() => {
     if (!user) {
@@ -1833,6 +1840,39 @@ function App() {
     ]),
     [people, relationshipProfiles, conversationProfiles],
   );
+
+  // Resolve current public identities for authors whose profile is not in the
+  // discoverable/relationship cache. This prevents old post snapshots from
+  // permanently displaying stale or missing profile photos.
+  useEffect(() => {
+    let active = true;
+    const authorUids = [...new Set([
+      ...posts.map(item => item.ownerUid),
+      ...profileTimelinePosts.map(item => item.ownerUid),
+      ...profileRepostPosts.map(item => item.ownerUid),
+    ])].filter(uid => uid && uid !== user?.uid && !postAuthorProfiles[uid]).slice(0, 80);
+    if (!authorUids.length) return;
+    void Promise.all(authorUids.map(async uid => [uid, await fetchPublicProfile(uid)] as const))
+      .then(entries => {
+        if (!active) return;
+        const resolvedEntries = entries.filter((entry): entry is readonly [string, PublicProfile] => Boolean(entry[1]));
+        if (resolvedEntries.length === 0) return;
+        setPostAuthorProfiles(current => {
+          let changed = false;
+          const next = { ...current };
+          resolvedEntries.forEach(([uid, person]) => {
+            if (next[uid] !== person) {
+              next[uid] = person;
+              changed = true;
+            }
+          });
+          return changed ? next : current;
+        });
+      })
+      .catch(error => console.debug('PULSE author profile lookup unavailable:', error));
+    return () => { active = false; };
+  }, [posts, profileTimelinePosts, profileRepostPosts, peopleByUid, postAuthorProfiles, user?.uid]);
+
 
   const onlineMutualPeople = useMemo(
     () => onlineMutualUids
@@ -2451,6 +2491,10 @@ function App() {
     );
 
     setViewedProfile(person);
+    setProfileMemberMenuOpen(false);
+    void fetchPublicProfile(person.uid).then(fullProfile => {
+      if (fullProfile) setViewedProfile(current => current?.uid === person.uid ? fullProfile : current);
+    }).catch(error => console.debug('PULSE viewed profile refresh unavailable:', error));
     setRelationshipView(null);
     setEditingProfile(false);
     setActiveTab('Profile');
@@ -4740,7 +4784,7 @@ function App() {
                 </div>
               ))}
               {exploreDisplayPosts.map((post, postIndex) => {
-                const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                const author = post.ownerUid === user.uid ? profile : (postAuthorProfiles[post.ownerUid] || peopleByUid.get(post.ownerUid));
                 const showInlinePeople = postIndex === 3 && exploreFeed === 'For You' && !exploreSearchQuery;
                 const inlinePeople = suggestedPeople.slice(0, 3);
                 return (
@@ -4752,7 +4796,7 @@ function App() {
                     viewerName={displayName}
                     viewerUsername={profile?.username || 'member'}
                     author={author}
-                    avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />}
+                    avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={author?.photoURL || post.authorPhotoURL} small />}
                     following={Boolean(author && followingUids.includes(author.uid))}
                     onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                     onFollow={() => { if (author) void toggleFollow(author); }}
@@ -4771,7 +4815,7 @@ function App() {
                       <div className="pulse-inline-people-heading">
                         <div><strong>People you may know</strong><span>Discover more people on PULSE</span></div>
                         <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
-                        <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                        <button type="button" onClick={() => { setExplorePeopleSearch(''); setExplorePeopleDirectoryOpen(true); }}>See all</button>
                       </div>
                       <div className="pulse-inline-people-list">
                         {inlinePeople.map(person => (
@@ -4855,7 +4899,7 @@ function App() {
                       <PostActions postId={selectedExplorePost.id} uid={user.uid} ownerUid={selectedExplorePost.ownerUid}
                         authorName={displayName} authorUsername={profile?.username || 'member'}
                         postAuthorName={selectedExplorePost.authorName} postAuthorUsername={selectedExplorePost.authorUsername}
-                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} focusCommentId={selectedActivityCommentId ?? undefined} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
+                        postCaption={selectedExplorePost.caption} authorPhotoURL={profile?.photoURL} profiles={peopleByUid} onOpenProfile={openMemberProfile} focusCommentId={selectedActivityCommentId ?? undefined} onWhisper={comment => { const target = peopleByUid.get(comment.authorUid); if (target && target.uid !== user.uid) void openMessage(target); }} onViewQuotes={() => setShowSelectedPostQuotes(value => !value)} detailMode
                         onSwipeDM={() => { const target = peopleByUid.get(selectedExplorePost.ownerUid); if (target && target.uid !== user.uid) void openMessage(target); }} />
                     </article>
                     {showSelectedPostQuotes && (
@@ -5261,13 +5305,30 @@ function App() {
                     <SquarePen size={20} />
                   </button>
                 )}
-                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => { window.history.pushState({ ...(window.history.state || {}), pulseSettings: true }, '', '/settings/menu'); setSettingsHubOpen(true); }}>
+                <button type="button" className="pulse-profile-icon-button" aria-label="More profile options" onClick={() => {
+                  if (!isViewingOwnProfile) setProfileMemberMenuOpen(value => !value);
+                  else { window.history.pushState({ ...(window.history.state || {}), pulseSettings: true }, '', '/settings/menu'); setSettingsHubOpen(true); }
+                }} aria-expanded={!isViewingOwnProfile && profileMemberMenuOpen}>
                   <MoreVertical size={21} />
                 </button>
               </div>
             </header>
-
-
+            {!isViewingOwnProfile && profileMemberMenuOpen && activeProfile && (
+              <div className="pulse-profile-member-menu" role="menu" aria-label="Member profile actions">
+                {followingUids.includes(activeProfile.uid) ? (
+                  <button type="button" role="menuitem" onClick={() => { setProfileMemberMenuOpen(false); void toggleFollow(activeProfile); }}>
+                    <UserMinus size={16} /> Unfollow @{activeProfile.username}
+                  </button>
+                ) : (
+                  <button type="button" role="menuitem" onClick={() => { setProfileMemberMenuOpen(false); void toggleFollow(activeProfile); }}>
+                    <UserPlus size={16} /> Follow @{activeProfile.username}
+                  </button>
+                )}
+                <button type="button" role="menuitem" className="is-danger" onClick={() => { setProfileMemberMenuOpen(false); void toggleMemberBlock(activeProfile); }}>
+                  <Ban size={16} /> {blockedUids.includes(activeProfile.uid) ? 'Unblock member' : 'Block member'}
+                </button>
+              </div>
+            )}
 
             <div className="pulse-social-cover">
               {(activeProfile?.bannerURL || activeProfile?.coverPhotoURL) ? (
@@ -5314,14 +5375,13 @@ function App() {
                     </>
                   ) : (
                     <>
-                      <button type="button" className="pulse-profile-follow-action" onClick={() => void toggleFollow(activeProfile!)}>
-                        {followingUids.includes(activeProfile?.uid || '') ? 'Following' : 'Follow'}
-                      </button>
+                      {!followingUids.includes(activeProfile?.uid || '') && (
+                        <button type="button" className="pulse-profile-follow-action" onClick={() => activeProfile && void toggleFollow(activeProfile)}>
+                          <UserPlus size={15} /> Follow
+                        </button>
+                      )}
                       <button type="button" className="pulse-profile-message-action" onClick={() => activeProfile && void openMessage(activeProfile)} disabled={Boolean(activeProfile && blockedUids.includes(activeProfile.uid))}>
                         <MessageCircle size={16} /> Message
-                      </button>
-                      <button type="button" className="pulse-profile-block-action" onClick={() => activeProfile && void toggleMemberBlock(activeProfile)}>
-                        {activeProfile && blockedUids.includes(activeProfile.uid) ? 'Unblock' : 'Block'}
                       </button>
                     </>
                   )}
@@ -5454,10 +5514,11 @@ function App() {
                       viewerName={displayName}
                       viewerUsername={profile?.username || 'member'}
                       author={author}
-                      avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={post.authorPhotoURL} small />}
+                      avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={author?.photoURL || post.authorPhotoURL} small />}
                       following={Boolean(author && followingUids.includes(author.uid))}
                       className="pulse-profile-post-card"
                       repostAttribution={repostAttribution}
+                      onOpenReposter={() => { if (activeProfile) openMemberProfile(activeProfile); }}
                       onOpenAuthor={() => { if (author) openMemberProfile(author); }}
                       onFollow={() => { if (author) void toggleFollow(author); }}
                       onOpenDetail={() => setSelectedExplorePost(post)}
@@ -5518,7 +5579,7 @@ function App() {
               <h2>People you may know</h2>
               <div className="pulse-discovery-heading-actions">
                 <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
-                <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                <button type="button" onClick={() => { setExplorePeopleSearch(''); setExplorePeopleDirectoryOpen(true); }}>See all</button>
               </div>
             </div>
             {suggestedPeople.slice(0, 4).map(person => (
@@ -5546,6 +5607,38 @@ function App() {
             )) : <p className="pulse-discovery-muted">Topics will appear as people publish and discuss posts.</p>}
           </section>
         </aside>
+      )}
+
+      {activeTab === 'Explore' && explorePeopleDirectoryOpen && (
+        <div className="pulse-people-directory-backdrop" role="presentation" onMouseDown={event => {
+          if (event.target === event.currentTarget) setExplorePeopleDirectoryOpen(false);
+        }}>
+          <section className="pulse-people-directory" role="dialog" aria-modal="true" aria-label="People you may know">
+            <header>
+              <div><span>DISCOVER YOUR COMMUNITY</span><h2>People you may know</h2><p>Find people to follow and conversations to join.</p></div>
+              <button type="button" aria-label="Close people directory" onClick={() => setExplorePeopleDirectoryOpen(false)}><X size={21} /></button>
+            </header>
+            <label className="pulse-people-directory-search"><Search size={18} /><input value={explorePeopleSearch} onChange={event => setExplorePeopleSearch(event.target.value)} placeholder="Search people by name or username" autoFocus /></label>
+            <div className="pulse-people-directory-list">
+              {suggestedPeople.filter(person => {
+                const term = explorePeopleSearch.trim().toLowerCase();
+                return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
+              }).map(person => (
+                <div className="pulse-people-directory-row" key={person.uid}>
+                  <button type="button" className="pulse-people-directory-person" onClick={() => { setExplorePeopleDirectoryOpen(false); openMemberProfile(person); }}>
+                    <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                    <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
+                  </button>
+                  <button type="button" className="pulse-people-directory-follow" onClick={() => void toggleFollow(person)}><UserPlus size={15} /> Follow</button>
+                </div>
+              ))}
+              {suggestedPeople.filter(person => {
+                const term = explorePeopleSearch.trim().toLowerCase();
+                return !term || person.displayName.toLowerCase().includes(term) || person.username.toLowerCase().includes(term);
+              }).length === 0 && <p className="pulse-people-directory-empty">No matching suggestions. Try another search.</p>}
+            </div>
+          </section>
+        </div>
       )}
 
       {viewingPostImage && (
