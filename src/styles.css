@@ -7829,8 +7829,10 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
 .pulse-notification-list { overflow:visible; border:0; border-radius:0; background:transparent; }
 .pulse-notification-group { margin:0; }
 .pulse-notification-group > h2 {
-  position:sticky; top:94px; z-index:3; margin:0; padding:10px 16px 7px;
-  background:rgba(10,10,11,.97); color:#dce5f4; font-size:12px; font-weight:750;
+  /* Keep time labels in normal flow below the Activity sticky header.
+     A second sticky layer caused notification rows to slide beneath the tabs. */
+  position:static; z-index:auto; margin:0; padding:10px 16px 7px;
+  background:transparent; color:#dce5f4; font-size:12px; font-weight:750;
 }
 .pulse-notification-item {
   min-height:68px; padding:10px 14px; gap:9px; border:0;
@@ -7904,7 +7906,7 @@ video.pulse-post-media{display:block;width:min(100%,520px);max-height:76vh;aspec
   .pulse-notification-avatar-wrap { flex-basis:41px; }
   .pulse-notification-action { min-height:28px; padding:0 8px; font-size:9px; }
   .pulse-notification-preview { width:36px; height:36px; flex-basis:36px; }
-  .pulse-notification-group > h2 { top:88px; padding-left:4px; }
+  .pulse-notification-group > h2 { padding-left:4px; }
   .pulse-discover-directory-item { gap:6px; }
   .pulse-discover-row-actions { gap:4px; }
 }
