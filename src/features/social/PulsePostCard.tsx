@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart, MoreVertical, Copy, Download, UserRound, Share2 } from 'lucide-react';
-import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
+import { watchFollowers, watchFollowing, type PublicProfile, type PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
 import PostMediaGrid from './PostMediaGrid';
@@ -57,6 +57,15 @@ export default function PulsePostCard({
   const pendingSingleTapRef = useRef<(() => void) | null>(null);
   const [heartBurst, setHeartBurst] = useState<{ x: number; y: number; token: number } | null>(null);
   const [authorPreviewOpen, setAuthorPreviewOpen] = useState(false);
+  const [previewFollowerCount, setPreviewFollowerCount] = useState<number | null>(null);
+  const [previewFollowingCount, setPreviewFollowingCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (!authorPreviewOpen || !author?.uid) return;
+    let active = true;
+    const stopFollowers = watchFollowers(author.uid, uids => { if (active) setPreviewFollowerCount(uids.length); });
+    const stopFollowing = watchFollowing(author.uid, uids => { if (active) setPreviewFollowingCount(uids.length); });
+    return () => { active = false; stopFollowers(); stopFollowing(); };
+  }, [authorPreviewOpen, author?.uid]);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const previewTimerRef = useRef<number | null>(null);
 
@@ -199,7 +208,7 @@ export default function PulsePostCard({
             <strong className="pulse-author-hover-name">{author.displayName || post.authorName}{verifiedAuthor?.isVerified && <BadgeCheck size={15} />}</strong>
             <span className="pulse-author-hover-handle">@{author.username || post.authorUsername || 'member'}</span>
             {author.bio && <p>{author.bio}</p>}
-            <div className="pulse-author-hover-stats"><span><b>{author.followingCount || 0}</b> Following</span><span><b>{author.followersCount || 0}</b> Followers</span></div>
+            <div className="pulse-author-hover-stats"><span><b>{previewFollowingCount ?? author.followingCount ?? '—'}</b> Following</span><span><b>{previewFollowerCount ?? author.followersCount ?? '—'}</b> Followers</span></div>
             <button type="button" className="pulse-author-hover-view" onClick={onOpenAuthor}>View profile</button>
           </div>
         </section>}
