@@ -416,6 +416,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<Tab>('Chats');
   const [exploreFeed, setExploreFeed] = useState<'For You' | 'Following' | 'Friends'>('For You');
   const [exploreRefreshing, setExploreRefreshing] = useState(false);
+  const [peopleSuggestionRefresh, setPeopleSuggestionRefresh] = useState(0);
   const [exploreSearchOpen, setExploreSearchOpen] = useState(false);
   const [exploreSearchQuery, setExploreSearchQuery] = useState('');
   const [exploreShowTop, setExploreShowTop] = useState(false);
@@ -2130,6 +2131,43 @@ function App() {
       [person.displayName, person.username].join(' ').toLowerCase().includes(term)
     ).slice(0, 8);
   }, [people, exploreSearchQuery]);
+
+  // One shared recommendation set for desktop and mobile. Rotate deterministically
+  // by day and on explicit refresh, while keeping the ranking diverse and stable
+  // during a session so the suggestions do not jump around during rendering.
+  const suggestedPeople = useMemo(() => {
+    const now = new Date();
+    const dayKey = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;
+    const seedText = `${user?.uid || 'guest'}:${dayKey}:${peopleSuggestionRefresh}`;
+    const hash = (value: string) => {
+      let result = 2166136261;
+      for (let index = 0; index < value.length; index += 1) {
+        result ^= value.charCodeAt(index);
+        result = Math.imul(result, 16777619);
+      }
+      return result >>> 0;
+    };
+    const chatContactUids = new Set(conversations.flatMap(item =>
+      item.participants.filter(uid => uid !== user?.uid)
+    ));
+    const eligible = people.filter(person =>
+      person.uid !== user?.uid
+      && !followingUids.includes(person.uid)
+      && !blockedUids.includes(person.uid)
+      && !chatContactUids.has(person.uid)
+    );
+    return eligible.map(person => {
+      const createdAt = timestampMillis(person.createdAt);
+      const ageDays = createdAt ? Math.max(0, (Date.now() - createdAt) / 86400000) : 999;
+      // A modest new-member boost helps new accounts get discovered; the seeded
+      // rotation is deliberately stronger than follower counts to avoid popularity lock-in.
+      const newMemberBoost = ageDays <= 7 ? 1.5 : ageDays <= 30 ? 0.6 : 0;
+      const activitySignal = Math.min(1, Math.max(0, Number(person.postsCount || 0)) / 20) * 0.2;
+      const rotation = hash(`${seedText}:${person.uid}`) / 0xffffffff;
+      return { person, score: rotation + newMemberBoost + activitySignal };
+    }).sort((a, b) => b.score - a.score)
+      .map(item => item.person);
+  }, [people, user?.uid, peopleSuggestionRefresh, followingUids, blockedUids, conversations]);
 
   useEffect(() => {
     const handleEngagement = (event: Event) => {
@@ -4701,9 +4739,12 @@ function App() {
                   <div><span /><span /><span /></div>
                 </div>
               ))}
-              {exploreDisplayPosts.map(post => {
+              {exploreDisplayPosts.map((post, postIndex) => {
                 const author = post.ownerUid === user.uid ? profile : peopleByUid.get(post.ownerUid);
+                const showInlinePeople = postIndex === 3 && exploreFeed === 'For You' && !exploreSearchQuery;
+                const inlinePeople = suggestedPeople.slice(0, 3);
                 return (
+                  <Fragment key={post.id}>
                   <PulsePostCard
                     key={post.id}
                     post={post}
@@ -4725,6 +4766,27 @@ function App() {
                     }}
                     onSwipeDM={() => { if (author && author.uid !== user.uid) void openMessage(author); }}
                   />
+                  {showInlinePeople && inlinePeople.length > 0 && (
+                    <section className="pulse-inline-people" aria-label="People to follow">
+                      <div className="pulse-inline-people-heading">
+                        <div><strong>People you may know</strong><span>Discover more people on PULSE</span></div>
+                        <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
+                        <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                      </div>
+                      <div className="pulse-inline-people-list">
+                        {inlinePeople.map(person => (
+                          <div className="pulse-inline-person" key={person.uid}>
+                            <button type="button" className="pulse-inline-person-profile" onClick={() => openMemberProfile(person)}>
+                              <Avatar name={person.displayName} photoURL={person.photoURL} small />
+                              <span><strong>{person.displayName}</strong><small>@{person.username || 'member'}</small></span>
+                            </button>
+                            <button type="button" className="pulse-inline-person-follow" onClick={() => void toggleFollow(person)}>Follow</button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                  </Fragment>
                 );
               })}
               {exploreDisplayPosts.length === 0 && postsLoaded && (
@@ -4743,7 +4805,7 @@ function App() {
                           <button type="button" className="pulse-discovery-follow" onClick={() => void toggleFollow(person)}>Follow</button>
                         </div>
                       ))}
-                      {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).length === 0 && (
+                      {suggestedPeople.length === 0 && (
                         <button type="button" className="pulse-following-search" onClick={() => setExploreSearchOpen(true)}>Search people on PULSE</button>
                       )}
                     </div>
@@ -5453,10 +5515,13 @@ function App() {
           </section>
           <section className="pulse-discovery-section">
             <div className="pulse-discovery-section-heading">
-              <h2>Who to follow</h2>
-              <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+              <h2>People you may know</h2>
+              <div className="pulse-discovery-heading-actions">
+                <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
+                <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+              </div>
             </div>
-            {people.filter(person => person.uid !== user.uid && !followingUids.includes(person.uid)).slice(0, 4).map(person => (
+            {suggestedPeople.slice(0, 4).map(person => (
               <div className="pulse-discovery-person" key={person.uid}>
                 <button type="button" className="pulse-discovery-person-profile" onClick={() => openMemberProfile(person)}>
                   <Avatar name={person.displayName} photoURL={person.photoURL} small />

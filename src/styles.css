@@ -10429,3 +10429,245 @@ body { min-height: 0; }
     scroll-behavior: auto;
   }
 }
+
+
+/* Mobile Explore: keep the moments rail compact and give the timeline the viewport. */
+@media (max-width: 760px) {
+  .pulse-content.pulse-content-explore {
+    flex: 1 1 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    padding: 0 0 calc(78px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .pulse-content-explore .pulse-explore-page {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: max-content !important;
+    overflow: visible !important;
+    padding: 6px 0 18px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-heading {
+    min-height: 46px !important;
+    padding: 0 14px !important;
+    margin: 0 !important;
+  }
+
+  .pulse-content-explore .pulse-explore-heading-note {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-explore-feed-tabs {
+    flex: 0 0 46px !important;
+    min-height: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-feed-tabs button {
+    min-height: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-moments-rail {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    padding: 7px 12px 8px !important;
+    background: #0b111e !important;
+  }
+
+  .pulse-content-explore .pulse-moments-heading {
+    min-height: 22px !important;
+    margin: 0 0 4px !important;
+  }
+
+  .pulse-content-explore .pulse-moments-eyebrow,
+  .pulse-content-explore .pulse-moments-live {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-moments-heading strong {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+
+  .pulse-content-explore .pulse-moments-scroll {
+    min-height: 0 !important;
+    height: 82px !important;
+    gap: 10px !important;
+    padding: 0 2px !important;
+    align-items: flex-start !important;
+  }
+
+  .pulse-content-explore .pulse-moment-item {
+    flex: 0 0 58px !important;
+    min-width: 58px !important;
+    gap: 3px !important;
+    padding-top: 21px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-avatar-button {
+    width: 48px !important;
+    height: 48px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-ring {
+    width: 46px !important;
+    height: 46px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-item > strong {
+    max-width: 58px !important;
+    font-size: 9px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-note {
+    top: 0 !important;
+    max-width: 82px !important;
+    min-width: 54px !important;
+    padding: 4px 5px !important;
+    font-size: 8px !important;
+  }
+
+  .pulse-content-explore .pulse-moment-note-action,
+  .pulse-content-explore .pulse-moments-empty {
+    display: none !important;
+  }
+
+  .pulse-content-explore .pulse-explore-type-tabs {
+    padding: 5px 10px 7px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-type-tabs button {
+    min-height: 38px !important;
+    padding: 0 13px !important;
+  }
+
+  .pulse-content-explore .pulse-explore-scroll {
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    touch-action: pan-y !important;
+    padding-bottom: 18px !important;
+  }
+}
+
+
+/* In-feed member discovery: mobile-native recommendations between timeline posts. */
+.pulse-inline-people {
+  display: none;
+  margin: 10px 0 14px;
+  padding: 14px 14px 10px;
+  border: 1px solid rgba(96, 165, 250, .2);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(20, 35, 59, .96), rgba(13, 21, 36, .98));
+}
+.pulse-inline-people-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+.pulse-inline-people-heading > div {
+  display: grid;
+  gap: 3px;
+}
+.pulse-inline-people-heading strong {
+  color: #edf4ff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.pulse-inline-people-heading span {
+  color: #91a3bd;
+  font-size: 11px;
+}
+.pulse-inline-people-heading > button {
+  border: 0;
+  background: transparent;
+  color: #83b5ff;
+  font-size: 11px;
+  font-weight: 750;
+}
+.pulse-inline-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid rgba(148, 163, 184, .1);
+}
+.pulse-inline-person-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.pulse-inline-person-profile > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pulse-inline-person-profile strong {
+  overflow: hidden;
+  color: #e9f0fc;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pulse-inline-person-profile small {
+  color: #8fa0b9;
+  font-size: 10px;
+}
+.pulse-inline-person-follow {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid rgba(96, 165, 250, .42);
+  border-radius: 999px;
+  background: rgba(37, 99, 235, .16);
+  color: #c7ddff;
+  font-size: 11px;
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .pulse-inline-people { display: block; }
+}
+
+
+/* Shared desktop discovery controls for the rotating people recommendations. */
+.pulse-discovery-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pulse-discovery-heading-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 26px;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #7eabf4;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pulse-discovery-heading-actions button:hover {
+  background: rgba(59, 130, 246, .12);
+  color: #c4dcff;
+}
