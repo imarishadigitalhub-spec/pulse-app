@@ -10644,3 +10644,30 @@ body { min-height: 0; }
 @media (max-width: 760px) {
   .pulse-inline-people { display: block; }
 }
+
+
+/* Shared desktop discovery controls for the rotating people recommendations. */
+.pulse-discovery-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pulse-discovery-heading-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 26px;
+  padding: 3px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #7eabf4;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pulse-discovery-heading-actions button:hover {
+  background: rgba(59, 130, 246, .12);
+  color: #c4dcff;
+}
