@@ -4534,8 +4534,27 @@ function App() {
                             setCreateFile(null);
                             setError('');
                           } else {
+                            const file = selected[0] || null;
+                            if (!file) return;
+                            if (createMode === 'video' && !isVideoUpload(file)) {
+                              setError('Choose a supported video file (MP4, MOV or WebM).');
+                              return;
+                            }
+                            if (createMode === 'story' && !isImageUpload(file) && !isVideoUpload(file)) {
+                              setError('Stories support photo or video files only.');
+                              return;
+                            }
+                            if (isImageUpload(file) && file.size > 20 * 1024 * 1024) {
+                              setError('Images must be 20 MB or smaller.');
+                              return;
+                            }
+                            if (isVideoUpload(file) && file.size > 95 * 1024 * 1024) {
+                              setError('Videos must be 95 MB or smaller.');
+                              return;
+                            }
                             setCreateImageFiles([]);
-                            setCreateFile(selected[0] || null);
+                            setCreateFile(file);
+                            setError('');
                           }
                         }}
                       />
@@ -4567,7 +4586,7 @@ function App() {
                       </div>
                     )}
                     {createMode === 'story' && <span className="pulse-create-hint">Stories expire automatically after 24 hours.</span>}
-                    {createMode === 'video' && <span className="pulse-create-hint">Choose a vertical video. Current upload limit: 100 MB.</span>}
+                    {createMode === 'video' && <span className="pulse-create-hint">Choose a vertical video. Maximum file size: 95 MB (MP4, MOV or WebM).</span>}
                   </div>
                 )}
 
@@ -4587,7 +4606,7 @@ function App() {
                 <button
                   type="button"
                   className="pulse-publish-button"
-                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile && createImageFiles.length === 0)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
                   onClick={() => void publishCurrentPost()}
                 >
                   <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
