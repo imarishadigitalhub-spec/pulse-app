@@ -59,6 +59,7 @@ import {
   removeProfileCover,
   watchMemberPosts,
   watchMemberReposts,
+  fetchPublicProfile,
   watchPrivacyPreferences,
   watchNotificationPreferences,
   updatePrivacyPreferences,
@@ -441,6 +442,8 @@ function App() {
   const [organizationWorkspaceOpen, setOrganizationWorkspaceOpen] = useState(false);
   const [selectedPublisherOrganization, setSelectedPublisherOrganization] = useState<PulseOrganization | null>(null);
   const [discoverShowAll, setDiscoverShowAll] = useState(false);
+  const [explorePeopleDirectoryOpen, setExplorePeopleDirectoryOpen] = useState(false);
+  const [explorePeopleSearch, setExplorePeopleSearch] = useState('');
   const [notificationPermission, setNotificationPermission] =
     useState<NotificationPermission | 'unsupported'>(() =>
       typeof Notification === 'undefined' ? 'unsupported' : Notification.permission
@@ -612,6 +615,8 @@ function App() {
   const followBusyRef = useRef<Set<string>>(new Set());
 
   const [viewedProfile, setViewedProfile] = useState<PublicProfile | null>(null);
+  const [profileMemberMenuOpen, setProfileMemberMenuOpen] = useState(false);
+  const [postAuthorProfiles, setPostAuthorProfiles] = useState<Record<string, PublicProfile>>({});
   const [messageText, setMessageText] = useState('');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
 
@@ -1833,6 +1838,31 @@ function App() {
     ]),
     [people, relationshipProfiles, conversationProfiles],
   );
+
+  // Resolve current public identities for authors whose profile is not in the
+  // discoverable/relationship cache. This prevents old post snapshots from
+  // permanently displaying stale or missing profile photos.
+  useEffect(() => {
+    let active = true;
+    const authorUids = [...new Set([
+      ...posts.map(item => item.ownerUid),
+      ...profileTimelinePosts.map(item => item.ownerUid),
+      ...profileRepostPosts.map(item => item.ownerUid),
+    ])].filter(uid => uid && uid !== user?.uid && !peopleByUid.has(uid) && !postAuthorProfiles[uid]).slice(0, 80);
+    if (!authorUids.length) return;
+    void Promise.all(authorUids.map(async uid => [uid, await fetchPublicProfile(uid)] as const))
+      .then(entries => {
+        if (!active) return;
+        setPostAuthorProfiles(current => {
+          const next = { ...current };
+          entries.forEach(([uid, person]) => { if (person) next[uid] = person; });
+          return next;
+        });
+      })
+      .catch(error => console.debug('PULSE author profile lookup unavailable:', error));
+    return () => { active = false; };
+  }, [posts, profileTimelinePosts, profileRepostPosts, peopleByUid, postAuthorProfiles, user?.uid]);
+
 
   const onlineMutualPeople = useMemo(
     () => onlineMutualUids
@@ -4771,7 +4801,7 @@ function App() {
                       <div className="pulse-inline-people-heading">
                         <div><strong>People you may know</strong><span>Discover more people on PULSE</span></div>
                         <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
-                        <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                        <button type="button" onClick={() => { setExplorePeopleSearch(''); setExplorePeopleDirectoryOpen(true); }}>See all</button>
                       </div>
                       <div className="pulse-inline-people-list">
                         {inlinePeople.map(person => (
@@ -5518,7 +5548,7 @@ function App() {
               <h2>People you may know</h2>
               <div className="pulse-discovery-heading-actions">
                 <button type="button" aria-label="Refresh people suggestions" onClick={() => setPeopleSuggestionRefresh(value => value + 1)}><RefreshCw size={14} /></button>
-                <button type="button" onClick={() => { setActivitySection('Discover'); setDiscoverKind('People'); navigateMainTab('Activity'); }}>See all</button>
+                <button type="button" onClick={() => { setExplorePeopleSearch(''); setExplorePeopleDirectoryOpen(true); }}>See all</button>
               </div>
             </div>
             {suggestedPeople.slice(0, 4).map(person => (
