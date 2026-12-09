@@ -10557,3 +10557,90 @@ body { min-height: 0; }
     padding-bottom: 18px !important;
   }
 }
+
+
+/* In-feed member discovery: mobile-native recommendations between timeline posts. */
+.pulse-inline-people {
+  display: none;
+  margin: 10px 0 14px;
+  padding: 14px 14px 10px;
+  border: 1px solid rgba(96, 165, 250, .2);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(20, 35, 59, .96), rgba(13, 21, 36, .98));
+}
+.pulse-inline-people-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 7px;
+}
+.pulse-inline-people-heading > div {
+  display: grid;
+  gap: 3px;
+}
+.pulse-inline-people-heading strong {
+  color: #edf4ff;
+  font-size: 14px;
+  font-weight: 800;
+}
+.pulse-inline-people-heading span {
+  color: #91a3bd;
+  font-size: 11px;
+}
+.pulse-inline-people-heading > button {
+  border: 0;
+  background: transparent;
+  color: #83b5ff;
+  font-size: 11px;
+  font-weight: 750;
+}
+.pulse-inline-person {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid rgba(148, 163, 184, .1);
+}
+.pulse-inline-person-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.pulse-inline-person-profile > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.pulse-inline-person-profile strong {
+  overflow: hidden;
+  color: #e9f0fc;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pulse-inline-person-profile small {
+  color: #8fa0b9;
+  font-size: 10px;
+}
+.pulse-inline-person-follow {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid rgba(96, 165, 250, .42);
+  border-radius: 999px;
+  background: rgba(37, 99, 235, .16);
+  color: #c7ddff;
+  font-size: 11px;
+  font-weight: 800;
+}
+@media (max-width: 760px) {
+  .pulse-inline-people { display: block; }
+}
