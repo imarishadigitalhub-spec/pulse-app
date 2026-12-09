@@ -10918,3 +10918,18 @@ body { min-height: 0; }
   .pulse-people-directory > header { padding:19px 17px 14px; }
   .pulse-social-profile-page .pulse-profile-post-card.pulse-post-card-x { grid-template-columns:36px minmax(0,1fr); gap:9px; padding:14px 11px !important; }
 }
+
+
+/* Repost attribution is a full-width row above the two-column post body. */
+.pulse-post-card-x > .pulse-post-repost-context,
+.pulse-post-card-x > .pulse-post-pinned-context {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.pulse-post-card-x > .pulse-post-repost-context {
+  flex-wrap: wrap;
+  padding-left: 48px;
+}
+.pulse-post-card-x > .pulse-post-repost-context time { margin-left: auto; }
