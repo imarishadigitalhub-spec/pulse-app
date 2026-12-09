@@ -2886,7 +2886,7 @@ function App() {
     const startX = exploreTouchStartX.current;
     exploreTouchStartY.current = null;
     exploreTouchStartX.current = null;
-    const content = event.currentTarget.querySelector('.pulse-explore-scroll') as HTMLElement | null;
+    const content = event.currentTarget.closest('.pulse-content-explore') as HTMLElement | null;
     const touch = event.changedTouches[0];
     if (!touch) return;
     const target = event.target instanceof Element ? event.target : null;
