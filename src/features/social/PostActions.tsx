@@ -427,7 +427,7 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
                   </div>
                   <div className="pulse-comment-content">
                     <div className="pulse-comment-heading">
-                      <button type="button" className="pulse-comment-profile-link" onClick={() => onOpenProfile?.(profiles?.get(item.authorUid) || { uid: item.authorUid, displayName: item.authorName || 'PULSE member', username: item.authorUsername || 'member', photoURL: item.authorPhotoURL || '' })}>{item.authorName || item.authorUsername || 'PULSE member'}</button>
+                      <button type="button" className="pulse-comment-profile-link" onClick={() => onOpenProfile?.(profiles?.get(item.authorUid) || { uid: item.authorUid, displayName: item.authorName || 'PULSE member', username: item.authorUsername || 'member', photoURL: item.authorPhotoURL || '', bio: '', discoverable: true } as PublicProfile)}>{item.authorName || item.authorUsername || 'PULSE member'}</button>
                       <span>@{item.authorUsername || 'member'}</span><time>· {timeLabel}</time>
                     </div>
                     {item.replyToAuthorUsername && <small className="pulse-comment-reply-context">Replying to @{item.replyToAuthorUsername}</small>}
