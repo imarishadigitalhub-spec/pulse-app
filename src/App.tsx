@@ -2580,8 +2580,12 @@ function App() {
 
     try {
       await markNotificationRead(user.uid, notification.id);
+      const readAt = new Date();
+      setNotifications(current => current.map(item =>
+        item.id === notification.id ? { ...item, readAt } : item,
+      ));
       setOlderNotifications(current => current.map(item =>
-        item.id === notification.id ? { ...item, readAt: new Date() } : item,
+        item.id === notification.id ? { ...item, readAt } : item,
       ));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Notification could not be marked as read.');
