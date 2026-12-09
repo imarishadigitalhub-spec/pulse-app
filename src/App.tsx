@@ -30,6 +30,8 @@ import {
   Heart,
   MessageSquare,
   UserPlus,
+  UserMinus,
+  Ban,
   UsersRound,
   AtSign,
   CheckCheck,
