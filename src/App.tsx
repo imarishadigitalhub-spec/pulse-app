@@ -47,6 +47,7 @@ import {
   BadgeCheck,
   Flag,
   RefreshCw,
+  Music2,
 } from 'lucide-react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { deleteDoc, doc } from 'firebase/firestore';
@@ -4386,9 +4387,14 @@ function App() {
 
         {activeTab === 'Create' && (
           <section className="pulse-standard-page pulse-create-page">
-            <span className="pulse-eyebrow">SHARE YOUR WORLD</span>
-            <h1>Create</h1>
-            <p className="pulse-lead">Make something worth sharing with your PULSE community.</p>
+            <div className="pulse-create-studio-heading">
+              <div>
+                <span className="pulse-eyebrow">PULSE CREATIVE STUDIO</span>
+                <h1>Create something worth sharing</h1>
+                <p className="pulse-lead">Bring your ideas, photos, stories and videos to life.</p>
+              </div>
+              <div className="pulse-create-studio-badge"><Music2 size={15} /> Your creative space</div>
+            </div>
 
             <div className="pulse-create-format-grid" role="group" aria-label="Choose what to create">
               <button type="button" className={createMode === 'post' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('post'); setCreateTemporary(false); }}>
@@ -4417,6 +4423,8 @@ function App() {
                 <p>We will connect a streaming provider and configure secure stream keys before enabling broadcasts. This button will not start a fake or local-only live stream.</p>
               </div>
             ) : (
+              <div className="pulse-create-studio-layout">
+              <div className="pulse-create-editor-column">
               <div className="pulse-create-card">
                 <div className="pulse-create-publisher-select">
                   <label>Publishing identity
@@ -4585,6 +4593,44 @@ function App() {
                   <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
                 </button>
                 <span className="pulse-create-hint">Your unfinished text, poll and event details are saved as a draft on this device.</span>
+              </div>
+              </div>
+              <aside className="pulse-create-preview-column" aria-label="Post preview and creator tools">
+                <section className="pulse-create-preview-panel">
+                  <div className="pulse-create-panel-heading"><span>LIVE PREVIEW</span><span className="pulse-create-preview-dot" /> Preview</div>
+                  <div className="pulse-create-preview-post">
+                    <div className="pulse-create-preview-author">
+                      <Avatar name={selectedPublisherOrganization?.name || displayName} photoURL={selectedPublisherOrganization?.logoURL || profile?.photoURL} small />
+                      <span><strong>{selectedPublisherOrganization?.name || displayName}</strong><small>@{selectedPublisherOrganization?.slug || profile?.username || 'your-pulse-account'} · Just now</small></span>
+                    </div>
+                    <p className="pulse-create-preview-caption">{createCaption.trim() || 'Your caption will appear here as you write.'}</p>
+                    {createImagePreviews.length > 0 && (
+                      <div className="pulse-create-preview-gallery">
+                        {createImagePreviews.slice(0, 4).map((src, index) => <img key={src + index} src={src} alt={`Preview image ${index + 1}`} />)}
+                        {createImagePreviews.length > 4 && <span>+{createImagePreviews.length - 4}</span>}
+                      </div>
+                    )}
+                    {createFilePreview && isImageUpload(createFile) && <img className="pulse-create-preview-media" src={createFilePreview} alt="Post image preview" />}
+                    {createFilePreview && isVideoUpload(createFile) && <video className="pulse-create-preview-media" src={createFilePreview} controls playsInline preload="metadata" />}
+                    {createMode === 'poll' && <div className="pulse-create-preview-poll">{pollOptions.filter(option => option.trim()).map((option, index) => <span key={index}>{option}</span>)}</div>}
+                    {createMode === 'event' && <div className="pulse-create-preview-meta"><CalendarDays size={14} /> {eventDate ? new Date(eventDate).toLocaleString() : 'Event date'} · {eventLocation || 'Event location'}</div>}
+                    {createLocationTag.trim() && <div className="pulse-create-preview-meta"><MapPin size={14} /> {createLocationTag}</div>}
+                  </div>
+                  <p className="pulse-create-preview-note">This is an approximate preview. Final placement may vary by device and feed format.</p>
+                </section>
+                <section className="pulse-create-music-panel">
+                  <div className="pulse-create-music-icon"><Music2 size={20} /></div>
+                  <div>
+                    <strong>Pulse Music</strong>
+                    <p>Discover sounds, build playlists and add licensed music to your creations.</p>
+                  </div>
+                  <span className="pulse-create-coming-soon">In development · Stage 2</span>
+                </section>
+                <section className="pulse-create-tips-panel">
+                  <strong>Make it engaging</strong>
+                  <ul><li>Lead with the moment that matters.</li><li>Use clear photos and vertical video.</li><li>Add context so your community can join in.</li></ul>
+                </section>
+              </aside>
               </div>
             )}
           </section>

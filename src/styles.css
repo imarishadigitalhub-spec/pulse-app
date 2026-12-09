@@ -10770,3 +10770,58 @@ body { min-height: 0; }
     max-width: 100% !important;
   }
 }
+
+
+/* PULSE Create Studio foundation — desktop creative workspace, mobile-first stack. */
+.pulse-create-page { max-width: 1120px; }
+.pulse-create-studio-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; margin-bottom:20px; }
+.pulse-create-studio-heading h1 { margin:7px 0 5px; font-size:clamp(25px,3vw,34px); letter-spacing:-.8px; color:#f3f7ff; }
+.pulse-create-studio-heading .pulse-lead { margin:0; color:#91a1ba; }
+.pulse-create-studio-badge { display:flex; align-items:center; gap:7px; flex:0 0 auto; padding:9px 12px; border:1px solid rgba(91,145,255,.22); border-radius:999px; background:rgba(37,99,235,.10); color:#a9c8ff; font-size:11px; font-weight:750; }
+.pulse-create-studio-layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(260px,.85fr); align-items:start; gap:18px; }
+.pulse-create-editor-column { min-width:0; }
+.pulse-create-page .pulse-create-card { background:linear-gradient(160deg,#111b2c,#0d1524); color:#e8eef9; border:1px solid rgba(148,163,184,.18); border-radius:22px; box-shadow:0 18px 46px rgba(0,0,0,.22); padding:clamp(18px,2.4vw,28px); }
+.pulse-create-page .pulse-create-card textarea,
+.pulse-create-page .pulse-create-fields input,
+.pulse-create-page .pulse-create-fields textarea,
+.pulse-create-page .pulse-create-fields select,
+.pulse-create-page .pulse-create-text-options select,
+.pulse-create-page .pulse-create-text-options input { color:#edf3ff; background:#0b1423; border:1px solid rgba(148,163,184,.2); }
+.pulse-create-page .pulse-create-card textarea::placeholder,
+.pulse-create-page .pulse-create-fields input::placeholder,
+.pulse-create-page .pulse-create-text-options input::placeholder { color:#73839c; }
+.pulse-create-page .pulse-create-author-row small,
+.pulse-create-page .pulse-create-hint { color:#8d9db5; }
+.pulse-create-page .pulse-create-publisher-select label,
+.pulse-create-page .pulse-create-text-options label,
+.pulse-create-page .pulse-create-fields label { color:#aab9ce; }
+.pulse-create-page .pulse-create-format { min-height:74px; border-radius:16px; background:linear-gradient(145deg,rgba(24,39,62,.94),rgba(15,25,42,.94)); border-color:rgba(148,163,184,.15); }
+.pulse-create-page .pulse-create-format.is-active { border-color:#4b8cff; background:linear-gradient(145deg,rgba(37,99,235,.25),rgba(30,64,175,.12)); }
+.pulse-create-preview-column { display:grid; gap:14px; min-width:0; position:sticky; top:16px; }
+.pulse-create-preview-panel,.pulse-create-music-panel,.pulse-create-tips-panel { padding:15px; border:1px solid rgba(148,163,184,.16); border-radius:18px; background:linear-gradient(155deg,#111a2a,#0b1320); box-shadow:0 14px 32px rgba(0,0,0,.16); }
+.pulse-create-panel-heading { display:flex; align-items:center; gap:7px; margin-bottom:13px; color:#8fa5c5; font-size:10px; font-weight:850; letter-spacing:.12em; }
+.pulse-create-preview-dot { width:7px; height:7px; border-radius:50%; background:#38bdf8; box-shadow:0 0 0 4px rgba(56,189,248,.12); }
+.pulse-create-preview-heading { color:#dce7f8; }
+.pulse-create-preview-post { padding:13px; border:1px solid rgba(148,163,184,.13); border-radius:14px; background:#080f1b; }
+.pulse-create-preview-author { display:flex; align-items:center; gap:9px; min-width:0; }
+.pulse-create-preview-author>span { display:grid; gap:3px; min-width:0; }
+.pulse-create-preview-author strong { overflow:hidden; color:#e8eef9; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+.pulse-create-preview-author small { color:#7f90aa; font-size:10px; }
+.pulse-create-preview-caption { margin:12px 0; color:#dce5f3; font-size:13px; line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; }
+.pulse-create-preview-media { display:block; width:100%; max-height:300px; object-fit:contain; border-radius:10px; background:#03070e; }
+.pulse-create-preview-gallery { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; overflow:hidden; border-radius:10px; }
+.pulse-create-preview-gallery img { width:100%; height:112px; object-fit:cover; }
+.pulse-create-preview-gallery span { display:grid; place-items:center; background:#182943; color:#dceaff; font-weight:800; }
+.pulse-create-preview-poll { display:grid; gap:6px; }
+.pulse-create-preview-poll span { padding:8px 10px; border:1px solid rgba(148,163,184,.16); border-radius:9px; color:#c8d5e8; font-size:11px; }
+.pulse-create-preview-meta { display:flex; align-items:center; gap:6px; margin-top:10px; color:#91a5c2; font-size:11px; }
+.pulse-create-preview-note { margin:10px 2px 0; color:#72839c; font-size:10px; line-height:1.45; }
+.pulse-create-music-panel { display:grid; grid-template-columns:42px minmax(0,1fr); gap:10px; align-items:center; }
+.pulse-create-music-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:13px; background:linear-gradient(145deg,#245ee8,#853fce); color:white; }
+.pulse-create-music-panel strong { color:#eaf1ff; font-size:13px; }
+.pulse-create-music-panel p { margin:4px 0 0; color:#8fa1bc; font-size:11px; line-height:1.5; }
+.pulse-create-coming-soon { grid-column:2; color:#86b4ff; font-size:10px; font-weight:750; }
+.pulse-create-tips-panel strong { color:#dce7f8; font-size:12px; }
+.pulse-create-tips-panel ul { display:grid; gap:7px; margin:10px 0 0; padding-left:17px; color:#8fa1bc; font-size:11px; line-height:1.5; }
+@media(max-width:900px) { .pulse-create-studio-layout { grid-template-columns:minmax(0,1fr); } .pulse-create-preview-column { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); } .pulse-create-preview-panel { grid-column:1/-1; } }
+@media(max-width:560px) { .pulse-create-studio-heading { align-items:flex-start; flex-direction:column; } .pulse-create-studio-badge { display:none; } .pulse-create-preview-column { grid-template-columns:minmax(0,1fr); } .pulse-create-preview-panel { grid-column:auto; } .pulse-create-page .pulse-create-format-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
