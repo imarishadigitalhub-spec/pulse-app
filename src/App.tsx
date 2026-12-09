@@ -467,6 +467,15 @@ function App() {
     }
   }, [activeTab]);
 
+  // Switching Activity sections should always reveal the section from its top.
+  // The Activity page shares one scroll container, so preserve no stale offset
+  // from Discover when returning to Notifications (or vice versa).
+  useEffect(() => {
+    if (activeTab !== 'Activity') return;
+    const content = document.querySelector<HTMLElement>('.pulse-content-activity');
+    content?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab, activitySection]);
+
   useEffect(() => {
     let cancelled = false;
     let permissionStatus: PermissionStatus | null = null;
