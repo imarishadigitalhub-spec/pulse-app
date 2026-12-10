@@ -12,7 +12,7 @@ type CommentItem = { id: string; authorUid: string; authorName: string; authorUs
 type PostActionProps = {
   postId: string; uid: string; authorName: string; authorUsername: string; ownerUid?: string;
   postAuthorName?: string; postAuthorUsername?: string; postCaption?: string; onSwipeDM?: () => void; focusCommentId?: string; surfaceId?: string;
-  onOpenDetail?: () => void; onViewQuotes?: () => void; onWhisper?: (comment: CommentItem) => void; profiles?: Map<string, PublicProfile>; detailMode?: boolean; authorPhotoURL?: string | null;
+  onOpenDetail?: () => void; onViewQuotes?: () => void; onWhisper?: (comment: CommentItem) => void; onOpenProfile?: (profile: PublicProfile) => void; profiles?: Map<string, PublicProfile>; detailMode?: boolean; authorPhotoURL?: string | null;
 };
 
 function notify(message: string) {
@@ -26,7 +26,7 @@ function hasActiveSession(uid: string): boolean {
   return false;
 }
 
-export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, profiles, detailMode = false, authorPhotoURL, surfaceId }: PostActionProps) {
+export default function PostActions({ postId, uid, authorName, authorUsername, ownerUid, postAuthorName, postAuthorUsername, postCaption, onSwipeDM, focusCommentId, onOpenDetail, onViewQuotes, onWhisper, onOpenProfile, profiles, detailMode = false, authorPhotoURL, surfaceId }: PostActionProps) {
   const [likes, setLikes] = useState<string[]>([]);
   const [likesLoaded, setLikesLoaded] = useState(false);
   const [reposts, setReposts] = useState<string[]>([]);
@@ -421,10 +421,15 @@ export default function PostActions({ postId, uid, authorName, authorUsername, o
               return (
                 <article id={`pulse-comment-${item.id}`} className={item.replyToCommentId ? 'pulse-post-comment pulse-post-comment-reply' : 'pulse-post-comment'} key={item.id}>
                   <div className="pulse-comment-avatar">
-                    {(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) ? <img src={(item.authorPhotoURL || profiles?.get(item.authorUid)?.photoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
+                    <button type="button" aria-label={`View ${item.authorName || item.authorUsername || 'member'} profile`} onClick={() => onOpenProfile?.(profiles?.get(item.authorUid) || { uid: item.authorUid, displayName: item.authorName || 'PULSE member', username: item.authorUsername || 'member', photoURL: item.authorPhotoURL || '', bio: '', discoverable: true } as PublicProfile)}>
+                      {(profiles?.get(item.authorUid)?.photoURL || item.authorPhotoURL) ? <img src={(profiles?.get(item.authorUid)?.photoURL || item.authorPhotoURL) || ''} alt="" /> : <span>{(item.authorName || item.authorUsername || 'P').slice(0, 1).toUpperCase()}</span>}
+                    </button>
                   </div>
                   <div className="pulse-comment-content">
-                    <div className="pulse-comment-heading"><strong>{item.authorName || item.authorUsername || 'PULSE member'}</strong><span>@{item.authorUsername || 'member'}</span><time>· {timeLabel}</time></div>
+                    <div className="pulse-comment-heading">
+                      <button type="button" className="pulse-comment-profile-link" onClick={() => onOpenProfile?.(profiles?.get(item.authorUid) || { uid: item.authorUid, displayName: item.authorName || 'PULSE member', username: item.authorUsername || 'member', photoURL: item.authorPhotoURL || '', bio: '', discoverable: true } as PublicProfile)}>{item.authorName || item.authorUsername || 'PULSE member'}</button>
+                      <span>@{item.authorUsername || 'member'}</span><time>· {timeLabel}</time>
+                    </div>
                     {item.replyToAuthorUsername && <small className="pulse-comment-reply-context">Replying to @{item.replyToAuthorUsername}</small>}
                     <p><PostRichText text={item.text} /></p>
                     <div className="pulse-comment-actions">
