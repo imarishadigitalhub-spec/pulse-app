@@ -4892,7 +4892,6 @@ function App() {
                     avatar={<Avatar name={post.authorName || 'PULSE member'} photoURL={author?.photoURL || post.authorPhotoURL} small />}
                     following={Boolean(author && followingUids.includes(author.uid))}
                     onOpenAuthor={() => { if (author) openMemberProfile(author); }}
-                      onOpenProfile={openMemberProfile}
                     onOpenProfile={openMemberProfile}
                     onFollow={() => { if (author) void toggleFollow(author); }}
                     onOpenDetail={() => setSelectedExplorePost(post)}
@@ -5615,6 +5614,7 @@ function App() {
                       repostAttribution={repostAttribution}
                       onOpenReposter={() => { if (activeProfile) openMemberProfile(activeProfile); }}
                       onOpenAuthor={() => { if (author) openMemberProfile(author); }}
+                      onOpenProfile={openMemberProfile}
                       onFollow={() => { if (author) void toggleFollow(author); }}
                       onOpenDetail={() => setSelectedExplorePost(post)}
                       onOpenImage={(url, items, index) => setViewingPostImage({ url, caption: post.caption, items, index })}
