@@ -89,7 +89,6 @@ import {
   uploadConversationAttachment,
   publishPost,
   publishImageGallery,
-  publishLivePost,
   publishYouTubeLivePost,
   endLivePost,
   findPublicProfileByUsername,
@@ -140,7 +139,6 @@ import {
   type PulseNote,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
-import { createLiveInput, endLiveInput, startWhipBroadcast, stopWhipBroadcast, type PulseLiveBroadcast } from './lib/pulse-live';
 import PulsePostCard from './features/social/PulsePostCard';
 import PostActions from './features/social/PostActions';
 import PostRichText from './features/social/PostRichText';
@@ -767,16 +765,10 @@ function App() {
   const [createTagBusy, setCreateTagBusy] = useState(false);
   const [liveTitle, setLiveTitle] = useState('');
   const [liveYouTubeUrl, setLiveYouTubeUrl] = useState('');
-  const liveProvider = 'youtube' as const;
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
-  const [livePreviewReady, setLivePreviewReady] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [livePostId, setLivePostId] = useState<string | null>(null);
-  const livePreviewRef = useRef<HTMLVideoElement | null>(null);
-  const liveBroadcastRef = useRef<PulseLiveBroadcast | null>(null);
-  const liveLocalStreamRef = useRef<MediaStream | null>(null);
-  const liveInputUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!createFile) {
@@ -798,20 +790,6 @@ function App() {
   const [scheduledPosts, setScheduledPosts] = useState<PulseScheduledPost[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
-  useEffect(() => () => {
-    const broadcast = liveBroadcastRef.current;
-    if (broadcast) void stopWhipBroadcast(broadcast);
-    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
-    const inputUid = liveInputUidRef.current;
-    if (inputUid) void endLiveInput(inputUid);
-  }, []);
-
-  useEffect(() => {
-    if (activeTab !== 'Create') {
-      if (liveActive && liveProvider === 'cloudflare') void stopLiveBroadcast();
-      else if (!liveActive) stopLivePreview();
-    }
-  }, [activeTab, liveActive, liveProvider]);
 
   useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get('post');
@@ -2844,113 +2822,6 @@ function App() {
     } finally {
       setLiveBusy(false);
     }
-  }
-
-  async function prepareLivePreview() {
-    if (liveBusy || liveActive) return;
-    setLiveBusy(true);
-    setLiveError('');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not support secure camera and microphone access.');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
-      });
-      liveLocalStreamRef.current = stream;
-      if (livePreviewRef.current) livePreviewRef.current.srcObject = stream;
-      setLivePreviewReady(true);
-    } catch (error) {
-      setLiveError(error instanceof Error ? error.message : 'Camera and microphone access was not available.');
-    } finally {
-      setLiveBusy(false);
-    }
-  }
-
-  function stopLivePreview() {
-    if (liveActive) return;
-    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
-    liveLocalStreamRef.current = null;
-    if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
-    setLivePreviewReady(false);
-  }
-
-  async function startLiveBroadcast() {
-    if (!user || liveBusy || liveActive) return;
-    setLiveBusy(true);
-    setLiveError('');
-    let input: Awaited<ReturnType<typeof createLiveInput>> | null = null;
-    let broadcast: PulseLiveBroadcast | null = null;
-    const localStream = liveLocalStreamRef.current;
-    try {
-      if (!localStream) throw new Error('Preview your camera and microphone before going live.');
-      if (!liveTitle.trim()) throw new Error('Add a title for your live broadcast.');
-      input = await createLiveInput(liveTitle.trim());
-      liveInputUidRef.current = input.liveInputUid;
-      broadcast = await startWhipBroadcast(input.publishUrl, localStream);
-      liveBroadcastRef.current = broadcast;
-      const author = {
-        displayName: profile?.displayName || user.displayName || 'PULSE member',
-        username: profile?.username || '',
-        photoURL: profile?.photoURL || user.photoURL || '',
-      };
-      const postId = await publishLivePost(
-        user.uid, author, createCaption.trim() || liveTitle.trim(),
-        input.liveInputUid, input.embedUrl, createTaggedMembers,
-      );
-      setLivePostId(postId);
-      setLiveActive(true);
-      setPublishError('');
-    } catch (error) {
-      if (broadcast) await stopWhipBroadcast(broadcast).catch(() => undefined);
-      else if (input) {
-        localStream?.getTracks().forEach(track => track.stop());
-        liveLocalStreamRef.current = null;
-        setLivePreviewReady(false);
-      }
-      if (input) await endLiveInput(input.liveInputUid).catch(() => undefined);
-      liveBroadcastRef.current = null;
-      liveInputUidRef.current = null;
-      if (input) {
-        liveLocalStreamRef.current = null;
-        setLivePreviewReady(false);
-        if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
-      }
-      setLiveError(error instanceof Error ? error.message : 'PULSE Live could not start.');
-    } finally {
-      setLiveBusy(false);
-    }
-  }
-
-  async function stopLiveBroadcast() {
-    if (liveBusy) return;
-    setLiveBusy(true);
-    setLiveError('');
-    const broadcast = liveBroadcastRef.current;
-    const inputUid = liveInputUidRef.current;
-    try {
-      if (broadcast) await stopWhipBroadcast(broadcast);
-    } catch {
-      // Deleting the Cloudflare input below still terminates the stream if WHIP cleanup fails.
-    }
-    try {
-      if (inputUid) await endLiveInput(inputUid);
-    } catch (error) {
-      setLiveError(error instanceof Error ? error.message : 'The provider could not close the live input.');
-    }
-    try {
-      if (user && livePostId) await endLivePost(user.uid, livePostId);
-    } catch (error) {
-      setLiveError(error instanceof Error ? error.message : 'The live post status could not be updated.');
-    }
-    liveBroadcastRef.current = null;
-    liveInputUidRef.current = null;
-    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
-    liveLocalStreamRef.current = null;
-    if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
-    setLivePreviewReady(false);
-    setLiveActive(false);
-    setLivePostId(null);
-    setLiveBusy(false);
   }
 
   async function publishCurrentPost() {
