@@ -368,7 +368,7 @@ service cloud.firestore {
           return data.keys().hasOnly([
             'ownerUid', 'caption', 'mode', 'temporary', 'pollOptions',
             'pollDurationHours', 'eventDate', 'eventLocation',
-            'cardStyle', 'locationTag', 'updatedAt'
+            'cardStyle', 'locationTag', 'taggedMembers', 'updatedAt'
           ])
           && data.keys().hasAll([
             'ownerUid', 'caption', 'mode', 'temporary', 'pollOptions',
@@ -385,6 +385,7 @@ service cloud.firestore {
           && data.eventLocation is string && data.eventLocation.size() <= 120
           && data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']
           && data.locationTag is string && data.locationTag.size() <= 120
+          && validTaggedMembers(data)
           && data.updatedAt is timestamp;
         }
 
