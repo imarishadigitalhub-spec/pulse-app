@@ -90,6 +90,7 @@ import {
   publishPost,
   publishImageGallery,
   publishLivePost,
+  publishYouTubeLivePost,
   endLivePost,
   findPublicProfileByUsername,
   publishInteractivePost,
@@ -765,6 +766,8 @@ function App() {
   const [createTaggedMembers, setCreateTaggedMembers] = useState<PulseTaggedMember[]>([]);
   const [createTagBusy, setCreateTagBusy] = useState(false);
   const [liveTitle, setLiveTitle] = useState('');
+  const [liveYouTubeUrl, setLiveYouTubeUrl] = useState('');
+  const [liveProvider, setLiveProvider] = useState<'youtube' | 'cloudflare'>('youtube');
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
   const [livePreviewReady, setLivePreviewReady] = useState(false);
@@ -805,10 +808,10 @@ function App() {
 
   useEffect(() => {
     if (activeTab !== 'Create') {
-      if (liveActive) void stopLiveBroadcast();
-      else stopLivePreview();
+      if (liveActive && liveProvider === 'cloudflare') void stopLiveBroadcast();
+      else if (!liveActive) stopLivePreview();
     }
-  }, [activeTab, liveActive]);
+  }, [activeTab, liveActive, liveProvider]);
 
   useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get('post');
@@ -2802,6 +2805,47 @@ function App() {
     }
   }
 
+  async function publishYouTubeLive() {
+    if (!user || liveBusy || liveActive) return;
+    setLiveBusy(true);
+    setLiveError('');
+    try {
+      if (!liveTitle.trim()) throw new Error('Add a title for your live broadcast.');
+      if (!liveYouTubeUrl.trim()) throw new Error('Paste your YouTube Live link.');
+      const author = {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+      const postId = await publishYouTubeLivePost(
+        user.uid, author, createCaption.trim() || liveTitle.trim(),
+        liveYouTubeUrl, createTaggedMembers,
+      );
+      setLivePostId(postId);
+      setLiveActive(true);
+      setPublishError('');
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'PULSE could not publish this YouTube Live post.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
+  async function endYouTubeLivePost() {
+    if (!user || !livePostId || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError('');
+    try {
+      await endLivePost(user.uid, livePostId);
+      setLiveActive(false);
+      setLivePostId(null);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'The PULSE Live post could not be ended.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
   async function prepareLivePreview() {
     if (liveBusy || liveActive) return;
     setLiveBusy(true);
@@ -4662,34 +4706,56 @@ function App() {
             {createMode === 'live' ? (
               <section className="pulse-live-studio" aria-label="PULSE Live Studio">
                 <div className="pulse-live-studio-copy">
-                  <span className="pulse-eyebrow">PULSE LIVE STUDIO</span>
+                  <span className="pulse-eyebrow">PULSE LIVE · ZERO-BUDGET MODE</span>
                   <h2>Go live with your community</h2>
-                  <p>Real browser-based WebRTC broadcasting. Your camera and microphone are sent to Cloudflare Stream; the stream appears as a Live post in the PULSE feed.</p>
+                  <p>Broadcast through YouTube, then bring the live player into PULSE. No Cloudflare Stream subscription or PULSE streaming API token is required.</p>
                 </div>
                 <div className="pulse-live-studio-layout">
                   <div className="pulse-live-preview">
-                    <video ref={livePreviewRef} autoPlay muted playsInline />
-                    {!liveActive && <div className="pulse-live-preview-placeholder"><Radio size={28} /><span>Your camera preview appears here</span></div>}
-                    {liveActive && <span className="pulse-live-on-air"><i /> LIVE NOW</span>}
+                    {liveActive ? (
+                      <div className="pulse-live-preview-placeholder">
+                        <Radio size={28} />
+                        <span>Your PULSE Live post is published</span>
+                        <small>Viewers can watch the YouTube broadcast in the PULSE feed.</small>
+                      </div>
+                    ) : (
+                      <div className="pulse-live-preview-placeholder">
+                        <Radio size={28} />
+                        <span>Start your broadcast in YouTube first</span>
+                        <small>Then paste its live link here to publish it to PULSE.</small>
+                      </div>
+                    )}
+                    {liveActive && <span className="pulse-live-on-air"><i /> LIVE POST</span>}
                   </div>
                   <div className="pulse-live-controls">
                     <label>Broadcast title
                       <input value={liveTitle} onChange={event => setLiveTitle(event.target.value)} maxLength={100} placeholder="What are you going live about?" disabled={liveActive || liveBusy} />
                     </label>
+                    <label>YouTube Live link
+                      <input type="url" inputMode="url" value={liveYouTubeUrl} onChange={event => setLiveYouTubeUrl(event.target.value)} maxLength={300} placeholder="https://youtube.com/live/…" disabled={liveActive || liveBusy} />
+                    </label>
                     <label>Introduction <span>Optional</span>
                       <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
                     </label>
-                    <p className="pulse-live-privacy-note">This first release is a public broadcast and is not recorded. Anyone with access to the player may view it; do not share sensitive information. Keep Create Studio open while broadcasting; leaving this screen ends the stream. Camera and microphone permissions are requested when you preview.</p>
+                    <p className="pulse-live-privacy-note">Start and stop the actual camera broadcast in YouTube Studio or the YouTube app. PULSE embeds the video and manages its own feed post, comments and reactions. Use a public or unlisted stream link. Do not paste private meeting links or share sensitive information.</p>
                     {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
                     {liveActive ? (
-                      <button type="button" className="pulse-live-end-button" onClick={() => void stopLiveBroadcast()} disabled={liveBusy}>
-                        {liveBusy ? 'Ending broadcast…' : 'End live broadcast'}
-                      </button>
-                    ) : !livePreviewReady ? (
-                      <button type="button" className="pulse-live-preview-button" onClick={() => void prepareLivePreview()} disabled={liveBusy}>
-                        {liveBusy ? 'Opening camera and microphone…' : 'Preview camera & microphone'}
-                      </button>
+                      <>
+                        <p className="pulse-live-privacy-note">Your PULSE post is live. Ending this post does not stop the broadcast on YouTube; end the stream there as well.</p>
+                        <button type="button" className="pulse-live-end-button" onClick={() => void endYouTubeLivePost()} disabled={liveBusy}>
+                          {liveBusy ? 'Ending PULSE post…' : 'End PULSE Live post'}
+                        </button>
+                      </>
                     ) : (
+                      <button type="button" className="pulse-live-start-button" onClick={() => void publishYouTubeLive()} disabled={liveBusy || !liveTitle.trim() || !liveYouTubeUrl.trim()}>
+                        {liveBusy ? 'Publishing…' : 'Publish YouTube Live to PULSE'}
+                      </button>
+                    )}
+                    <small>Free video hosting is provided by YouTube. YouTube channel eligibility, streaming limits and platform terms still apply.</small>
+                  </div>
+                </div>
+              </section>
+
                       <>
                         <button type="button" className="pulse-live-start-button" onClick={() => void startLiveBroadcast()} disabled={liveBusy || !liveTitle.trim()}>
                           {liveBusy ? 'Connecting to Cloudflare Stream…' : 'Start live broadcast'}
