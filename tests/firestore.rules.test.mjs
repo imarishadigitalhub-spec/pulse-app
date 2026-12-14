@@ -1529,11 +1529,35 @@ test('Live posts validate provider playback addresses and only the creator can e
     authorPhotoURL: '',
     caption: 'Community town hall',
     postType: 'live',
+    liveProvider: 'cloudflare',
     liveInputUid: '0123456789abcdef0123456789abcdef',
     liveEmbedUrl: 'https://customer-test.cloudflarestream.com/0123456789abcdef0123456789abcdef/iframe',
     liveStatus: 'live',
     createdAt: new Date(),
   };
+  const youtubePost = {
+    ownerUid: 'alice',
+    authorName: 'Alice Member',
+    authorUsername: 'alice.member',
+    authorPhotoURL: '',
+    caption: 'Community town hall on YouTube',
+    postType: 'live',
+    liveProvider: 'youtube',
+    liveVideoId: 'Abcdefghijk',
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/Abcdefghijk',
+    liveStatus: 'live',
+    createdAt: new Date(),
+  };
+  await assertSucceeds(aliceDb.doc('posts/youtube-live').set(youtubePost));
+  await assertFails(aliceDb.doc('posts/youtube-forged').set({
+    ...youtubePost,
+    liveEmbedUrl: 'https://attacker.example/embed/Abcdefghijk',
+  }));
+  await assertFails(aliceDb.doc('posts/youtube-id-forged').set({
+    ...youtubePost,
+    liveVideoId: 'not-a-valid-id',
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/not-a-valid-id',
+  }));
   const liveRef = aliceDb.doc('posts/live-townhall');
   await assertSucceeds(liveRef.set(livePost));
   await assertFails(aliceDb.doc('posts/forged-live').set({
