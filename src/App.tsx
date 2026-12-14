@@ -89,6 +89,8 @@ import {
   uploadConversationAttachment,
   publishPost,
   publishImageGallery,
+  publishLivePost,
+  endLivePost,
   findPublicProfileByUsername,
   publishInteractivePost,
   loadCreateDraft,
@@ -137,6 +139,7 @@ import {
   type PulseNote,
 } from './lib/pulse-data';
 import type { PulseMessageReply } from './lib/pulse-data';
+import { createLiveInput, endLiveInput, startWhipBroadcast, stopWhipBroadcast, type PulseLiveBroadcast } from './lib/pulse-live';
 import PulsePostCard from './features/social/PulsePostCard';
 import PostActions from './features/social/PostActions';
 import PostRichText from './features/social/PostRichText';
@@ -761,6 +764,15 @@ function App() {
   const [createTagQuery, setCreateTagQuery] = useState('');
   const [createTaggedMembers, setCreateTaggedMembers] = useState<PulseTaggedMember[]>([]);
   const [createTagBusy, setCreateTagBusy] = useState(false);
+  const [liveTitle, setLiveTitle] = useState('');
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveError, setLiveError] = useState('');
+  const [liveInputUid, setLiveInputUid] = useState<string | null>(null);
+  const [livePostId, setLivePostId] = useState<string | null>(null);
+  const livePreviewRef = useRef<HTMLVideoElement | null>(null);
+  const liveBroadcastRef = useRef<PulseLiveBroadcast | null>(null);
+  const liveInputUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!createFile) {
@@ -782,6 +794,13 @@ function App() {
   const [scheduledPosts, setScheduledPosts] = useState<PulseScheduledPost[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
+  useEffect(() => () => {
+    const broadcast = liveBroadcastRef.current;
+    if (broadcast) void stopWhipBroadcast(broadcast);
+    const inputUid = liveInputUidRef.current;
+    if (inputUid) void endLiveInput(inputUid);
+  }, []);
+
   useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get('post');
     if (!sharedPostId) return;
@@ -2774,6 +2793,81 @@ function App() {
     }
   }
 
+  async function startLiveBroadcast() {
+    if (!user || liveBusy || liveActive) return;
+    setLiveBusy(true);
+    setLiveError('');
+    let input: Awaited<ReturnType<typeof createLiveInput>> | null = null;
+    let localStream: MediaStream | null = null;
+    let broadcast: PulseLiveBroadcast | null = null;
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not support secure camera and microphone access.');
+      if (!liveTitle.trim()) throw new Error('Add a title for your live broadcast.');
+      input = await createLiveInput(liveTitle.trim());
+      liveInputUidRef.current = input.liveInputUid;
+      localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+      });
+      if (livePreviewRef.current) livePreviewRef.current.srcObject = localStream;
+      broadcast = await startWhipBroadcast(input.publishUrl, localStream);
+      liveBroadcastRef.current = broadcast;
+      const author = {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+      const postId = await publishLivePost(
+        user.uid, author, createCaption.trim() || liveTitle.trim(),
+        input.liveInputUid, input.embedUrl, createTaggedMembers,
+      );
+      setLiveInputUid(input.liveInputUid);
+      setLivePostId(postId);
+      setLiveActive(true);
+      setPublishError('');
+    } catch (error) {
+      if (broadcast) await stopWhipBroadcast(broadcast).catch(() => undefined);
+      else localStream?.getTracks().forEach(track => track.stop());
+      if (input) await endLiveInput(input.liveInputUid).catch(() => undefined);
+      liveBroadcastRef.current = null;
+      liveInputUidRef.current = null;
+      if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+      setLiveError(error instanceof Error ? error.message : 'PULSE Live could not start.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
+  async function stopLiveBroadcast() {
+    if (liveBusy) return;
+    setLiveBusy(true);
+    setLiveError('');
+    const broadcast = liveBroadcastRef.current;
+    const inputUid = liveInputUidRef.current;
+    try {
+      if (broadcast) await stopWhipBroadcast(broadcast);
+    } catch {
+      // Deleting the Cloudflare input below still terminates a stream if the WHIP session DELETE fails.
+    }
+    try {
+      if (inputUid) await endLiveInput(inputUid);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'The provider could not close the live input.');
+    }
+    try {
+      if (user && livePostId) await endLivePost(user.uid, livePostId);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'The live post status could not be updated.');
+    }
+    liveBroadcastRef.current = null;
+    liveInputUidRef.current = null;
+    if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+    setLiveActive(false);
+    setLiveInputUid(null);
+    setLivePostId(null);
+    setLiveBusy(false);
+  }
+
   async function publishCurrentPost() {
     if (!user || publishing) return;
 
@@ -4520,16 +4614,46 @@ function App() {
               <button type="button" className={createMode === 'event' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('event'); setCreateTemporary(false); }}>
                 <CalendarDays size={20} /><span><strong>Event</strong><small>Invite people</small></span>
               </button>
-              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); }}>
+              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); setSelectedPublisherOrganization(null); }}>
                 <Radio size={20} /><span><strong>Live</strong><small>Broadcast in real time</small></span>
               </button>
             </div>
 
             {createMode === 'live' ? (
-              <div className="pulse-live-unavailable">
-                <strong>Live streaming setup required</strong>
-                <p>We will connect a streaming provider and configure secure stream keys before enabling broadcasts. This button will not start a fake or local-only live stream.</p>
-              </div>
+              <section className="pulse-live-studio" aria-label="PULSE Live Studio">
+                <div className="pulse-live-studio-copy">
+                  <span className="pulse-eyebrow">PULSE LIVE STUDIO</span>
+                  <h2>Go live with your community</h2>
+                  <p>Real browser-based WebRTC broadcasting. Your camera and microphone are sent to Cloudflare Stream; the stream appears as a Live post in the PULSE feed.</p>
+                </div>
+                <div className="pulse-live-studio-layout">
+                  <div className="pulse-live-preview">
+                    <video ref={livePreviewRef} autoPlay muted playsInline />
+                    {!liveActive && <div className="pulse-live-preview-placeholder"><Radio size={28} /><span>Your camera preview appears here</span></div>}
+                    {liveActive && <span className="pulse-live-on-air"><i /> LIVE NOW</span>}
+                  </div>
+                  <div className="pulse-live-controls">
+                    <label>Broadcast title
+                      <input value={liveTitle} onChange={event => setLiveTitle(event.target.value)} maxLength={100} placeholder="What are you going live about?" disabled={liveActive || liveBusy} />
+                    </label>
+                    <label>Introduction <span>Optional</span>
+                      <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
+                    </label>
+                    <p className="pulse-live-privacy-note">This first release is public to signed-in PULSE members. Live broadcasts are not recorded in this release. Camera and microphone permissions are requested only when you start.</p>
+                    {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
+                    {liveActive ? (
+                      <button type="button" className="pulse-live-end-button" onClick={() => void stopLiveBroadcast()} disabled={liveBusy}>
+                        {liveBusy ? 'Ending broadcast…' : 'End live broadcast'}
+                      </button>
+                    ) : (
+                      <button type="button" className="pulse-live-start-button" onClick={() => void startLiveBroadcast()} disabled={liveBusy || !liveTitle.trim()}>
+                        {liveBusy ? 'Connecting camera and stream…' : 'Start live broadcast'}
+                      </button>
+                    )}
+                    <small>Requires a configured Cloudflare Stream subscription and server-side API token. Stream credentials never enter Firestore or browser storage.</small>
+                  </div>
+                </div>
+              </section>
             ) : (
               <div className="pulse-create-studio-layout">
               <div className="pulse-create-editor-column">
