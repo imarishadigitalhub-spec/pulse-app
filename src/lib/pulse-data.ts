@@ -1066,7 +1066,7 @@ export function watchScheduledPosts(
     limit(50),
   );
   return onSnapshot(q, snapshot => {
-    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as PulseScheduledPost[]));
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as unknown as PulseScheduledPost[]));
   }, error => onError?.(error));
 }
 
