@@ -25,10 +25,10 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 - [x] Add owner-only Firestore rules and positive/negative emulator test coverage for draft ownership.
 
 ### 3. Scheduled publishing
-- [ ] Add a validated scheduled-post data contract and draft/scheduled/publishing/published/failed/cancelled states.
-- [ ] Add trusted server-side scheduling and publication processing (Cloudflare Worker/Queues or equivalent supported runtime).
-- [ ] Make processing idempotent, retryable, observable, and safe against duplicate posts.
-- [ ] Add edit, reschedule, cancel, timezone display, and failure recovery.
+- [x] Add a validated scheduled text-post contract with scheduled/published/cancelled states; failure visibility and expanded lifecycle remain pending.
+- [x] Add a Cloudflare Cron Worker that queries due jobs and atomically creates the feed post while marking the queue record published (deployment and credential setup remain pending).
+- [x] Use deterministic post IDs and Firestore update-time/create preconditions to prevent duplicate publication under concurrent processing; add operational retries/alerts as a remaining production task.
+- [ ] Add edit/reschedule and failure recovery; cancellation and local-time display are implemented for the text-only flow.
 - [ ] Never rely on a browser tab or client timer to publish scheduled content.
 
 ### 4. Structured tagging
@@ -45,7 +45,7 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 - [ ] Keep the current Live entry as an honest Coming Soon state until end-to-end provider tests pass.
 
 ### 6. Release certification
-- [ ] Firestore and Storage emulator tests for ownership, role access, malformed data, cross-user reads/writes, and abuse cases.
+- [ ] Run Firestore and Storage emulator tests for ownership, role access, malformed data, cross-user reads/writes, and abuse cases.
 - [ ] Typecheck/build, browser E2E, mobile/desktop responsive tests, accessibility and reduced-motion checks.
 - [ ] Regression test Chats, Explore, Stories, Activity, Profile, organizations, and existing post publishing.
 - [ ] Review deployment configuration and secrets; no production release from this feature branch.
