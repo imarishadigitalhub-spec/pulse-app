@@ -768,7 +768,6 @@ function App() {
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
   const [liveError, setLiveError] = useState('');
-  const [liveInputUid, setLiveInputUid] = useState<string | null>(null);
   const [livePostId, setLivePostId] = useState<string | null>(null);
   const livePreviewRef = useRef<HTMLVideoElement | null>(null);
   const liveBroadcastRef = useRef<PulseLiveBroadcast | null>(null);
@@ -2821,7 +2820,6 @@ function App() {
         user.uid, author, createCaption.trim() || liveTitle.trim(),
         input.liveInputUid, input.embedUrl, createTaggedMembers,
       );
-      setLiveInputUid(input.liveInputUid);
       setLivePostId(postId);
       setLiveActive(true);
       setPublishError('');
@@ -2863,7 +2861,6 @@ function App() {
     liveInputUidRef.current = null;
     if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
     setLiveActive(false);
-    setLiveInputUid(null);
     setLivePostId(null);
     setLiveBusy(false);
   }
