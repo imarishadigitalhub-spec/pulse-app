@@ -23,10 +23,11 @@ npx wrangler deploy
 
 - Only `scheduledPosts` with `status == scheduled` and `scheduleAt <= now` are selected.
 - A scheduled job's ID is reused as the resulting `posts/{postId}` ID.
+- Tagged member UIDs are copied into the post. The Worker resolves each profile at publication time and creates a stable Activity mention only when the profile is discoverable, mentions are enabled, and neither account has blocked the other.
 - Firestore commit creates the post and marks the job published atomically.
 - Firestore update-time preconditions prevent two overlapping invocations from publishing the same job.
 - Jobs are never marked published before the post document is created.
-- This first implementation processes **text-only personal-account posts**. Media, organization posting, retries/dead-letter visibility and operational alerts are separate acceptance items.
+- This first implementation processes **text-only personal-account posts**, including up to 10 UID-only member tags. Media, organization posting, rescheduling/editing, retries/dead-letter visibility and operational alerts are separate acceptance items.
 
 ## Production safety
 
