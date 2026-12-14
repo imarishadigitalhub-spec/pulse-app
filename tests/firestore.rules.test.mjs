@@ -1433,3 +1433,33 @@ test('Create cloud drafts are private, validated, and owned by one member', asyn
   await assertFails(aliceDb.doc('users/alice/createDrafts/another').set(draft));
   await assertSucceeds(aliceDraft.delete());
 });
+
+
+test('scheduled text posts are private, time-bounded, and owner-cancellable only', async () => {
+  const scheduled = {
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'A scheduled PULSE update',
+    postType: 'text',
+    scheduleAt: new Date(Date.now() + 10 * 60 * 1000),
+    status: 'scheduled',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const aliceJob = aliceDb.doc('scheduledPosts/scheduled-alice');
+  await assertSucceeds(aliceJob.set(scheduled));
+  await assertSucceeds(aliceJob.get());
+  await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').get());
+  await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').update({
+    status: 'cancelled', updatedAt: new Date(),
+  }));
+  await assertFails(aliceJob.update({ status: 'published', updatedAt: new Date() }));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-too-soon').set({
+    ...scheduled,
+    scheduleAt: new Date(Date.now() + 60 * 1000),
+  }));
+  await assertSucceeds(aliceJob.update({ status: 'cancelled', updatedAt: new Date() }));
+  await assertFails(aliceJob.update({ status: 'scheduled', updatedAt: new Date() }));
+});
