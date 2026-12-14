@@ -1401,3 +1401,35 @@ test('members can only mark active stories as viewed in their own story-view col
     viewedAt: new Date(),
   }));
 });
+
+
+test('Create cloud drafts are private, validated, and owned by one member', async () => {
+  const draft = {
+    ownerUid: 'alice',
+    caption: 'Draft caption',
+    mode: 'post',
+    temporary: false,
+    pollOptions: ['', '', '', ''],
+    pollDurationHours: 24,
+    eventDate: '',
+    eventLocation: '',
+    cardStyle: 'default',
+    locationTag: '',
+    updatedAt: new Date(),
+  };
+
+  const aliceDraft = aliceDb.doc('users/alice/createDrafts/current');
+  await assertSucceeds(aliceDraft.set(draft));
+  await assertSucceeds(aliceDraft.get());
+  await assertFails(bobDb.doc('users/alice/createDrafts/current').get());
+  await assertFails(bobDb.doc('users/alice/createDrafts/current').set({
+    ...draft,
+    caption: 'Attempted overwrite',
+  }));
+  await assertFails(aliceDb.doc('users/alice/createDrafts/current').set({
+    ...draft,
+    ownerUid: 'bob',
+  }));
+  await assertFails(aliceDb.doc('users/alice/createDrafts/another').set(draft));
+  await assertSucceeds(aliceDraft.delete());
+});
