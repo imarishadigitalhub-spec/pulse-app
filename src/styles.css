@@ -11038,3 +11038,73 @@ body { min-height: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pulse-create-page .pulse-create-format { transition: none; }
 }
+
+
+/* Scheduled publishing controls and queue — edge-to-edge Create Studio. */
+.pulse-create-page .pulse-create-schedule {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(148,163,184,.14);
+  border-bottom: 1px solid rgba(148,163,184,.14);
+}
+.pulse-create-page .pulse-create-schedule-field {
+  display: grid;
+  gap: 8px;
+  max-width: 460px;
+  color: #c5d2e6;
+  font-size: 13px;
+  font-weight: 700;
+}
+.pulse-create-page .pulse-create-schedule-field input {
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(66,153,255,.55);
+  border-radius: 0;
+  background: transparent;
+  color: #eef5ff;
+  color-scheme: dark;
+}
+.pulse-create-page .pulse-create-schedule-field small {
+  color: #8194b0;
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.pulse-create-page .pulse-scheduled-posts {
+  width: 100%;
+  max-width: 1480px;
+  margin: 22px auto 0;
+  padding: 16px 0;
+  border-top: 1px solid rgba(148,163,184,.16);
+}
+.pulse-create-page .pulse-scheduled-post-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(148,163,184,.1);
+}
+.pulse-create-page .pulse-scheduled-post-row > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+.pulse-create-page .pulse-scheduled-post-row strong {
+  overflow: hidden;
+  color: #dce8f8;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.pulse-create-page .pulse-scheduled-post-row small { color: #8295b2; font-size: 11px; }
+.pulse-create-page .pulse-scheduled-post-row button {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: #f49a9a;
+  font-size: 12px;
+  font-weight: 700;
+}
