@@ -1060,7 +1060,9 @@ export type PulsePost = {
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
   taggedMemberUids?: string[];
+  liveProvider?: 'cloudflare' | 'youtube';
   liveInputUid?: string;
+  liveVideoId?: string;
   liveEmbedUrl?: string;
   liveStatus?: 'live' | 'ended';
   endedAt?: unknown;
@@ -2876,8 +2878,61 @@ export async function publishLivePost(
     authorPhotoURL: (author.photoURL || '').slice(0, 2048),
     caption: value,
     postType: 'live',
+    liveProvider: 'cloudflare',
     liveInputUid,
     liveEmbedUrl: embed.toString(),
+    liveStatus: 'live',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+    createdAt: serverTimestamp(),
+  });
+  await notifyTaggedMembers(uid, created.id, normalizedTags, value);
+  return created.id;
+}
+
+export function parseYouTubeLiveVideoId(value: string): string | null {
+  const raw = value.trim();
+  if (!raw || raw.length > 300) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return null;
+    let videoId = '';
+    if (url.hostname === 'youtu.be') videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+    else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(url.hostname)) {
+      if (url.pathname === '/watch') videoId = url.searchParams.get('v') || '';
+      else {
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'live' || parts[0] === 'embed' || parts[0] === 'shorts') videoId = parts[1] || '';
+      }
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function publishYouTubeLivePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  youtubeUrl: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before publishing a Live post.');
+  const value = caption.trim();
+  const videoId = parseYouTubeLiveVideoId(youtubeUrl);
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (!value || value.length > 2200) throw new Error('Add a title or description of up to 2,200 characters.');
+  if (!videoId) throw new Error('Enter a valid YouTube Live link (youtube.com/live, youtube.com/watch, or youtu.be).');
+  const created = await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: value,
+    postType: 'live',
+    liveProvider: 'youtube',
+    liveVideoId: videoId,
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/' + videoId,
     liveStatus: 'live',
     ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     createdAt: serverTimestamp(),
