@@ -76,6 +76,59 @@ async function firestoreRequest(url, token, init = {}) {
   return body;
 }
 
+async function firestoreGetOptional(base, token, documentPath) {
+  const response = await fetch(base + '/' + documentPath, {
+    headers: { authorization: 'Bearer ' + token },
+  });
+  if (response.status === 404) return null;
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error('Firestore lookup failed: ' + response.status);
+  return body;
+}
+
+function readArrayStrings(fields, key) {
+  const values = fields[key]?.arrayValue?.values || [];
+  return values.map(value => value.stringValue).filter(value => typeof value === 'string' && value.length > 0).slice(0, 10);
+}
+
+async function buildMentionWrites(base, token, ownerUid, postId, caption, taggedMemberUids, createdAt) {
+  const writes = [];
+  for (const recipientUid of taggedMemberUids) {
+    if (!recipientUid || recipientUid === ownerUid) continue;
+    const profilePath = 'publicProfiles/' + encodeURIComponent(recipientUid);
+    const profile = await firestoreGetOptional(base, token, profilePath);
+    const profileFields = profile?.fields || {};
+    const username = profileFields.username?.stringValue || '';
+    const displayName = profileFields.displayName?.stringValue || '';
+    if (profileFields.discoverable?.booleanValue !== true || !username || !displayName) continue;
+
+    const preferences = await firestoreGetOptional(base, token, 'users/' + encodeURIComponent(recipientUid) + '/settings/notifications');
+    if (preferences?.fields?.mentions?.booleanValue === false) continue;
+    const recipientBlockedOwner = await firestoreGetOptional(base, token, 'users/' + encodeURIComponent(recipientUid) + '/blockedUsers/' + encodeURIComponent(ownerUid));
+    const ownerBlockedRecipient = await firestoreGetOptional(base, token, 'users/' + encodeURIComponent(ownerUid) + '/blockedUsers/' + encodeURIComponent(recipientUid));
+    if (recipientBlockedOwner || ownerBlockedRecipient) continue;
+
+    const notificationId = postId + '_' + recipientUid + '_mention';
+    writes.push({
+      update: {
+        name: base + '/notifications/' + encodeURIComponent(notificationId),
+        fields: {
+          recipientUid: stringValue(recipientUid),
+          actorUid: stringValue(ownerUid),
+          type: stringValue('mention'),
+          postId: stringValue(postId),
+          mentionUsername: stringValue(username),
+          previewText: stringValue(caption.slice(0, 180)),
+          relationshipId: stringValue(notificationId),
+          createdAt: timestampValue(createdAt),
+          readAt: { nullValue: 'NULL_VALUE' },
+        },
+      },
+      currentDocument: { exists: false },
+    });
+  }
+  return writes;
+}
 function stringValue(value) { return { stringValue: String(value ?? '') }; }
 function timestampValue(value) { return { timestampValue: value }; }
 
@@ -114,6 +167,7 @@ async function processDuePosts(env) {
     const ownerUid = readString('ownerUid');
     const caption = readString('caption');
     const scheduleAt = fields.scheduleAt?.timestampValue;
+    const taggedMemberUids = readArrayStrings(fields, 'taggedMemberUids');
     if (!jobId || !ownerUid || !caption || !scheduleAt || fields.status?.stringValue !== 'scheduled') continue;
 
     const postName = base + '/posts/' + encodeURIComponent(jobId);
@@ -126,6 +180,7 @@ async function processDuePosts(env) {
       authorPhotoURL: stringValue(readString('authorPhotoURL')),
       caption: stringValue(caption),
       postType: stringValue('text'),
+      ...(taggedMemberUids.length ? { taggedMemberUids: { arrayValue: { values: taggedMemberUids.map(stringValue) } } } : {}),
       createdAt: timestampValue(publishedAt),
       expiresAt: { nullValue: 'NULL_VALUE' },
     };
@@ -136,6 +191,9 @@ async function processDuePosts(env) {
       postId: stringValue(jobId),
     };
     try {
+      const mentionWrites = await buildMentionWrites(
+        base, token, ownerUid, jobId, caption, taggedMemberUids, publishedAt,
+      );
       await firestoreRequest(base + ':commit', token, {
         method: 'POST',
         body: JSON.stringify({
@@ -149,6 +207,7 @@ async function processDuePosts(env) {
               updateMask: { fieldPaths: ['status', 'updatedAt', 'publishedAt', 'postId'] },
               currentDocument: { updateTime: document.updateTime },
             },
+            ...mentionWrites,
           ],
         }),
       });
