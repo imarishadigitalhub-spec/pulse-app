@@ -3,6 +3,7 @@ import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart, MoreVertical, Copy, Downl
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
+import LivePostPlayer from './LivePostPlayer';
 import PostMediaGrid from './PostMediaGrid';
 import LinkPreview from './LinkPreview';
 import PostInteractiveContent from './PostInteractiveContent';
@@ -221,16 +222,8 @@ export default function PulsePostCard({
             ))}
           </div>
         )}
-        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl && (
-          <div className="pulse-live-post-player">
-            <iframe
-              src={post.liveEmbedUrl}
-              title={post.caption || 'PULSE live broadcast'}
-              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              loading="lazy"
-            />
-          </div>
+        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl && post.liveInputUid && (
+          <LivePostPlayer liveInputUid={post.liveInputUid} embedUrl={post.liveEmbedUrl} />
         )}
         {post.postType === 'live' && post.liveStatus === 'ended' && (
           <div className="pulse-live-post-ended"><Radio size={16} /> This live broadcast has ended.</div>
