@@ -804,6 +804,13 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (activeTab !== 'Create') {
+      if (liveActive) void stopLiveBroadcast();
+      else stopLivePreview();
+    }
+  }, [activeTab, liveActive]);
+
+  useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get('post');
     if (!sharedPostId) return;
     setActiveTab('Explore');
@@ -4673,7 +4680,7 @@ function App() {
                     <label>Introduction <span>Optional</span>
                       <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
                     </label>
-                    <p className="pulse-live-privacy-note">This first release is a public broadcast and is not recorded. Anyone with access to the player may view it; do not share sensitive information. Camera and microphone permissions are requested when you preview.</p>
+                    <p className="pulse-live-privacy-note">This first release is a public broadcast and is not recorded. Anyone with access to the player may view it; do not share sensitive information. Keep Create Studio open while broadcasting; leaving this screen ends the stream. Camera and microphone permissions are requested when you preview.</p>
                     {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
                     {liveActive ? (
                       <button type="button" className="pulse-live-end-button" onClick={() => void stopLiveBroadcast()} disabled={liveBusy}>
