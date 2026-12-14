@@ -24,6 +24,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Install dependencies
         run: npm ci
       - name: Typecheck and build
@@ -34,3 +39,5 @@ jobs:
         run: npm run test:storage
       - name: Validate scheduled Worker syntax
         run: node --check workers/scheduler/index.js
+      - name: Validate Live Pages Function syntax
+        run: node --check functions/api/live.js
