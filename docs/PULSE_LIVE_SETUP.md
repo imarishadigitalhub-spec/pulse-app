@@ -18,11 +18,12 @@ PULSE accepts YouTube `youtube.com/live/<id>`, `youtube.com/watch?v=<id>`, and `
 
 - Camera capture and broadcast start happen in YouTube, not inside PULSE.
 - The creator must meet YouTube's channel eligibility and live-stream activation requirements.
-- A public stream can be discovered on YouTube; an unlisted stream can be watched by anyone who has its link. Do not treat unlisted as private.
+- The creator must allow embedding for the video. A public stream can be discovered on YouTube; an unlisted stream can be watched by anyone who has its link. Do not treat unlisted as private.
 - PULSE does not ingest, relay, record, archive, or moderate the underlying YouTube video. YouTube controls the stream and its availability.
 - PULSE comments and reactions remain in PULSE; YouTube Live Chat is not mirrored.
 - The PULSE "End Live post" action ends the PULSE feed listing only. The creator must separately stop the actual broadcast in YouTube Studio or the YouTube app.
 - The video may show a waiting/offline player until YouTube starts the broadcast or if the creator ends it.
+- YouTube does not charge PULSE a streaming API fee for this embed-only approach, but creators and viewers still use internet data and YouTube controls eligibility and limits.
 
 ## Security
 
