@@ -90,6 +90,9 @@ import {
   publishPost,
   publishImageGallery,
   publishInteractivePost,
+  loadCreateDraft,
+  saveCreateDraft,
+  deleteCreateDraft,
   watchExplorePosts,
   fetchLatestExplorePosts,
   fetchPostById,
@@ -782,31 +785,58 @@ function App() {
 
   useEffect(() => {
     if (!user?.uid) return;
+    let cancelled = false;
     setCreateDraftOwnerUid(null);
-    try {
-      const saved = window.localStorage.getItem('pulse-create-draft-' + user.uid);
-      if (!saved) { setCreateDraftOwnerUid(user.uid); return; }
-      const draft = JSON.parse(saved) as {
-        caption?: string; mode?: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
-        temporary?: boolean; pollOptions?: string[]; eventDate?: string; eventLocation?: string;
-      };
-      if (typeof draft.caption === 'string') setCreateCaption(draft.caption);
-      if (draft.mode) setCreateMode(draft.mode);
-      if (typeof draft.temporary === 'boolean') setCreateTemporary(draft.temporary);
-      if (Array.isArray(draft.pollOptions)) setPollOptions(draft.pollOptions.slice(0, 4));
-      if (typeof draft.eventDate === 'string') setEventDate(draft.eventDate);
-      if (typeof draft.eventLocation === 'string') setEventLocation(draft.eventLocation);
-    } catch { /* An invalid draft is ignored rather than blocking the app. */ }
-    setCreateDraftOwnerUid(user.uid);
+    void (async () => {
+      try {
+        const cloudDraft = await loadCreateDraft(user.uid);
+        if (cancelled) return;
+        let draft = cloudDraft;
+        if (!draft) {
+          // One-time migration from the former device-only draft.
+          const local = window.localStorage.getItem('pulse-create-draft-' + user.uid);
+          if (local) {
+            try {
+              const parsed = JSON.parse(local) as Partial<Parameters<typeof saveCreateDraft>[1]>;
+              await saveCreateDraft(user.uid, parsed);
+              draft = await loadCreateDraft(user.uid);
+              void deleteCreateDraft(user.uid).catch(error => console.warn('[PULSE draft] Published draft cleanup failed.', error));
+      window.localStorage.removeItem('pulse-create-draft-' + user.uid);
+            } catch { /* Invalid legacy data is ignored; the cloud draft remains authoritative. */ }
+          }
+        }
+        if (cancelled) return;
+        if (draft) {
+          setCreateCaption(draft.caption);
+          setCreateMode(draft.mode);
+          setCreateTemporary(draft.temporary);
+          setPollOptions(draft.pollOptions);
+          setPollDurationHours(draft.pollDurationHours);
+          setEventDate(draft.eventDate);
+          setEventLocation(draft.eventLocation);
+          setCreateCardStyle(draft.cardStyle);
+          setCreateLocationTag(draft.locationTag);
+        }
+      } catch (error) {
+        if (!cancelled) setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be loaded.');
+      } finally {
+        if (!cancelled) setCreateDraftOwnerUid(user.uid);
+      }
+    })();
+    return () => { cancelled = true; };
   }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid || createDraftOwnerUid !== user.uid) return;
-    window.localStorage.setItem('pulse-create-draft-' + user.uid, JSON.stringify({
-      caption: createCaption, mode: createMode, temporary: createTemporary,
-      pollOptions, eventDate, eventLocation,
-    }));
-  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
+    const timer = window.setTimeout(() => {
+      void saveCreateDraft(user.uid, {
+        caption: createCaption, mode: createMode, temporary: createTemporary,
+        pollOptions, pollDurationHours, eventDate, eventLocation,
+        cardStyle: createCardStyle, locationTag: createLocationTag,
+      }).catch(error => setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be saved.'));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, pollDurationHours, eventDate, eventLocation, createCardStyle, createLocationTag]);
 
   useEffect(() => {
     if (appearanceOpen) return;
