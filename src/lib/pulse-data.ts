@@ -2309,7 +2309,7 @@ export async function publishImageGallery(
   };
   try {
     const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
-    await notifyTaggedMembers(uid, createdPost.id, taggedMembers, value);
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
   } catch (error) {
     const firebaseError = error as { code?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
@@ -2406,7 +2406,7 @@ export async function publishPost(
 
   try {
     const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
-    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
+    await notifyTaggedMembers(uid, createdPost.id, taggedMembers, value);
   } catch (error) {
     const firebaseError = error as { code?: string; message?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
