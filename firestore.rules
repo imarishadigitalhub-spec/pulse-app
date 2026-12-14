@@ -347,6 +347,44 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
 
+
+      // Create drafts are private, owner-scoped metadata. Media binaries are
+      // never stored in this document; only validated media references may be added
+      // after a dedicated private draft-media workflow exists.
+      match /createDrafts/{draftId} {
+        function validCreateDraft(data) {
+          return data.keys().hasOnly([
+            'ownerUid', 'caption', 'mode', 'temporary', 'pollOptions',
+            'pollDurationHours', 'eventDate', 'eventLocation',
+            'cardStyle', 'locationTag', 'updatedAt'
+          ])
+          && data.keys().hasAll([
+            'ownerUid', 'caption', 'mode', 'temporary', 'pollOptions',
+            'pollDurationHours', 'eventDate', 'eventLocation',
+            'cardStyle', 'locationTag', 'updatedAt'
+          ])
+          && data.ownerUid == uid
+          && data.caption is string && data.caption.size() <= 2200
+          && data.mode in ['post', 'story', 'video', 'poll', 'event', 'live']
+          && data.temporary is bool
+          && data.pollOptions is list && data.pollOptions.size() <= 4
+          && data.pollDurationHours in [1, 24, 72, 168]
+          && data.eventDate is string && data.eventDate.size() <= 32
+          && data.eventLocation is string && data.eventLocation.size() <= 120
+          && data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']
+          && data.locationTag is string && data.locationTag.size() <= 120
+          && data.updatedAt is timestamp;
+        }
+
+        allow read: if isOwner(uid) && draftId == 'current';
+        allow create: if isOwner(uid) && draftId == 'current'
+          && validCreateDraft(request.resource.data);
+        allow update: if isOwner(uid) && draftId == 'current'
+          && validCreateDraft(request.resource.data)
+          && request.resource.data.ownerUid == resource.data.ownerUid;
+        allow delete: if isOwner(uid) && draftId == 'current';
+      }
+
       match /blockedUsers/{blockedUid} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid)
