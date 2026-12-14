@@ -12,14 +12,15 @@ export default function LivePostPlayer({ liveProvider = 'cloudflare', liveInputU
   const [status, setStatus] = useState<'checking' | 'live' | 'offline'>('checking');
 
   useEffect(() => {
-    if (liveProvider === 'youtube' || !liveInputUid) {
+    const inputUid = liveInputUid;
+    if (liveProvider === 'youtube' || !inputUid) {
       setStatus('live');
       return;
     }
     let active = true;
     async function refreshStatus() {
       try {
-        const result = await getLiveInputStatus(liveInputUid);
+        const result = await getLiveInputStatus(inputUid);
         if (active) setStatus(result.live ? 'live' : 'offline');
       } catch {
         if (active) setStatus('offline');
