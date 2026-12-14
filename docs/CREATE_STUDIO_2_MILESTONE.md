@@ -1,0 +1,55 @@
+# PULSE Create Studio 2.0 — Consolidated Milestone
+
+**Branch:** `feature/create-studio-2-consolidated-milestone`  
+**Target:** `main` (only after review and acceptance)  
+**Release policy:** no production deployment until the full milestone passes security, rules, typecheck, and end-to-end checks.
+
+## Product direction
+
+Replace the boxed Create experience with an edge-to-edge, immersive creative studio. Keep the existing PULSE five-tab shell (Chats, Explore, Create, Activity, Profile), existing publishing identity model, and established feed publishing engine. Do not introduce fake controls or pretend a provider-backed capability is live.
+
+## Workstreams
+
+### 1. Create Studio visual foundation
+- [x] Replace the six boxed format tiles with a horizontally scrollable, icon-led, underline-selected format rail.
+- [x] Remove heavy card framing from the editor and preview surfaces; use an open canvas and responsive layout.
+- [x] Keep Live visibly unavailable until a real streaming integration is configured.
+- [ ] Refactor legacy Create CSS into one canonical section and remove conflicting historical overrides.
+- [ ] Validate light/dark themes, keyboard focus, reduced motion, touch targets, and narrow mobile layouts.
+
+### 2. Secure cloud drafts
+- [ ] Move draft metadata from device-only localStorage to authenticated per-user Firestore documents.
+- [ ] Support autosave, draft listing, restore, rename, delete, and cross-device continuity.
+- [ ] Preserve format, caption, poll/event fields, audience settings, tags, media references, and publishing identity.
+- [ ] Store media only through a private draft-media workflow; never serialize browser File objects or expose unsigned upload credentials.
+- [ ] Add owner-only Firestore/Storage rules and positive/negative emulator tests.
+
+### 3. Scheduled publishing
+- [ ] Add a validated scheduled-post data contract and draft/scheduled/publishing/published/failed/cancelled states.
+- [ ] Add trusted server-side scheduling and publication processing (Cloudflare Worker/Queues or equivalent supported runtime).
+- [ ] Make processing idempotent, retryable, observable, and safe against duplicate posts.
+- [ ] Add edit, reschedule, cancel, timezone display, and failure recovery.
+- [ ] Never rely on a browser tab or client timer to publish scheduled content.
+
+### 4. Structured tagging
+- [ ] Add structured tagged-member references to posts, with bounded list size and canonical member IDs.
+- [ ] Add member lookup/selection, remove controls, privacy/notification preferences, and consent-aware notifications.
+- [ ] Validate tags server-side/rules-side; prevent forged identities and notification spam.
+- [ ] Add tag rendering, profile navigation, and mention notification tests.
+
+### 5. Real Live streaming
+- [ ] Select and configure a real streaming provider after evaluating latency, cost, moderation, recording, and Kenya availability.
+- [ ] Keep provider secrets server-side; issue short-lived, user-scoped stream credentials.
+- [ ] Implement preflight camera/microphone permissions, stream creation, viewer playback, lifecycle state, moderation, and cleanup.
+- [ ] Add quotas, abuse controls, reporting, and operational monitoring.
+- [ ] Keep the current Live entry as an honest Coming Soon state until end-to-end provider tests pass.
+
+### 6. Release certification
+- [ ] Firestore and Storage emulator tests for ownership, role access, malformed data, cross-user reads/writes, and abuse cases.
+- [ ] Typecheck/build, browser E2E, mobile/desktop responsive tests, accessibility and reduced-motion checks.
+- [ ] Regression test Chats, Explore, Stories, Activity, Profile, organizations, and existing post publishing.
+- [ ] Review deployment configuration and secrets; no production release from this feature branch.
+
+## Acceptance gate
+
+The milestone is complete only when each workstream is implemented (not merely represented in the UI), rules and tests pass, existing PULSE areas remain intact, and a reviewer can verify the feature branch in a preview deployment. The Live feature must remain disabled if provider credentials or production playback are not ready.
