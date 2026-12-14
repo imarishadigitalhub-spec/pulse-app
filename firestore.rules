@@ -39,12 +39,12 @@ service cloud.firestore {
           || (data.postType == 'video' && data.mediaType.matches('video/.*'))
         )
         && data.createdAt is timestamp
-        && validTaggedMembers(data)
+        && validTaggedUids(data)
         && (!data.keys().hasAny(['expiresAt']) || data.expiresAt == null || data.expiresAt is timestamp)
         && data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
-          'createdAt', 'expiresAt', 'taggedMembers'
+          'createdAt', 'expiresAt', 'taggedMemberUids'
         ]);
     }
 
@@ -81,43 +81,72 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
     }
 
-    // Tagged members must be canonical, discoverable profiles; no client-invented labels.
-    function validTaggedMember(data, index) {
+    // Posts store member UIDs only. Profile labels are resolved from publicProfiles on read.
+    // Keeping the post rule to scalar checks avoids exceeding Firestore's 10-get rule limit.
+    function validTaggedUid(data, index) {
+      return data.taggedMemberUids.size() <= index
+        || (
+          data.taggedMemberUids[index] is string
+          && data.taggedMemberUids[index].size() > 0
+          && data.taggedMemberUids[index].size() <= 128
+          && data.taggedMemberUids[index] != request.auth.uid
+        );
+    }
+
+    function validTaggedUids(data) {
+      return !data.keys().hasAny(['taggedMemberUids'])
+        || (
+          data.taggedMemberUids is list
+          && data.taggedMemberUids.size() <= 10
+          && validTaggedUid(data, 0)
+          && validTaggedUid(data, 1)
+          && validTaggedUid(data, 2)
+          && validTaggedUid(data, 3)
+          && validTaggedUid(data, 4)
+          && validTaggedUid(data, 5)
+          && validTaggedUid(data, 6)
+          && validTaggedUid(data, 7)
+          && validTaggedUid(data, 8)
+          && validTaggedUid(data, 9)
+        );
+    }
+
+    // Cloud drafts are private to their owner, so validate shape and bounds without
+    // doing a public-profile document lookup for every stored draft chip.
+    function validDraftTaggedMember(data, index) {
       return data.taggedMembers.size() <= index
         || (
           data.taggedMembers[index] is map
           && data.taggedMembers[index].keys().hasOnly(['uid', 'username', 'displayName'])
           && data.taggedMembers[index].keys().hasAll(['uid', 'username', 'displayName'])
           && data.taggedMembers[index].uid is string
+          && data.taggedMembers[index].uid.size() > 0
+          && data.taggedMembers[index].uid.size() <= 128
+          && data.taggedMembers[index].uid != request.auth.uid
           && data.taggedMembers[index].username is string
-          && data.taggedMembers[index].username.matches('^[a-z0-9._]{3,30}$')
+          && data.taggedMembers[index].username.size() >= 3
+          && data.taggedMembers[index].username.size() <= 30
           && data.taggedMembers[index].displayName is string
           && data.taggedMembers[index].displayName.size() > 0
           && data.taggedMembers[index].displayName.size() <= 80
-          && data.taggedMembers[index].uid != request.auth.uid
-          && exists(/databases/$(database)/documents/publicProfiles/$(data.taggedMembers[index].uid))
-          && get(/databases/$(database)/documents/publicProfiles/$(data.taggedMembers[index].uid)).data.discoverable == true
-          && get(/databases/$(database)/documents/publicProfiles/$(data.taggedMembers[index].uid)).data.username == data.taggedMembers[index].username
-          && get(/databases/$(database)/documents/publicProfiles/$(data.taggedMembers[index].uid)).data.displayName == data.taggedMembers[index].displayName
-          && !isBlockedBetween(request.auth.uid, data.taggedMembers[index].uid)
         );
     }
 
-    function validTaggedMembers(data) {
+    function validDraftTaggedMembers(data) {
       return !data.keys().hasAny(['taggedMembers'])
         || (
           data.taggedMembers is list
           && data.taggedMembers.size() <= 10
-          && validTaggedMember(data, 0)
-          && validTaggedMember(data, 1)
-          && validTaggedMember(data, 2)
-          && validTaggedMember(data, 3)
-          && validTaggedMember(data, 4)
-          && validTaggedMember(data, 5)
-          && validTaggedMember(data, 6)
-          && validTaggedMember(data, 7)
-          && validTaggedMember(data, 8)
-          && validTaggedMember(data, 9)
+          && validDraftTaggedMember(data, 0)
+          && validDraftTaggedMember(data, 1)
+          && validDraftTaggedMember(data, 2)
+          && validDraftTaggedMember(data, 3)
+          && validDraftTaggedMember(data, 4)
+          && validDraftTaggedMember(data, 5)
+          && validDraftTaggedMember(data, 6)
+          && validDraftTaggedMember(data, 7)
+          && validDraftTaggedMember(data, 8)
+          && validDraftTaggedMember(data, 9)
         );
     }
     function directMessagesAllowed(participants) {
@@ -699,11 +728,9 @@ service cloud.firestore {
                 && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.discoverable == true
                 && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.username == request.resource.data.mentionUsername
                 && !isBlockedBetween(request.auth.uid, request.resource.data.recipientUid)
-                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.taggedMembers.hasAny([{
-                  'uid': request.resource.data.recipientUid,
-                  'username': request.resource.data.mentionUsername,
-                  'displayName': get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.displayName
-                }])
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.taggedMemberUids.hasAny([
+                  request.resource.data.recipientUid
+                ])
               )
               || (
                 request.resource.data.type == 'comment_like'
@@ -977,7 +1004,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'liveInputUid', 'liveEmbedUrl',
-          'liveStatus', 'createdAt', 'taggedMembers'
+          'liveStatus', 'createdAt', 'taggedMemberUids'
         ]);
     }
     // Published posts are visible to authenticated PULSE members.
@@ -1013,7 +1040,7 @@ service cloud.firestore {
         && request.resource.data.authorPhotoURL is string
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 2200
-        && validTaggedMembers(request.resource.data)
+        && validTaggedUids(request.resource.data)
         && (!request.resource.data.keys().hasAny(['cardStyle']) || (request.resource.data.postType == 'text' && request.resource.data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']))
         && (!request.resource.data.keys().hasAny(['locationTag']) || (request.resource.data.postType == 'text' && request.resource.data.locationTag is string && request.resource.data.locationTag.size() <= 120))
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
@@ -1140,7 +1167,7 @@ service cloud.firestore {
           'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
           'quotedCaption', 'createdAt', 'expiresAt', 'cardStyle', 'locationTag',
-          'organizationId', 'publisherType', 'publishedByUid', 'taggedMembers'
+          'organizationId', 'publisherType', 'publishedByUid', 'taggedMemberUids'
         ]);
 
       // A creator may only end their own active Live post; other editing remains disabled.
