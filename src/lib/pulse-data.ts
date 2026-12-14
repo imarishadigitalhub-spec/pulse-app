@@ -1024,6 +1024,7 @@ export type PulseReadReceipt = {
 
 export type PulsePost = {
   id: string;
+  taggedMembers?: PulseTaggedMember[];
   ownerUid: string;
   authorName: string;
   authorUsername: string;
