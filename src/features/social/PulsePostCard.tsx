@@ -221,6 +221,20 @@ export default function PulsePostCard({
             ))}
           </div>
         )}
+        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl && (
+          <div className="pulse-live-post-player">
+            <iframe
+              src={post.liveEmbedUrl}
+              title={post.caption || 'PULSE live broadcast'}
+              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          </div>
+        )}
+        {post.postType === 'live' && post.liveStatus === 'ended' && (
+          <div className="pulse-live-post-ended"><Radio size={16} /> This live broadcast has ended.</div>
+        )}
         {firstLink && <LinkPreview url={firstLink} />}
         {post.quotedPostId && (
           <div className="pulse-quoted-post">
