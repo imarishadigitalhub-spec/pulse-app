@@ -1446,11 +1446,18 @@ test('scheduled text posts are private, time-bounded, and owner-cancellable only
     postType: 'text',
     scheduleAt: new Date(Date.now() + 10 * 60 * 1000),
     status: 'scheduled',
+    taggedMemberUids: ['bob'],
     createdAt: new Date(),
     updatedAt: new Date(),
   };
   const aliceJob = aliceDb.doc('scheduledPosts/scheduled-alice');
   await assertSucceeds(aliceJob.set(scheduled));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-tag-self').set({
+    ...scheduled, taggedMemberUids: ['alice'],
+  }));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-tag-overflow').set({
+    ...scheduled, taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
+  }));
   await assertSucceeds(aliceJob.get());
   await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').get());
   await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').update({
