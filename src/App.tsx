@@ -4650,7 +4650,7 @@ function App() {
                         <input
                           type="datetime-local"
                           value={createScheduleAt}
-                          min={new Date(Date.now() + 5 * 60 * 1000).toISOString().slice(0, 16)}
+                          min={new Date(Date.now() + 5 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
                           onChange={event => setCreateScheduleAt(event.target.value)}
                         />
                         <small>Choose a time at least five minutes from now. Scheduling supports text-only posts in this first release.</small>
@@ -4683,23 +4683,6 @@ function App() {
                 <span className="pulse-create-hint">Your unfinished text, poll and event details sync to your private PULSE cloud draft.</span>
               </div>
               </div>
-              {scheduledPosts.some(item => item.status === 'scheduled') && (
-                <section className="pulse-scheduled-posts" aria-label="Scheduled posts">
-                  <div className="pulse-create-panel-heading">UPCOMING POSTS</div>
-                  {scheduledPosts.filter(item => item.status === 'scheduled').map(item => (
-                    <div className="pulse-scheduled-post-row" key={item.id}>
-                      <div>
-                        <strong>{item.caption}</strong>
-                        <small>{item.scheduleAt?.toDate ? item.scheduleAt.toDate().toLocaleString() : 'Scheduled'}</small>
-                      </div>
-                      <button type="button" onClick={() => {
-                        if (!user) return;
-                        void cancelScheduledPost(user.uid, item.id).catch(error => setPublishError(error instanceof Error ? error.message : 'This scheduled post could not be cancelled.'));
-                      }}>Cancel</button>
-                    </div>
-                  ))}
-                </section>
-              )}
               <aside className="pulse-create-preview-column" aria-label="Post preview and creator tools">
                 <section className="pulse-create-preview-panel">
                   <div className="pulse-create-panel-heading"><span>LIVE PREVIEW</span><span className="pulse-create-preview-dot" /> Preview</div>
@@ -4737,6 +4720,23 @@ function App() {
                 </section>
               </aside>
               </div>
+              {scheduledPosts.some(item => item.status === 'scheduled') && (
+                <section className="pulse-scheduled-posts" aria-label="Scheduled posts">
+                  <div className="pulse-create-panel-heading">UPCOMING POSTS</div>
+                  {scheduledPosts.filter(item => item.status === 'scheduled').map(item => (
+                    <div className="pulse-scheduled-post-row" key={item.id}>
+                      <div>
+                        <strong>{item.caption}</strong>
+                        <small>{item.scheduleAt?.toDate ? item.scheduleAt.toDate().toLocaleString() : 'Scheduled'}</small>
+                      </div>
+                      <button type="button" onClick={() => {
+                        if (!user) return;
+                        void cancelScheduledPost(user.uid, item.id).catch(error => setPublishError(error instanceof Error ? error.message : 'This scheduled post could not be cancelled.'));
+                      }}>Cancel</button>
+                    </div>
+                  ))}
+                </section>
+              )}
             )}
           </section>
         )}
