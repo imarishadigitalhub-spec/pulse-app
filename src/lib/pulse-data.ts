@@ -1050,6 +1050,10 @@ export type PulsePost = {
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
   taggedMembers?: PulseTaggedMember[];
+  liveInputUid?: string;
+  liveEmbedUrl?: string;
+  liveStatus?: 'live' | 'ended';
+  endedAt?: unknown;
   organizationId?: string;
   publisherType?: 'organization';
   publishedByUid?: string;
@@ -2771,4 +2775,44 @@ export async function removeProfileCover(uid: string): Promise<void> {
     updatedAt: serverTimestamp(),
   });
   if (oldPath) await deletePublicMedia(oldPath);
+}
+
+export async function publishLivePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  liveInputUid: string,
+  liveEmbedUrl: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before starting a live post.');
+  const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (!value || value.length > 2200) throw new Error('Add a title or description of up to 2,200 characters.');
+  if (!/^[a-f0-9]{32}$/i.test(liveInputUid)) throw new Error('The Live session ID is invalid.');
+  let embed: URL;
+  try { embed = new URL(liveEmbedUrl); } catch { throw new Error('The Live playback address is invalid.'); }
+  if (embed.protocol !== 'https:' || !/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(embed.hostname) || embed.pathname !== '/' + liveInputUid + '/iframe') {
+    throw new Error('The Live playback address did not come from the configured streaming provider.');
+  }
+  const created = await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: value,
+    postType: 'live',
+    liveInputUid,
+    liveEmbedUrl: embed.toString(),
+    liveStatus: 'live',
+    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
+    createdAt: serverTimestamp(),
+  });
+  await notifyTaggedMembers(uid, created.id, normalizedTags, value);
+  return created.id;
+}
+
+export async function endLivePost(uid: string, postId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before ending your live post.');
+  await updateDoc(doc(database(), 'posts', postId), { liveStatus: 'ended', endedAt: serverTimestamp() });
 }
