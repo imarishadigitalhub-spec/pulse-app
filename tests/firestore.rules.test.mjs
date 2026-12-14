@@ -1534,3 +1534,34 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
     relationshipId: 'forged-mention',
   }));
 });
+
+
+test('Live posts validate provider playback addresses and only the creator can end them', async () => {
+  const livePost = {
+    ownerUid: 'alice',
+    authorName: 'Alice Member',
+    authorUsername: 'alice.member',
+    authorPhotoURL: '',
+    caption: 'Community town hall',
+    postType: 'live',
+    liveInputUid: '0123456789abcdef0123456789abcdef',
+    liveEmbedUrl: 'https://customer-test.cloudflarestream.com/0123456789abcdef0123456789abcdef/iframe',
+    liveStatus: 'live',
+    createdAt: new Date(),
+  };
+  const liveRef = aliceDb.doc('posts/live-townhall');
+  await assertSucceeds(liveRef.set(livePost));
+  await assertFails(aliceDb.doc('posts/forged-live').set({
+    ...livePost,
+    liveEmbedUrl: 'https://attacker.example/stream/iframe',
+  }));
+  await assertFails(bobDb.doc('posts/live-townhall').update({
+    liveStatus: 'ended',
+    endedAt: new Date(),
+  }));
+  await assertSucceeds(liveRef.update({
+    liveStatus: 'ended',
+    endedAt: new Date(),
+  }));
+  await assertFails(liveRef.update({ caption: 'Attempted edit' }));
+});
