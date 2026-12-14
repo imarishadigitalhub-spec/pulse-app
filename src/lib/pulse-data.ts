@@ -1079,6 +1079,10 @@ export type PulseScheduledPost = {
   authorUsername: string;
   authorPhotoURL: string;
   caption: string;
+  postType: 'text' | 'image' | 'video';
+  mediaURL?: string;
+  mediaPath?: string;
+  mediaType?: string;
   scheduleAt: Timestamp;
   status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
   taggedMemberUids?: string[];
@@ -1128,6 +1132,58 @@ export async function scheduleTextPost(
   return created.id;
 }
 
+export async function scheduleMediaPost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  file: File,
+  scheduleAt: Date,
+  taggedMembers: PulseTaggedMember[] = [],
+  onProgress?: (percentage: number) => void,
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before scheduling a post.');
+  }
+  const text = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (text.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
+  if (!(scheduleAt instanceof Date) || !Number.isFinite(scheduleAt.getTime())) throw new Error('Choose a valid publication date and time.');
+  const now = Date.now();
+  if (scheduleAt.getTime() < now + 5 * 60 * 1000) throw new Error('Schedule a post at least five minutes in the future.');
+  if (scheduleAt.getTime() > now + 90 * 24 * 60 * 60 * 1000) throw new Error('Posts can be scheduled up to 90 days ahead.');
+  const contentType = publicMediaContentType(file);
+  const postType = contentType.startsWith('image/') ? 'image' : contentType.startsWith('video/') ? 'video' : null;
+  if (!postType) throw new Error('Scheduled media posts support JPG, PNG, WebP, GIF, MP4, MOV and WebM files.');
+  if (postType === 'image' && file.size > 20 * 1024 * 1024) throw new Error('Images must be 20 MB or smaller.');
+  if (postType === 'video' && file.size > 95 * 1024 * 1024) throw new Error('Videos must be 95 MB or smaller.');
+  const uploaded = await uploadPublicMedia(uid, file, 'postMedia', onProgress);
+  if (!uploaded.path.startsWith('postMedia/' + uid + '/')) {
+    await deletePublicMedia(uploaded.path).catch(() => undefined);
+    throw new Error('The uploaded media path did not belong to your account.');
+  }
+  try {
+    const created = await addDoc(collection(database(), 'scheduledPosts'), {
+      ownerUid: uid,
+      authorName: (author.displayName || 'PULSE member').slice(0, 80),
+      authorUsername: (author.username || '').slice(0, 30),
+      authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+      caption: text,
+      postType,
+      mediaURL: uploaded.url,
+      mediaPath: uploaded.path,
+      mediaType: contentType,
+      ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+      scheduleAt: Timestamp.fromDate(scheduleAt),
+      status: 'scheduled',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return created.id;
+  } catch (error) {
+    await deletePublicMedia(uploaded.path).catch(() => undefined);
+    throw error;
+  }
+}
 export function watchScheduledPosts(
   uid: string,
   callback: (items: PulseScheduledPost[]) => void,
@@ -1151,7 +1207,7 @@ export async function cancelScheduledPost(uid: string, scheduledPostId: string):
     throw new Error('Sign in again before cancelling a scheduled post.');
   }
   const reference = doc(database(), 'scheduledPosts', scheduledPostId);
-  await runTransaction(database(), async transaction => {
+  const mediaPath = await runTransaction(database(), async transaction => {
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists() || snapshot.data().ownerUid !== uid) {
       throw new Error('This scheduled post is not available in your account.');
@@ -1160,6 +1216,10 @@ export async function cancelScheduledPost(uid: string, scheduledPostId: string):
       throw new Error('Only posts that are still scheduled can be cancelled.');
     }
     transaction.update(reference, { status: 'cancelled', updatedAt: serverTimestamp() });
+    return typeof snapshot.data().mediaPath === 'string' ? snapshot.data().mediaPath : null;
+  });
+  if (mediaPath) await deletePublicMedia(mediaPath).catch(error => {
+    console.warn('[PULSE scheduler] Cancelled media cleanup failed.', error);
   });
 }
 
