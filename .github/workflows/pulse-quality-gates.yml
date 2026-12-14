@@ -36,8 +36,8 @@ jobs:
         run: npm run build
       - name: Firestore rules emulator tests
         run: npm run test:rules
-      - name: Storage rules tests
-        run: npm run test:storage
+      - name: Storage rules emulator tests
+        run: npx firebase-tools emulators:exec --only firestore,storage --project demo-pulse-storage-rules "npm run test:storage"
       - name: Validate scheduled Worker syntax
         run: node --check workers/scheduler/index.js
       - name: Validate Live Pages Function syntax
