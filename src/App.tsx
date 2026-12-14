@@ -4577,7 +4577,7 @@ function App() {
                     <input
                       id="pulse-create-tag-query"
                       value={createTagQuery}
-                      onChange={event => setCreateTagQuery(event.target.value.replace(/\\s/g, ''))}
+                      onChange={event => setCreateTagQuery(event.target.value.replace(/\s/g, ''))}
                       onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addCreateTag(); } }}
                       maxLength={31}
                       placeholder="Enter a PULSE username"
