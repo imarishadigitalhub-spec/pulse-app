@@ -211,6 +211,16 @@ export default function PulsePostCard({
             </p>
           </div>
         )}
+        {post.taggedMembers && post.taggedMembers.length > 0 && (
+          <div className="pulse-post-tagged-members" aria-label="Tagged members">
+            <span>With</span>
+            {post.taggedMembers.map(member => (
+              <button key={member.uid} type="button" onClick={() => onMention(member.username)}>
+                @{member.username}
+              </button>
+            ))}
+          </div>
+        )}
         {firstLink && <LinkPreview url={firstLink} />}
         {post.quotedPostId && (
           <div className="pulse-quoted-post">
