@@ -1466,62 +1466,32 @@ test('scheduled text posts are private, time-bounded, and owner-cancellable only
 });
 
 
-test('tagged posts validate canonical discoverable profiles and authorize mention notifications', async () => {
+test('tagged posts validate UID bounds and authorize mention notifications', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('publicProfiles/bob').set({
-      uid: 'bob',
-      displayName: 'Bob Member',
-      username: 'bob.member',
-      discoverable: true,
-      bio: '',
+      uid: 'bob', displayName: 'Bob Member', username: 'bob.member', discoverable: true, bio: '',
     });
   });
-
   const post = {
-    ownerUid: 'alice',
-    authorName: 'Alice Member',
-    authorUsername: 'alice.member',
-    authorPhotoURL: '',
-    caption: 'Community update',
-    postType: 'text',
-    createdAt: new Date(),
-    expiresAt: null,
-    taggedMemberUids: ['bob'],
+    ownerUid: 'alice', authorName: 'Alice Member', authorUsername: 'alice.member',
+    authorPhotoURL: '', caption: 'Community update', postType: 'text',
+    createdAt: new Date(), expiresAt: null, taggedMemberUids: ['bob'],
   };
   await assertSucceeds(aliceDb.doc('posts/tagged-post').set(post));
   await assertFails(aliceDb.doc('posts/self-tag').set({ ...post, taggedMemberUids: ['alice'] }));
   await assertFails(aliceDb.doc('posts/too-many-tags').set({
-    ...post,
-    taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
+    ...post, taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
   }));
   await assertSucceeds(aliceDb.doc('posts/unknown-tag').set({ ...post, taggedMemberUids: ['outsider'] }));
-  await env.withSecurityRulesDisabled(async context => {
-    await context.firestore().doc('users/bob/blockedUsers/alice').set({
-      blockedUid: 'alice', createdAt: new Date(),
-    });
-  });
-  await assertSucceeds(aliceDb.doc('posts/blocked-tag').set(post));
-  await assertFails(aliceDb.doc('notifications/blocked-tag_bob_mention').set({
-    ...mention,
-    postId: 'blocked-tag',
-    relationshipId: 'blocked-tag_bob_mention',
-  }));
 
-
+  const mention = {
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention', postId: 'tagged-post',
+    mentionUsername: 'bob.member', previewText: 'Community update',
+    relationshipId: 'tagged-post_bob_mention', createdAt: new Date(), readAt: null,
+  };
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('users/bob/settings/notifications').set({ mentions: false });
   });
-  const mention = {
-    recipientUid: 'bob',
-    actorUid: 'alice',
-    type: 'mention',
-    postId: 'tagged-post',
-    mentionUsername: 'bob.member',
-    previewText: 'Community update',
-    relationshipId: 'tagged-post_bob_mention',
-    createdAt: new Date(),
-    readAt: null,
-  };
   await assertFails(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('users/bob/settings/notifications').delete();
@@ -1529,17 +1499,20 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
   await assertSucceeds(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
   await assertFails(outsiderDb.doc('notifications/tagged-post_bob_mention').get());
   await assertFails(aliceDb.doc('notifications/outsider-mention').set({
-    ...mention,
-    recipientUid: 'outsider',
-    mentionUsername: 'outsider',
-    relationshipId: 'outsider-mention',
+    ...mention, recipientUid: 'outsider', mentionUsername: 'outsider', relationshipId: 'outsider-mention',
   }));
   await assertFails(aliceDb.doc('notifications/forged-mention').set({
-    ...mention,
-    relationshipId: 'forged-mention',
+    ...mention, relationshipId: 'forged-mention',
+  }));
+
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/blockedUsers/alice').set({ blockedUid: 'alice', createdAt: new Date() });
+  });
+  await assertSucceeds(aliceDb.doc('posts/blocked-tag').set(post));
+  await assertFails(aliceDb.doc('notifications/blocked-tag_bob_mention').set({
+    ...mention, postId: 'blocked-tag', relationshipId: 'blocked-tag_bob_mention',
   }));
 });
-
 
 test('Live posts validate provider playback addresses and only the creator can end them', async () => {
   const livePost = {
