@@ -2820,7 +2820,7 @@ function App() {
           name: selectedPublisherOrganization.name,
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
-        } : undefined);
+        } : undefined, createTaggedMembers);
       } else {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
@@ -2850,7 +2850,6 @@ function App() {
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
         } : undefined,
-            createTaggedMembers,
           );
         }
       }
