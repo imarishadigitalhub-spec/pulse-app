@@ -18,11 +18,11 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 - [ ] Validate light/dark themes, keyboard focus, reduced motion, touch targets, and narrow mobile layouts.
 
 ### 2. Secure cloud drafts
-- [ ] Move draft metadata from device-only localStorage to authenticated per-user Firestore documents.
+- [x] Move draft metadata from device-only localStorage to authenticated per-user Firestore documents, with one-time migration from existing device drafts.
 - [ ] Support autosave, draft listing, restore, rename, delete, and cross-device continuity.
-- [ ] Preserve format, caption, poll/event fields, audience settings, tags, media references, and publishing identity.
+- [ ] Extend the cloud draft contract with audience settings, structured tags, and private draft-media references as those workstreams land.
 - [ ] Store media only through a private draft-media workflow; never serialize browser File objects or expose unsigned upload credentials.
-- [ ] Add owner-only Firestore/Storage rules and positive/negative emulator tests.
+- [x] Add owner-only Firestore rules and positive/negative emulator test coverage for draft ownership.
 
 ### 3. Scheduled publishing
 - [ ] Add a validated scheduled-post data contract and draft/scheduled/publishing/published/failed/cancelled states.
