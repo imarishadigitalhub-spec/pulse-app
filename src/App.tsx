@@ -93,6 +93,10 @@ import {
   loadCreateDraft,
   saveCreateDraft,
   deleteCreateDraft,
+  scheduleTextPost,
+  cancelScheduledPost,
+  watchScheduledPosts,
+  type PulseScheduledPost,
   watchExplorePosts,
   fetchLatestExplorePosts,
   fetchPostById,
@@ -768,6 +772,9 @@ function App() {
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
+  const [createScheduleEnabled, setCreateScheduleEnabled] = useState(false);
+  const [createScheduleAt, setCreateScheduleAt] = useState('');
+  const [scheduledPosts, setScheduledPosts] = useState<PulseScheduledPost[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
   useEffect(() => {
@@ -801,8 +808,7 @@ function App() {
               const parsed = JSON.parse(local) as Partial<Parameters<typeof saveCreateDraft>[1]>;
               await saveCreateDraft(user.uid, parsed);
               draft = await loadCreateDraft(user.uid);
-              void deleteCreateDraft(user.uid).catch(error => console.warn('[PULSE draft] Published draft cleanup failed.', error));
-      window.localStorage.removeItem('pulse-create-draft-' + user.uid);
+              window.localStorage.removeItem('pulse-create-draft-' + user.uid);
             } catch { /* Invalid legacy data is ignored; the cloud draft remains authoritative. */ }
           }
         }
@@ -826,6 +832,13 @@ function App() {
       }
     })();
     return () => { cancelled = true; };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) { setScheduledPosts([]); return; }
+    return watchScheduledPosts(user.uid, setScheduledPosts, error => {
+      setPublishError(error.message || 'Scheduled posts could not be loaded.');
+    });
   }, [user?.uid]);
 
   useEffect(() => {
@@ -2730,7 +2743,22 @@ function App() {
 
     try {
       const author = {
-        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        displayName: profile?.displayName || user.displayName || 'PULSE member',      if (createScheduleEnabled) {
+        if (createMode !== 'post' || createFile || createImageFiles.length > 0 || createTemporary) {
+          throw new Error('Scheduling currently supports standard text posts only. Remove media and temporary-post settings to schedule.');
+        }
+        if (!createScheduleAt) throw new Error('Choose when this post should be published.');
+        await scheduleTextPost(user.uid, author, createCaption, new Date(createScheduleAt));
+        setCreateCaption('');
+        setCreateScheduleEnabled(false);
+        setCreateScheduleAt('');
+        setCreateCardStyle('default');
+        setCreateLocationTag('');
+        setPublishError('');
+        return;
+      }
+
+
         username: profile?.username || '',
         photoURL: profile?.photoURL || user.photoURL || '',
       };
@@ -2789,6 +2817,9 @@ function App() {
       setCreateTemporary(false);
       setCreateCardStyle('default');
       setCreateLocationTag('');
+      void deleteCreateDraft(user.uid).catch(error => console.warn('[PULSE draft] Published draft cleanup failed.', error));
+      setCreateScheduleEnabled(false);
+      setCreateScheduleAt('');
       setCreateMode('post');
       setPollOptions(['', '', '', '']);
       setEventDate('');
@@ -4604,6 +4635,31 @@ function App() {
                 )}
 
                 {createMode === 'post' && (
+                  <div className="pulse-create-schedule">
+                    <label className="pulse-temporary-toggle">
+                      <input
+                        type="checkbox"
+                        checked={createScheduleEnabled}
+                        onChange={event => setCreateScheduleEnabled(event.target.checked)}
+                      />
+                      Schedule this text post
+                    </label>
+                    {createScheduleEnabled && (
+                      <label className="pulse-create-schedule-field">
+                        Publish date and time
+                        <input
+                          type="datetime-local"
+                          value={createScheduleAt}
+                          min={new Date(Date.now() + 5 * 60 * 1000).toISOString().slice(0, 16)}
+                          onChange={event => setCreateScheduleAt(event.target.value)}
+                        />
+                        <small>Choose a time at least five minutes from now. Scheduling supports text-only posts in this first release.</small>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {createMode === 'post' && (
                   <label className="pulse-temporary-toggle">
                     <input type="checkbox" checked={createTemporary} onChange={event => setCreateTemporary(event.target.checked)} />
                     Make this a temporary 24-hour post
@@ -4619,14 +4675,31 @@ function App() {
                 <button
                   type="button"
                   className="pulse-publish-button"
-                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim())) || (createScheduleEnabled && (createMode !== 'post' || !createCaption.trim() || !createScheduleAt || Boolean(createFile) || createImageFiles.length > 0 || createTemporary))}
                   onClick={() => void publishCurrentPost()}
                 >
-                  <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
+                  <PlusSquare size={18} /> {publishing ? 'Publishing…' : createScheduleEnabled ? 'Schedule post' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
                 </button>
-                <span className="pulse-create-hint">Your unfinished text, poll and event details are saved as a draft on this device.</span>
+                <span className="pulse-create-hint">Your unfinished text, poll and event details sync to your private PULSE cloud draft.</span>
               </div>
               </div>
+              {scheduledPosts.some(item => item.status === 'scheduled') && (
+                <section className="pulse-scheduled-posts" aria-label="Scheduled posts">
+                  <div className="pulse-create-panel-heading">UPCOMING POSTS</div>
+                  {scheduledPosts.filter(item => item.status === 'scheduled').map(item => (
+                    <div className="pulse-scheduled-post-row" key={item.id}>
+                      <div>
+                        <strong>{item.caption}</strong>
+                        <small>{item.scheduleAt?.toDate ? item.scheduleAt.toDate().toLocaleString() : 'Scheduled'}</small>
+                      </div>
+                      <button type="button" onClick={() => {
+                        if (!user) return;
+                        void cancelScheduledPost(user.uid, item.id).catch(error => setPublishError(error instanceof Error ? error.message : 'This scheduled post could not be cancelled.'));
+                      }}>Cancel</button>
+                    </div>
+                  ))}
+                </section>
+              )}
               <aside className="pulse-create-preview-column" aria-label="Post preview and creator tools">
                 <section className="pulse-create-preview-panel">
                   <div className="pulse-create-panel-heading"><span>LIVE PREVIEW</span><span className="pulse-create-preview-dot" /> Preview</div>
