@@ -216,8 +216,9 @@ export default function PulsePostCard({
         {post.taggedMemberUids && post.taggedMemberUids.length > 0 && (
           <PostTaggedMembers memberUids={post.taggedMemberUids} onMention={onMention} />
         )}
-        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl && post.liveInputUid && (
-          <LivePostPlayer liveInputUid={post.liveInputUid} embedUrl={post.liveEmbedUrl} />
+        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl
+          && ((post.liveProvider === 'youtube' && post.liveVideoId) || (post.liveProvider === 'cloudflare' && post.liveInputUid)) && (
+          <LivePostPlayer liveProvider={post.liveProvider} liveInputUid={post.liveInputUid} embedUrl={post.liveEmbedUrl} />
         )}
         {post.postType === 'live' && post.liveStatus === 'ended' && (
           <div className="pulse-live-post-ended"><Radio size={16} /> This live broadcast has ended.</div>
