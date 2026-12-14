@@ -138,6 +138,12 @@ export type FollowRelationship = {
   createdAt?: unknown;
 };
 
+export type PulseTaggedMember = {
+  uid: string;
+  username: string;
+  displayName: string;
+};
+
 export type PulseNotification = {
   id: string;
   recipientUid: string;
@@ -412,12 +418,73 @@ export function watchMyOrganizationInvitations(
   );
 }
 
+async function notifyTaggedMembers(
+  actorUid: string,
+  postId: string,
+  taggedMembers: PulseTaggedMember[],
+  caption: string,
+): Promise<void> {
+  if (!taggedMembers.length) return;
+  const previewText = caption.trim().slice(0, 180);
+  await Promise.all(taggedMembers.map(async member => {
+    const notificationId = postId + '_' + member.uid + '_mention';
+    try {
+      await setDoc(doc(database(), 'notifications', notificationId), {
+        recipientUid: member.uid,
+        actorUid,
+        type: 'mention',
+        postId,
+        mentionUsername: member.username,
+        previewText,
+        relationshipId: notificationId,
+        createdAt: serverTimestamp(),
+        readAt: null,
+      });
+    } catch {
+      // Notification preferences, blocks or a temporary Activity write failure
+      // must not roll back a post that has already been published.
+    }
+  }));
+}
+
+function normalizeTaggedMembers(
+  actorUid: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): PulseTaggedMember[] {
+  if (!Array.isArray(taggedMembers) || taggedMembers.length > 10) {
+    throw new Error('Tag up to 10 PULSE members in one post.');
+  }
+  const seen = new Set<string>();
+  return taggedMembers.map(member => {
+    const uid = typeof member?.uid === 'string' ? member.uid.trim() : '';
+    const username = typeof member?.username === 'string' ? member.username.trim().toLowerCase() : '';
+    const displayName = typeof member?.displayName === 'string' ? member.displayName.trim() : '';
+    if (!uid || uid === actorUid || !/^[a-z0-9._]{3,30}$/.test(username) || !displayName || displayName.length > 80 || seen.has(uid)) {
+      throw new Error('One of the selected PULSE member tags is invalid.');
+    }
+    seen.add(uid);
+    return { uid, username, displayName };
+  });
+}
+
+export async function fetchPublicProfilesByUid(uids: string[]): Promise<PulseTaggedMember[]> {
+  const uniqueUids = Array.from(new Set((Array.isArray(uids) ? uids : []).filter(uid => typeof uid === 'string' && uid.length > 0))).slice(0, 10);
+  const snapshots = await Promise.all(uniqueUids.map(uid => getDoc(doc(database(), 'publicProfiles', uid))));
+  return snapshots.flatMap(snapshot => {
+    if (!snapshot.exists()) return [];
+    const data = snapshot.data();
+    if (data.discoverable !== true || typeof data.username !== 'string' || typeof data.displayName !== 'string') return [];
+    return [{ uid: snapshot.id, username: data.username, displayName: data.displayName }];
+  });
+}
+
 export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
   const normalized = username.trim().replace(/^@/, '').toLowerCase();
   if (!normalized) return null;
   const profileQuery = query(
     collection(database(), 'publicProfiles'),
     where('username', '==', normalized),
+    where('discoverable', '==', true),
     limit(1),
   );
   const result = await getDocs(profileQuery);
@@ -973,7 +1040,7 @@ export type PulsePost = {
   authorUsername: string;
   authorPhotoURL?: string;
   caption: string;
-  postType: 'text' | 'image' | 'video' | 'poll' | 'event';
+  postType: 'text' | 'image' | 'video' | 'poll' | 'event' | 'live';
   pollOptions?: string[];
   pollEndsAt?: unknown;
   eventDate?: unknown;
@@ -992,11 +1059,242 @@ export type PulsePost = {
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
+  taggedMemberUids?: string[];
+  liveProvider?: 'cloudflare' | 'youtube';
+  liveInputUid?: string;
+  liveVideoId?: string;
+  liveEmbedUrl?: string;
+  liveStatus?: 'live' | 'ended';
+  endedAt?: unknown;
   organizationId?: string;
   publisherType?: 'organization';
   publishedByUid?: string;
 };
 
+
+
+
+export type PulseScheduledPost = {
+  id: string;
+  ownerUid: string;
+  authorName: string;
+  authorUsername: string;
+  authorPhotoURL: string;
+  caption: string;
+  postType: 'text' | 'image' | 'video';
+  mediaURL?: string;
+  mediaPath?: string;
+  mediaType?: string;
+  scheduleAt: Timestamp;
+  status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
+  taggedMemberUids?: string[];
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  publishedAt?: unknown;
+  postId?: string;
+  failureCode?: string;
+};
+
+export async function scheduleTextPost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  scheduleAt: Date,
+  taggedMembers: PulseTaggedMember[] = [],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before scheduling a post.');
+  }
+  const text = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (!text || text.length > 2200) throw new Error('Scheduled text posts must contain 1–2,200 characters.');
+  if (!(scheduleAt instanceof Date) || !Number.isFinite(scheduleAt.getTime())) {
+    throw new Error('Choose a valid publication date and time.');
+  }
+  const now = Date.now();
+  if (scheduleAt.getTime() < now + 5 * 60 * 1000) {
+    throw new Error('Schedule a post at least five minutes in the future.');
+  }
+  if (scheduleAt.getTime() > now + 90 * 24 * 60 * 60 * 1000) {
+    throw new Error('Posts can be scheduled up to 90 days ahead.');
+  }
+  const created = await addDoc(collection(database(), 'scheduledPosts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: text,
+    postType: 'text',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+    scheduleAt: Timestamp.fromDate(scheduleAt),
+    status: 'scheduled',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return created.id;
+}
+
+export async function scheduleMediaPost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  file: File,
+  scheduleAt: Date,
+  taggedMembers: PulseTaggedMember[] = [],
+  onProgress?: (percentage: number) => void,
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before scheduling a post.');
+  }
+  const text = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (text.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
+  if (!(scheduleAt instanceof Date) || !Number.isFinite(scheduleAt.getTime())) throw new Error('Choose a valid publication date and time.');
+  const now = Date.now();
+  if (scheduleAt.getTime() < now + 5 * 60 * 1000) throw new Error('Schedule a post at least five minutes in the future.');
+  if (scheduleAt.getTime() > now + 90 * 24 * 60 * 60 * 1000) throw new Error('Posts can be scheduled up to 90 days ahead.');
+  const contentType = publicMediaContentType(file);
+  const postType = contentType.startsWith('image/') ? 'image' : contentType.startsWith('video/') ? 'video' : null;
+  if (!postType) throw new Error('Scheduled media posts support JPG, PNG, WebP, GIF, MP4, MOV and WebM files.');
+  if (postType === 'image' && file.size > 20 * 1024 * 1024) throw new Error('Images must be 20 MB or smaller.');
+  if (postType === 'video' && file.size > 95 * 1024 * 1024) throw new Error('Videos must be 95 MB or smaller.');
+  const uploaded = await uploadPublicMedia(uid, file, 'postMedia', onProgress);
+  if (!uploaded.path.startsWith('postMedia/' + uid + '/')) {
+    await deletePublicMedia(uploaded.path).catch(() => undefined);
+    throw new Error('The uploaded media path did not belong to your account.');
+  }
+  try {
+    const created = await addDoc(collection(database(), 'scheduledPosts'), {
+      ownerUid: uid,
+      authorName: (author.displayName || 'PULSE member').slice(0, 80),
+      authorUsername: (author.username || '').slice(0, 30),
+      authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+      caption: text,
+      postType,
+      mediaURL: uploaded.url,
+      mediaPath: uploaded.path,
+      mediaType: contentType,
+      ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+      scheduleAt: Timestamp.fromDate(scheduleAt),
+      status: 'scheduled',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return created.id;
+  } catch (error) {
+    await deletePublicMedia(uploaded.path).catch(() => undefined);
+    throw error;
+  }
+}
+export function watchScheduledPosts(
+  uid: string,
+  callback: (items: PulseScheduledPost[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  if (!uid) return () => undefined;
+  const q = query(
+    collection(database(), 'scheduledPosts'),
+    where('ownerUid', '==', uid),
+    where('status', 'in', ['scheduled', 'failed', 'published', 'cancelled']),
+    orderBy('scheduleAt', 'asc'),
+    limit(50),
+  );
+  return onSnapshot(q, snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as unknown as PulseScheduledPost));
+  }, error => onError?.(error));
+}
+
+export async function cancelScheduledPost(uid: string, scheduledPostId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before cancelling a scheduled post.');
+  }
+  const reference = doc(database(), 'scheduledPosts', scheduledPostId);
+  const mediaPath = await runTransaction(database(), async transaction => {
+    const snapshot = await transaction.get(reference);
+    if (!snapshot.exists() || snapshot.data().ownerUid !== uid) {
+      throw new Error('This scheduled post is not available in your account.');
+    }
+    if (snapshot.data().status !== 'scheduled') {
+      throw new Error('Only posts that are still scheduled can be cancelled.');
+    }
+    transaction.update(reference, { status: 'cancelled', updatedAt: serverTimestamp() });
+    return typeof snapshot.data().mediaPath === 'string' ? snapshot.data().mediaPath : null;
+  });
+  if (mediaPath) await deletePublicMedia(mediaPath).catch(error => {
+    console.warn('[PULSE scheduler] Cancelled media cleanup failed.', error);
+  });
+}
+
+export type PulseCreateDraft = {
+  caption: string;
+  mode: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
+  temporary: boolean;
+  pollOptions: string[];
+  pollDurationHours: number;
+  eventDate: string;
+  eventLocation: string;
+  cardStyle: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
+  locationTag: string;
+  taggedMembers: PulseTaggedMember[];
+};
+
+const CREATE_DRAFT_MODES = ['post', 'story', 'video', 'poll', 'event', 'live'] as const;
+const CREATE_DRAFT_CARD_STYLES = ['default', 'gradient-blue', 'community-alert', 'emerald-glow'] as const;
+
+function assertCreateDraftOwner(uid: string): void {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before accessing your cloud draft.');
+  }
+}
+
+function normalizeCreateDraft(value: Partial<PulseCreateDraft>): PulseCreateDraft {
+  const caption = typeof value.caption === 'string' ? value.caption.slice(0, 2200) : '';
+  const mode = CREATE_DRAFT_MODES.includes(value.mode as typeof CREATE_DRAFT_MODES[number])
+    ? value.mode as PulseCreateDraft['mode'] : 'post';
+  const pollOptions = Array.isArray(value.pollOptions)
+    ? value.pollOptions.slice(0, 4).map(option => typeof option === 'string' ? option.slice(0, 80) : '')
+    : ['', '', '', ''];
+  const cardStyle = CREATE_DRAFT_CARD_STYLES.includes(value.cardStyle as typeof CREATE_DRAFT_CARD_STYLES[number])
+    ? value.cardStyle as PulseCreateDraft['cardStyle'] : 'default';
+  return {
+    caption,
+    mode,
+    temporary: value.temporary === true,
+    pollOptions,
+    pollDurationHours: [1, 24, 72, 168].includes(Number(value.pollDurationHours))
+      ? Number(value.pollDurationHours) : 24,
+    eventDate: typeof value.eventDate === 'string' ? value.eventDate.slice(0, 32) : '',
+    eventLocation: typeof value.eventLocation === 'string' ? value.eventLocation.slice(0, 120) : '',
+    cardStyle,
+    locationTag: typeof value.locationTag === 'string' ? value.locationTag.slice(0, 120) : '',
+    taggedMembers: Array.isArray(value.taggedMembers) ? value.taggedMembers.slice(0, 10).filter(item => item && typeof item.uid === 'string' && typeof item.username === 'string' && typeof item.displayName === 'string').map(item => ({ uid: item.uid.slice(0, 128), username: item.username.slice(0, 30), displayName: item.displayName.slice(0, 80) })) : [],
+  };
+}
+
+/** Cloud-backed Create metadata. Browser File objects are deliberately never serialized. */
+export async function loadCreateDraft(uid: string): Promise<PulseCreateDraft | null> {
+  assertCreateDraftOwner(uid);
+  const snapshot = await getDoc(doc(database(), 'users', uid, 'createDrafts', 'current'));
+  if (!snapshot.exists()) return null;
+  const data = snapshot.data();
+  if (data.ownerUid !== uid) throw new Error('This draft does not belong to your account.');
+  return normalizeCreateDraft(data as Partial<PulseCreateDraft>);
+}
+
+export async function saveCreateDraft(uid: string, value: Partial<PulseCreateDraft>): Promise<void> {
+  assertCreateDraftOwner(uid);
+  const draft = normalizeCreateDraft(value);
+  await setDoc(doc(database(), 'users', uid, 'createDrafts', 'current'), {
+    ...draft,
+    ownerUid: uid,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function deleteCreateDraft(uid: string): Promise<void> {
+  assertCreateDraftOwner(uid);
+  await deleteDoc(doc(database(), 'users', uid, 'createDrafts', 'current'));
+}
 
 export type PulseNote = {
   uid: string;
@@ -2029,9 +2327,11 @@ export async function publishImageGallery(
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
+  taggedMembers: PulseTaggedMember[] = [],
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
   if (!files || files.length < 2 || files.length > 10) {
     throw new Error('Choose between 2 and 10 photos for a carousel.');
   }
@@ -2062,6 +2362,7 @@ export async function publishImageGallery(
     } : {}),
     caption: value,
     postType: 'image',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     mediaItems: uploadedItems,
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2069,7 +2370,8 @@ export async function publishImageGallery(
       : null,
   };
   try {
-    await addDoc(collection(database(), 'posts'), postDocument);
+    const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
   } catch (error) {
     const firebaseError = error as { code?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
@@ -2101,11 +2403,12 @@ export async function publishPost(
   file: File | null,
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
-  presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string } = {},
+  presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string; taggedMembers?: PulseTaggedMember[] } = {},
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const taggedMembers = normalizeTaggedMembers(uid, presentation.taggedMembers || []);
   if (!value && !file) throw new Error('Write something or choose a photo or video.');
   if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
 
@@ -2153,6 +2456,7 @@ export async function publishPost(
     } : {}),
     caption: value,
     postType,
+    ...(taggedMembers.length ? { taggedMemberUids: taggedMembers.map(member => member.uid) } : {}),
     ...(mediaURL ? { mediaURL, mediaPath, mediaType } : {}),
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2163,7 +2467,8 @@ export async function publishPost(
   };
 
   try {
-    await addDoc(collection(database(), 'posts'), postDocument);
+    const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
+    await notifyTaggedMembers(uid, createdPost.id, taggedMembers, value);
   } catch (error) {
     const firebaseError = error as { code?: string; message?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
@@ -2224,9 +2529,11 @@ export async function publishInteractivePost(
   kind: 'poll' | 'event',
   details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
+  taggedMembers: PulseTaggedMember[] = [],
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
   if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
   const base = {
     ownerUid: uid,
@@ -2240,6 +2547,7 @@ export async function publishInteractivePost(
     } : {}),
     caption: value,
     postType: kind,
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     createdAt: serverTimestamp(),
     expiresAt: null,
   };
@@ -2254,10 +2562,11 @@ export async function publishInteractivePost(
     }
     const duration = details.pollDurationHours ?? 24;
     if (![1, 24, 72, 168].includes(duration)) throw new Error('Choose a supported poll duration.');
-    await addDoc(collection(database(), 'posts'), {
+    const createdPost = await addDoc(collection(database(), 'posts'), {
       ...base, pollOptions: options,
       pollEndsAt: Timestamp.fromDate(new Date(Date.now() + duration * 60 * 60 * 1000)),
     });
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
     return;
   }
 
@@ -2268,11 +2577,12 @@ export async function publishInteractivePost(
   if (Number.isNaN(eventDate.getTime()) || eventDate.getTime() <= Date.now()) {
     throw new Error('Choose a future event date and time.');
   }
-  await addDoc(collection(database(), 'posts'), {
+  const createdPost = await addDoc(collection(database(), 'posts'), {
     ...base,
     eventDate: Timestamp.fromDate(eventDate),
     eventLocation: details.eventLocation.trim().slice(0, 120),
   });
+  await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
 }
 
 /** Publish a text quote post linked to an existing post. */
@@ -2541,4 +2851,97 @@ export async function removeProfileCover(uid: string): Promise<void> {
     updatedAt: serverTimestamp(),
   });
   if (oldPath) await deletePublicMedia(oldPath);
+}
+
+export async function publishLivePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  liveInputUid: string,
+  liveEmbedUrl: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before starting a live post.');
+  const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (!value || value.length > 2200) throw new Error('Add a title or description of up to 2,200 characters.');
+  if (!/^[a-f0-9]{32}$/i.test(liveInputUid)) throw new Error('The Live session ID is invalid.');
+  let embed: URL;
+  try { embed = new URL(liveEmbedUrl); } catch { throw new Error('The Live playback address is invalid.'); }
+  if (embed.protocol !== 'https:' || !/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(embed.hostname) || embed.pathname !== '/' + liveInputUid + '/iframe') {
+    throw new Error('The Live playback address did not come from the configured streaming provider.');
+  }
+  const created = await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: value,
+    postType: 'live',
+    liveProvider: 'cloudflare',
+    liveInputUid,
+    liveEmbedUrl: embed.toString(),
+    liveStatus: 'live',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+    createdAt: serverTimestamp(),
+  });
+  await notifyTaggedMembers(uid, created.id, normalizedTags, value);
+  return created.id;
+}
+
+export function parseYouTubeLiveVideoId(value: string): string | null {
+  const raw = value.trim();
+  if (!raw || raw.length > 300) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== 'https:') return null;
+    let videoId = '';
+    if (url.hostname === 'youtu.be') videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+    else if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtube-nocookie.com', 'www.youtube-nocookie.com'].includes(url.hostname)) {
+      if (url.pathname === '/watch') videoId = url.searchParams.get('v') || '';
+      else {
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'live' || parts[0] === 'embed' || parts[0] === 'shorts') videoId = parts[1] || '';
+      }
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(videoId) ? videoId : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function publishYouTubeLivePost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  youtubeUrl: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before publishing a Live post.');
+  const value = caption.trim();
+  const videoId = parseYouTubeLiveVideoId(youtubeUrl);
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
+  if (!value || value.length > 2200) throw new Error('Add a title or description of up to 2,200 characters.');
+  if (!videoId) throw new Error('Enter a valid YouTube Live link (youtube.com/live, youtube.com/watch, or youtu.be).');
+  const created = await addDoc(collection(database(), 'posts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: value,
+    postType: 'live',
+    liveProvider: 'youtube',
+    liveVideoId: videoId,
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/' + videoId,
+    liveStatus: 'live',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
+    createdAt: serverTimestamp(),
+  });
+  await notifyTaggedMembers(uid, created.id, normalizedTags, value);
+  return created.id;
+}
+
+export async function endLivePost(uid: string, postId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Sign in again before ending your live post.');
+  await updateDoc(doc(database(), 'posts', postId), { liveStatus: 'ended', endedAt: serverTimestamp() });
 }

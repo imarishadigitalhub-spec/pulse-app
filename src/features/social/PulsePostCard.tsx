@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart, MoreVertical, Copy, Download, UserRound, Share2 } from 'lucide-react';
+import { BadgeCheck, MapPin, UserPlus, Repeat2, Heart, MoreVertical, Copy, Download, UserRound, Share2 , Radio } from 'lucide-react';
 import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
+import LivePostPlayer from './LivePostPlayer';
+import PostTaggedMembers from './PostTaggedMembers';
 import PostMediaGrid from './PostMediaGrid';
 import LinkPreview from './LinkPreview';
 import PostInteractiveContent from './PostInteractiveContent';
@@ -210,6 +212,16 @@ export default function PulsePostCard({
               <PostRichText text={post.caption} onHashtag={onHashtag} onMention={onMention} />
             </p>
           </div>
+        )}
+        {post.taggedMemberUids && post.taggedMemberUids.length > 0 && (
+          <PostTaggedMembers memberUids={post.taggedMemberUids} onMention={onMention} />
+        )}
+        {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl
+          && ((post.liveProvider === 'youtube' && post.liveVideoId) || (post.liveProvider === 'cloudflare' && post.liveInputUid)) && (
+          <LivePostPlayer liveProvider={post.liveProvider} liveInputUid={post.liveInputUid} embedUrl={post.liveEmbedUrl} />
+        )}
+        {post.postType === 'live' && post.liveStatus === 'ended' && (
+          <div className="pulse-live-post-ended"><Radio size={16} /> This live broadcast has ended.</div>
         )}
         {firstLink && <LinkPreview url={firstLink} />}
         {post.quotedPostId && (

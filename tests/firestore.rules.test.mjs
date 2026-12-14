@@ -1401,3 +1401,176 @@ test('members can only mark active stories as viewed in their own story-view col
     viewedAt: new Date(),
   }));
 });
+
+
+test('Create cloud drafts are private, validated, and owned by one member', async () => {
+  const draft = {
+    ownerUid: 'alice',
+    caption: 'Draft caption',
+    mode: 'post',
+    temporary: false,
+    pollOptions: ['', '', '', ''],
+    pollDurationHours: 24,
+    eventDate: '',
+    eventLocation: '',
+    cardStyle: 'default',
+    locationTag: '',
+    taggedMembers: [],
+    updatedAt: new Date(),
+  };
+
+  const aliceDraft = aliceDb.doc('users/alice/createDrafts/current');
+  await assertSucceeds(aliceDraft.set(draft));
+  await assertSucceeds(aliceDraft.get());
+  await assertFails(bobDb.doc('users/alice/createDrafts/current').get());
+  await assertFails(bobDb.doc('users/alice/createDrafts/current').set({
+    ...draft,
+    caption: 'Attempted overwrite',
+  }));
+  await assertFails(aliceDb.doc('users/alice/createDrafts/current').set({
+    ...draft,
+    ownerUid: 'bob',
+  }));
+  await assertFails(aliceDb.doc('users/alice/createDrafts/another').set(draft));
+  await assertSucceeds(aliceDraft.delete());
+});
+
+
+test('scheduled text posts are private, time-bounded, and owner-cancellable only', async () => {
+  const scheduled = {
+    ownerUid: 'alice',
+    authorName: 'Alice',
+    authorUsername: 'alice',
+    authorPhotoURL: '',
+    caption: 'A scheduled PULSE update',
+    postType: 'text',
+    scheduleAt: new Date(Date.now() + 10 * 60 * 1000),
+    status: 'scheduled',
+    taggedMemberUids: ['bob'],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+  const aliceJob = aliceDb.doc('scheduledPosts/scheduled-alice');
+  await assertSucceeds(aliceJob.set(scheduled));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-tag-self').set({
+    ...scheduled, taggedMemberUids: ['alice'],
+  }));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-tag-overflow').set({
+    ...scheduled, taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
+  }));
+  await assertSucceeds(aliceJob.get());
+  await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').get());
+  await assertFails(bobDb.doc('scheduledPosts/scheduled-alice').update({
+    status: 'cancelled', updatedAt: new Date(),
+  }));
+  await assertFails(aliceJob.update({ status: 'published', updatedAt: new Date() }));
+  await assertFails(aliceDb.doc('scheduledPosts/scheduled-too-soon').set({
+    ...scheduled,
+    scheduleAt: new Date(Date.now() + 60 * 1000),
+  }));
+  await assertSucceeds(aliceJob.update({ status: 'cancelled', updatedAt: new Date() }));
+  await assertFails(aliceJob.update({ status: 'scheduled', updatedAt: new Date() }));
+});
+
+
+test('tagged posts validate UID bounds and authorize mention notifications', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('publicProfiles/bob').set({
+      uid: 'bob', displayName: 'Bob Member', username: 'bob.member', discoverable: true, bio: '',
+    });
+  });
+  const post = {
+    ownerUid: 'alice', authorName: 'Alice Member', authorUsername: 'alice.member',
+    authorPhotoURL: '', caption: 'Community update', postType: 'text',
+    createdAt: new Date(), expiresAt: null, taggedMemberUids: ['bob'],
+  };
+  await assertSucceeds(aliceDb.doc('posts/tagged-post').set(post));
+  await assertFails(aliceDb.doc('posts/self-tag').set({ ...post, taggedMemberUids: ['alice'] }));
+  await assertFails(aliceDb.doc('posts/too-many-tags').set({
+    ...post, taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
+  }));
+  await assertSucceeds(aliceDb.doc('posts/unknown-tag').set({ ...post, taggedMemberUids: ['outsider'] }));
+
+  const mention = {
+    recipientUid: 'bob', actorUid: 'alice', type: 'mention', postId: 'tagged-post',
+    mentionUsername: 'bob.member', previewText: 'Community update',
+    relationshipId: 'tagged-post_bob_mention', createdAt: new Date(), readAt: null,
+  };
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/settings/notifications').set({ mentions: false });
+  });
+  await assertFails(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/settings/notifications').delete();
+  });
+  await assertSucceeds(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
+  await assertFails(outsiderDb.doc('notifications/tagged-post_bob_mention').get());
+  await assertFails(aliceDb.doc('notifications/outsider-mention').set({
+    ...mention, recipientUid: 'outsider', mentionUsername: 'outsider', relationshipId: 'outsider-mention',
+  }));
+  await assertFails(aliceDb.doc('notifications/forged-mention').set({
+    ...mention, relationshipId: 'forged-mention',
+  }));
+
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/blockedUsers/alice').set({ blockedUid: 'alice', createdAt: new Date() });
+  });
+  await assertSucceeds(aliceDb.doc('posts/blocked-tag').set(post));
+  await assertFails(aliceDb.doc('notifications/blocked-tag_bob_mention').set({
+    ...mention, postId: 'blocked-tag', relationshipId: 'blocked-tag_bob_mention',
+  }));
+});
+
+test('Live posts validate provider playback addresses and only the creator can end them', async () => {
+  const livePost = {
+    ownerUid: 'alice',
+    authorName: 'Alice Member',
+    authorUsername: 'alice.member',
+    authorPhotoURL: '',
+    caption: 'Community town hall',
+    postType: 'live',
+    liveProvider: 'cloudflare',
+    liveInputUid: '0123456789abcdef0123456789abcdef',
+    liveEmbedUrl: 'https://customer-test.cloudflarestream.com/0123456789abcdef0123456789abcdef/iframe',
+    liveStatus: 'live',
+    createdAt: new Date(),
+  };
+  const youtubePost = {
+    ownerUid: 'alice',
+    authorName: 'Alice Member',
+    authorUsername: 'alice.member',
+    authorPhotoURL: '',
+    caption: 'Community town hall on YouTube',
+    postType: 'live',
+    liveProvider: 'youtube',
+    liveVideoId: 'Abcdefghijk',
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/Abcdefghijk',
+    liveStatus: 'live',
+    createdAt: new Date(),
+  };
+  await assertSucceeds(aliceDb.doc('posts/youtube-live').set(youtubePost));
+  await assertFails(aliceDb.doc('posts/youtube-forged').set({
+    ...youtubePost,
+    liveEmbedUrl: 'https://attacker.example/embed/Abcdefghijk',
+  }));
+  await assertFails(aliceDb.doc('posts/youtube-id-forged').set({
+    ...youtubePost,
+    liveVideoId: 'not-a-valid-id',
+    liveEmbedUrl: 'https://www.youtube-nocookie.com/embed/not-a-valid-id',
+  }));
+  const liveRef = aliceDb.doc('posts/live-townhall');
+  await assertSucceeds(liveRef.set(livePost));
+  await assertFails(aliceDb.doc('posts/forged-live').set({
+    ...livePost,
+    liveEmbedUrl: 'https://attacker.example/stream/iframe',
+  }));
+  await assertFails(bobDb.doc('posts/live-townhall').update({
+    liveStatus: 'ended',
+    endedAt: new Date(),
+  }));
+  await assertSucceeds(liveRef.update({
+    liveStatus: 'ended',
+    endedAt: new Date(),
+  }));
+  await assertFails(liveRef.update({ caption: 'Attempted edit' }));
+});

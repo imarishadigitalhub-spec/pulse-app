@@ -89,7 +89,17 @@ import {
   uploadConversationAttachment,
   publishPost,
   publishImageGallery,
+  publishYouTubeLivePost,
+  endLivePost,
+  findPublicProfileByUsername,
   publishInteractivePost,
+  loadCreateDraft,
+  saveCreateDraft,
+  deleteCreateDraft,
+  scheduleTextPost,
+  cancelScheduledPost,
+  watchScheduledPosts,
+  type PulseScheduledPost,
   watchExplorePosts,
   fetchLatestExplorePosts,
   fetchPostById,
@@ -124,6 +134,7 @@ import {
   type PulseReadReceipt,
   type PulseReaction,
   type PulseNotification,
+  type PulseTaggedMember,
   type PulseOrganization,
   type PulseNote,
 } from './lib/pulse-data';
@@ -749,6 +760,15 @@ function App() {
   const [createTemporary, setCreateTemporary] = useState(false);
   const [createCardStyle, setCreateCardStyle] = useState<'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'>('default');
   const [createLocationTag, setCreateLocationTag] = useState('');
+  const [createTagQuery, setCreateTagQuery] = useState('');
+  const [createTaggedMembers, setCreateTaggedMembers] = useState<PulseTaggedMember[]>([]);
+  const [createTagBusy, setCreateTagBusy] = useState(false);
+  const [liveTitle, setLiveTitle] = useState('');
+  const [liveYouTubeUrl, setLiveYouTubeUrl] = useState('');
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveActive, setLiveActive] = useState(false);
+  const [liveError, setLiveError] = useState('');
+  const [livePostId, setLivePostId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!createFile) {
@@ -765,8 +785,12 @@ function App() {
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [createDraftOwnerUid, setCreateDraftOwnerUid] = useState<string | null>(null);
+  const [createScheduleEnabled, setCreateScheduleEnabled] = useState(false);
+  const [createScheduleAt, setCreateScheduleAt] = useState('');
+  const [scheduledPosts, setScheduledPosts] = useState<PulseScheduledPost[]>([]);
   const [publishing, setPublishing] = useState(false);
   const [publishProgress, setPublishProgress] = useState(0);
+
   useEffect(() => {
     const sharedPostId = new URLSearchParams(window.location.search).get('post');
     if (!sharedPostId) return;
@@ -782,31 +806,67 @@ function App() {
 
   useEffect(() => {
     if (!user?.uid) return;
+    let cancelled = false;
     setCreateDraftOwnerUid(null);
-    try {
-      const saved = window.localStorage.getItem('pulse-create-draft-' + user.uid);
-      if (!saved) { setCreateDraftOwnerUid(user.uid); return; }
-      const draft = JSON.parse(saved) as {
-        caption?: string; mode?: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
-        temporary?: boolean; pollOptions?: string[]; eventDate?: string; eventLocation?: string;
-      };
-      if (typeof draft.caption === 'string') setCreateCaption(draft.caption);
-      if (draft.mode) setCreateMode(draft.mode);
-      if (typeof draft.temporary === 'boolean') setCreateTemporary(draft.temporary);
-      if (Array.isArray(draft.pollOptions)) setPollOptions(draft.pollOptions.slice(0, 4));
-      if (typeof draft.eventDate === 'string') setEventDate(draft.eventDate);
-      if (typeof draft.eventLocation === 'string') setEventLocation(draft.eventLocation);
-    } catch { /* An invalid draft is ignored rather than blocking the app. */ }
-    setCreateDraftOwnerUid(user.uid);
+    void (async () => {
+      let ready = false;
+      try {
+        const cloudDraft = await loadCreateDraft(user.uid);
+        if (cancelled) return;
+        let draft = cloudDraft;
+        if (!draft) {
+          // One-time migration from the former device-only draft.
+          const local = window.localStorage.getItem('pulse-create-draft-' + user.uid);
+          if (local) {
+            try {
+              const parsed = JSON.parse(local) as Partial<Parameters<typeof saveCreateDraft>[1]>;
+              await saveCreateDraft(user.uid, parsed);
+              draft = await loadCreateDraft(user.uid);
+              window.localStorage.removeItem('pulse-create-draft-' + user.uid);
+            } catch { /* Invalid legacy data is ignored; the cloud draft remains authoritative. */ }
+          }
+        }
+        if (cancelled) return;
+        ready = true;
+        if (draft) {
+          setCreateCaption(draft.caption);
+          setCreateMode(draft.mode);
+          setCreateTemporary(draft.temporary);
+          setPollOptions(draft.pollOptions);
+          setPollDurationHours(draft.pollDurationHours);
+          setEventDate(draft.eventDate);
+          setEventLocation(draft.eventLocation);
+          setCreateCardStyle(draft.cardStyle);
+          setCreateLocationTag(draft.locationTag);
+          setCreateTaggedMembers(draft.taggedMembers || []);
+        }
+      } catch (error) {
+        if (!cancelled) setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be loaded.');
+      } finally {
+        if (!cancelled && ready) setCreateDraftOwnerUid(user.uid);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid) { setScheduledPosts([]); return; }
+    return watchScheduledPosts(user.uid, setScheduledPosts, error => {
+      setPublishError(error.message || 'Scheduled posts could not be loaded.');
+    });
   }, [user?.uid]);
 
   useEffect(() => {
     if (!user?.uid || createDraftOwnerUid !== user.uid) return;
-    window.localStorage.setItem('pulse-create-draft-' + user.uid, JSON.stringify({
-      caption: createCaption, mode: createMode, temporary: createTemporary,
-      pollOptions, eventDate, eventLocation,
-    }));
-  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, eventDate, eventLocation]);
+    const timer = window.setTimeout(() => {
+      void saveCreateDraft(user.uid, {
+        caption: createCaption, mode: createMode, temporary: createTemporary,
+        pollOptions, pollDurationHours, eventDate, eventLocation,
+        cardStyle: createCardStyle, locationTag: createLocationTag, taggedMembers: createTaggedMembers,
+      }).catch(error => setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be saved.'));
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, pollDurationHours, eventDate, eventLocation, createCardStyle, createLocationTag, createTaggedMembers]);
 
   useEffect(() => {
     if (appearanceOpen) return;
@@ -2688,6 +2748,82 @@ function App() {
     }
   }
 
+  async function addCreateTag() {
+    if (!user || createTagBusy) return;
+    const username = createTagQuery.trim().replace(/^@/, '').toLowerCase();
+    if (!username) return;
+    if (createTaggedMembers.some(member => member.username === username)) {
+      setCreateTagQuery('');
+      return;
+    }
+    if (createTaggedMembers.length >= 10) {
+      setPublishError('You can tag up to 10 PULSE members in one post.');
+      return;
+    }
+    setCreateTagBusy(true);
+    setPublishError('');
+    try {
+      const member = await findPublicProfileByUsername(username);
+      if (!member || member.discoverable !== true) {
+        throw new Error('That username is not available for tagging. The member must have a discoverable PULSE profile.');
+      }
+      if (member.uid === user.uid) throw new Error('You cannot tag your own account.');
+      setCreateTaggedMembers(current => current.some(item => item.uid === member.uid)
+        ? current
+        : current.length >= 10 ? current : [...current, {
+          uid: member.uid,
+          username: member.username,
+          displayName: member.displayName,
+        }]);
+      setCreateTagQuery('');
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : 'This member could not be added.');
+    } finally {
+      setCreateTagBusy(false);
+    }
+  }
+
+  async function publishYouTubeLive() {
+    if (!user || liveBusy || liveActive) return;
+    setLiveBusy(true);
+    setLiveError('');
+    try {
+      if (!liveTitle.trim()) throw new Error('Add a title for your live broadcast.');
+      if (!liveYouTubeUrl.trim()) throw new Error('Paste your YouTube Live link.');
+      const author = {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+      const postId = await publishYouTubeLivePost(
+        user.uid, author, liveTitle.trim() + (createCaption.trim() ? '\n\n' + createCaption.trim() : ''),
+        liveYouTubeUrl, createTaggedMembers,
+      );
+      setLivePostId(postId);
+      setLiveActive(true);
+      setPublishError('');
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'PULSE could not publish this YouTube Live post.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
+  async function endYouTubeLivePost() {
+    if (!user || !livePostId || liveBusy) return;
+    setLiveBusy(true);
+    setLiveError('');
+    try {
+      await endLivePost(user.uid, livePostId);
+      setLiveActive(false);
+      setLivePostId(null);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'The PULSE Live post could not be ended.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
   async function publishCurrentPost() {
     if (!user || publishing) return;
 
@@ -2702,6 +2838,21 @@ function App() {
         username: profile?.username || '',
         photoURL: profile?.photoURL || user.photoURL || '',
       };
+
+      if (createScheduleEnabled) {
+        if (createMode !== 'post' || createFile || createImageFiles.length > 0 || createTemporary) {
+          throw new Error('Scheduling currently supports standard text posts only. Remove media and temporary-post settings to schedule.');
+        }
+        if (!createScheduleAt) throw new Error('Choose when this post should be published.');
+        await scheduleTextPost(user.uid, author, createCaption, new Date(createScheduleAt), createTaggedMembers);
+        setCreateCaption('');
+        setCreateScheduleEnabled(false);
+        setCreateScheduleAt('');
+        setCreateCardStyle('default');
+        setCreateLocationTag('');
+        setPublishError('');
+        return;
+      }
 
       if (createMode === 'live') {
         throw new Error('Live streaming is not enabled yet. A streaming provider must be connected before going live.');
@@ -2718,7 +2869,7 @@ function App() {
           name: selectedPublisherOrganization.name,
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
-        } : undefined);
+        } : undefined, createTaggedMembers);
       } else {
         if (createMode === 'video' && !isVideoUpload(createFile)) {
           throw new Error('Choose a video file before publishing a video post.');
@@ -2733,6 +2884,7 @@ function App() {
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
         } : undefined,
+          createTaggedMembers,
           );
         } else {
           await publishPost(
@@ -2740,7 +2892,7 @@ function App() {
             createMode === 'post' && createImageFiles.length === 1 ? createImageFiles[0] : createFile,
             createMode === 'story' || createTemporary,
             setPublishProgress,
-            { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '' },
+            { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '', taggedMembers: createTaggedMembers },
             selectedPublisherOrganization ? {
           id: selectedPublisherOrganization.id,
           name: selectedPublisherOrganization.name,
@@ -2757,6 +2909,11 @@ function App() {
       setCreateTemporary(false);
       setCreateCardStyle('default');
       setCreateLocationTag('');
+      setCreateTaggedMembers([]);
+      setCreateTagQuery('');
+      void deleteCreateDraft(user.uid).catch(error => console.warn('[PULSE draft] Published draft cleanup failed.', error));
+      setCreateScheduleEnabled(false);
+      setCreateScheduleAt('');
       setCreateMode('post');
       setPollOptions(['', '', '', '']);
       setEventDate('');
@@ -4412,16 +4569,63 @@ function App() {
               <button type="button" className={createMode === 'event' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('event'); setCreateTemporary(false); }}>
                 <CalendarDays size={20} /><span><strong>Event</strong><small>Invite people</small></span>
               </button>
-              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); }}>
+              <button type="button" className={createMode === 'live' ? 'pulse-create-format is-active' : 'pulse-create-format'} onClick={() => { setCreateMode('live'); setCreateTemporary(false); setSelectedPublisherOrganization(null); }}>
                 <Radio size={20} /><span><strong>Live</strong><small>Broadcast in real time</small></span>
               </button>
             </div>
 
             {createMode === 'live' ? (
-              <div className="pulse-live-unavailable">
-                <strong>Live streaming setup required</strong>
-                <p>We will connect a streaming provider and configure secure stream keys before enabling broadcasts. This button will not start a fake or local-only live stream.</p>
-              </div>
+              <section className="pulse-live-studio" aria-label="PULSE Live Studio">
+                <div className="pulse-live-studio-copy">
+                  <span className="pulse-eyebrow">PULSE LIVE · ZERO-BUDGET MODE</span>
+                  <h2>Go live with your community</h2>
+                  <p>Broadcast through YouTube, then bring the live player into PULSE. No Cloudflare Stream subscription or PULSE streaming API token is required.</p>
+                </div>
+                <div className="pulse-live-studio-layout">
+                  <div className="pulse-live-preview">
+                    {liveActive ? (
+                      <div className="pulse-live-preview-placeholder">
+                        <Radio size={28} />
+                        <span>Your PULSE Live post is published</span>
+                        <small>Viewers can watch the YouTube broadcast in the PULSE feed.</small>
+                      </div>
+                    ) : (
+                      <div className="pulse-live-preview-placeholder">
+                        <Radio size={28} />
+                        <span>Start your broadcast in YouTube first</span>
+                        <small>Then paste its live link here to publish it to PULSE.</small>
+                      </div>
+                    )}
+                    {liveActive && <span className="pulse-live-on-air"><i /> LIVE POST</span>}
+                  </div>
+                  <div className="pulse-live-controls">
+                    <label>Broadcast title
+                      <input value={liveTitle} onChange={event => setLiveTitle(event.target.value)} maxLength={100} placeholder="What are you going live about?" disabled={liveActive || liveBusy} />
+                    </label>
+                    <label>YouTube Live link
+                      <input type="url" inputMode="url" value={liveYouTubeUrl} onChange={event => setLiveYouTubeUrl(event.target.value)} maxLength={300} placeholder="https://youtube.com/live/…" disabled={liveActive || liveBusy} />
+                    </label>
+                    <label>Introduction <span>Optional</span>
+                      <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
+                    </label>
+                    <p className="pulse-live-privacy-note">Start and stop the actual camera broadcast in YouTube Studio or the YouTube app. PULSE embeds the video and manages its own feed post, comments and reactions. Use a public or unlisted stream link with embedding enabled. Unlisted is not private. Do not paste private meeting links or share sensitive information.</p>
+                    {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
+                    {liveActive ? (
+                      <>
+                        <p className="pulse-live-privacy-note">Your PULSE post is live. Ending this post does not stop the broadcast on YouTube; end the stream there as well.</p>
+                        <button type="button" className="pulse-live-end-button" onClick={() => void endYouTubeLivePost()} disabled={liveBusy}>
+                          {liveBusy ? 'Ending PULSE post…' : 'End PULSE Live post'}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="pulse-live-start-button" onClick={() => void publishYouTubeLive()} disabled={liveBusy || !liveTitle.trim() || !liveYouTubeUrl.trim()}>
+                        {liveBusy ? 'Publishing…' : 'Publish YouTube Live to PULSE'}
+                      </button>
+                    )}
+                    <small>YouTube hosting has no PULSE API fee; internet data still costs money. Channel eligibility, embedding settings, streaming limits and YouTube terms apply.</small>
+                  </div>
+                </div>
+              </section>
             ) : (
               <div className="pulse-create-studio-layout">
               <div className="pulse-create-editor-column">
@@ -4440,9 +4644,9 @@ function App() {
                       ))}
                     </select>
                   </label>
-                  {myOrganizations.length === 0 && (
+                  {myOrganizations.length === 0 ? (
                     <button type="button" onClick={openOrganizationWorkspace}>Create an organization page</button>
-                  )}
+                  ) : null}
                 </div>
                 <div className="pulse-create-author-row">
                   <Avatar
@@ -4462,6 +4666,36 @@ function App() {
                   placeholder={createMode === 'poll' ? 'Ask a question…' : createMode === 'event' ? 'Describe your event…' : 'What would you like to share?'}
                   rows={5}
                 />
+                <div className="pulse-create-tagging">
+                  <label htmlFor="pulse-create-tag-query">Tag people <span>Optional · up to 10 members</span></label>
+                  <div className="pulse-create-tag-entry">
+                    <AtSign size={17} aria-hidden="true" />
+                    <input
+                      id="pulse-create-tag-query"
+                      value={createTagQuery}
+                      onChange={event => setCreateTagQuery(event.target.value.replace(/\s/g, ''))}
+                      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addCreateTag(); } }}
+                      maxLength={31}
+                      placeholder="Enter a PULSE username"
+                      autoComplete="off"
+                    />
+                    <button type="button" disabled={!createTagQuery.trim() || createTagBusy || createTaggedMembers.length >= 10} onClick={() => void addCreateTag()}>
+                      {createTagBusy ? 'Checking…' : 'Add'}
+                    </button>
+                  </div>
+                  {createTaggedMembers.length > 0 && (
+                    <div className="pulse-create-tag-list">
+                      {createTaggedMembers.map(member => (
+                        <span className="pulse-create-tag-chip" key={member.uid}>
+                          @{member.username}
+                          <button type="button" aria-label={'Remove ' + member.username} onClick={() => setCreateTaggedMembers(current => current.filter(item => item.uid !== member.uid))}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <small>Only discoverable member profiles can be tagged. Tagged members receive an Activity notification if their mention notifications are enabled.</small>
+                </div>
+
                 {createMode === 'post' && (
                   <div className="pulse-create-text-options">
                     <label>Text post style
@@ -4572,6 +4806,31 @@ function App() {
                 )}
 
                 {createMode === 'post' && (
+                  <div className="pulse-create-schedule">
+                    <label className="pulse-temporary-toggle">
+                      <input
+                        type="checkbox"
+                        checked={createScheduleEnabled}
+                        onChange={event => setCreateScheduleEnabled(event.target.checked)}
+                      />
+                      Schedule this text post
+                    </label>
+                    {createScheduleEnabled && (
+                      <label className="pulse-create-schedule-field">
+                        Publish date and time
+                        <input
+                          type="datetime-local"
+                          value={createScheduleAt}
+                          min={new Date(Date.now() + 5 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
+                          onChange={event => setCreateScheduleAt(event.target.value)}
+                        />
+                        <small>Choose a time at least five minutes from now. Text posts and member tags are supported; the publisher checks every minute, so delivery may be slightly after the selected time.</small>
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                {createMode === 'post' && (
                   <label className="pulse-temporary-toggle">
                     <input type="checkbox" checked={createTemporary} onChange={event => setCreateTemporary(event.target.checked)} />
                     Make this a temporary 24-hour post
@@ -4587,12 +4846,12 @@ function App() {
                 <button
                   type="button"
                   className="pulse-publish-button"
-                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim()))}
+                  disabled={publishing || ((createMode === 'poll' || createMode === 'event') ? !createCaption.trim() : (!createCaption.trim() && !createFile)) || (createMode === 'video' && !isVideoUpload(createFile)) || (createMode === 'poll' && pollOptions.filter(option => option.trim()).length < 2) || (createMode === 'event' && (!eventDate || !eventLocation.trim())) || (createScheduleEnabled && (createMode !== 'post' || !createCaption.trim() || !createScheduleAt || Boolean(createFile) || createImageFiles.length > 0 || createTemporary))}
                   onClick={() => void publishCurrentPost()}
                 >
-                  <PlusSquare size={18} /> {publishing ? 'Publishing…' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
+                  <PlusSquare size={18} /> {publishing ? 'Publishing…' : createScheduleEnabled ? 'Schedule post' : createMode === 'poll' ? 'Publish poll' : createMode === 'event' ? 'Publish event' : createMode === 'story' ? 'Share story' : createMode === 'video' ? 'Publish video' : 'Publish to Explore'}
                 </button>
-                <span className="pulse-create-hint">Your unfinished text, poll and event details are saved as a draft on this device.</span>
+                <span className="pulse-create-hint">Your unfinished text, poll and event details sync to your private PULSE cloud draft.</span>
               </div>
               </div>
               <aside className="pulse-create-preview-column" aria-label="Post preview and creator tools">
@@ -4633,6 +4892,23 @@ function App() {
               </aside>
               </div>
             )}
+            {scheduledPosts.some(item => item.status === 'scheduled') && (
+                <section className="pulse-scheduled-posts" aria-label="Scheduled posts">
+                  <div className="pulse-create-panel-heading">UPCOMING POSTS</div>
+                  {scheduledPosts.filter(item => item.status === 'scheduled').map(item => (
+                    <div className="pulse-scheduled-post-row" key={item.id}>
+                      <div>
+                        <strong>{item.caption}</strong>
+                        <small>{item.scheduleAt?.toDate ? item.scheduleAt.toDate().toLocaleString() : 'Scheduled'}</small>
+                      </div>
+                      <button type="button" onClick={() => {
+                        if (!user) return;
+                        void cancelScheduledPost(user.uid, item.id).catch(error => setPublishError(error instanceof Error ? error.message : 'This scheduled post could not be cancelled.'));
+                      }}>Cancel</button>
+                    </div>
+                  ))}
+                </section>
+              )}
           </section>
         )}
 

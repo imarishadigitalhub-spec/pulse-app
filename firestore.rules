@@ -39,11 +39,12 @@ service cloud.firestore {
           || (data.postType == 'video' && data.mediaType.matches('video/.*'))
         )
         && data.createdAt is timestamp
+        && validTaggedUids(data)
         && (!data.keys().hasAny(['expiresAt']) || data.expiresAt == null || data.expiresAt is timestamp)
         && data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'mediaURL', 'mediaPath', 'mediaType',
-          'createdAt', 'expiresAt'
+          'createdAt', 'expiresAt', 'taggedMemberUids'
         ]);
     }
 
@@ -80,6 +81,74 @@ service cloud.firestore {
         || exists(/databases/$(database)/documents/users/$(secondUid)/blockedUsers/$(firstUid));
     }
 
+    // Posts store member UIDs only. Profile labels are resolved from publicProfiles on read.
+    // Keeping the post rule to scalar checks avoids exceeding Firestore's 10-get rule limit.
+    function validTaggedUid(data, index) {
+      return data.taggedMemberUids.size() <= index
+        || (
+          data.taggedMemberUids[index] is string
+          && data.taggedMemberUids[index].size() > 0
+          && data.taggedMemberUids[index].size() <= 128
+          && data.taggedMemberUids[index] != request.auth.uid
+        );
+    }
+
+    function validTaggedUids(data) {
+      return !data.keys().hasAny(['taggedMemberUids'])
+        || (
+          data.taggedMemberUids is list
+          && data.taggedMemberUids.size() <= 10
+          && validTaggedUid(data, 0)
+          && validTaggedUid(data, 1)
+          && validTaggedUid(data, 2)
+          && validTaggedUid(data, 3)
+          && validTaggedUid(data, 4)
+          && validTaggedUid(data, 5)
+          && validTaggedUid(data, 6)
+          && validTaggedUid(data, 7)
+          && validTaggedUid(data, 8)
+          && validTaggedUid(data, 9)
+        );
+    }
+
+    // Cloud drafts are private to their owner, so validate shape and bounds without
+    // doing a public-profile document lookup for every stored draft chip.
+    function validDraftTaggedMember(data, index) {
+      return data.taggedMembers.size() <= index
+        || (
+          data.taggedMembers[index] is map
+          && data.taggedMembers[index].keys().hasOnly(['uid', 'username', 'displayName'])
+          && data.taggedMembers[index].keys().hasAll(['uid', 'username', 'displayName'])
+          && data.taggedMembers[index].uid is string
+          && data.taggedMembers[index].uid.size() > 0
+          && data.taggedMembers[index].uid.size() <= 128
+          && data.taggedMembers[index].uid != request.auth.uid
+          && data.taggedMembers[index].username is string
+          && data.taggedMembers[index].username.size() >= 3
+          && data.taggedMembers[index].username.size() <= 30
+          && data.taggedMembers[index].displayName is string
+          && data.taggedMembers[index].displayName.size() > 0
+          && data.taggedMembers[index].displayName.size() <= 80
+        );
+    }
+
+    function validDraftTaggedMembers(data) {
+      return !data.keys().hasAny(['taggedMembers'])
+        || (
+          data.taggedMembers is list
+          && data.taggedMembers.size() <= 10
+          && validDraftTaggedMember(data, 0)
+          && validDraftTaggedMember(data, 1)
+          && validDraftTaggedMember(data, 2)
+          && validDraftTaggedMember(data, 3)
+          && validDraftTaggedMember(data, 4)
+          && validDraftTaggedMember(data, 5)
+          && validDraftTaggedMember(data, 6)
+          && validDraftTaggedMember(data, 7)
+          && validDraftTaggedMember(data, 8)
+          && validDraftTaggedMember(data, 9)
+        );
+    }
     function directMessagesAllowed(participants) {
       let recipientUid = participants[0] == request.auth.uid
         ? participants[1]
@@ -347,6 +416,28 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
 
+      match /createDrafts/{draftId} {
+        function validCreateDraft(data) {
+          return data.keys().hasOnly(['ownerUid', 'caption', 'mode', 'temporary', 'pollOptions', 'pollDurationHours', 'eventDate', 'eventLocation', 'cardStyle', 'locationTag', 'taggedMembers', 'updatedAt'])
+          && data.keys().hasAll(['ownerUid', 'caption', 'mode', 'temporary', 'pollOptions', 'pollDurationHours', 'eventDate', 'eventLocation', 'cardStyle', 'locationTag', 'taggedMembers', 'updatedAt'])
+          && data.ownerUid == uid
+          && data.caption is string && data.caption.size() <= 2200
+          && data.mode in ['post', 'story', 'video', 'poll', 'event', 'live']
+          && data.temporary is bool
+          && data.pollOptions is list && data.pollOptions.size() <= 4
+          && data.pollDurationHours in [1, 24, 72, 168]
+          && data.eventDate is string && data.eventDate.size() <= 32
+          && data.eventLocation is string && data.eventLocation.size() <= 120
+          && data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']
+          && data.locationTag is string && data.locationTag.size() <= 120
+          && validDraftTaggedMembers(data)
+          && data.updatedAt is timestamp;
+        }
+        allow read: if isOwner(uid) && draftId == 'current';
+        allow create: if isOwner(uid) && draftId == 'current' && validCreateDraft(request.resource.data);
+        allow update: if isOwner(uid) && draftId == 'current' && validCreateDraft(request.resource.data) && request.resource.data.ownerUid == resource.data.ownerUid;
+        allow delete: if isOwner(uid) && draftId == 'current';
+      }
       match /blockedUsers/{blockedUid} {
         allow read: if isOwner(uid);
         allow create: if isOwner(uid)
@@ -625,6 +716,23 @@ service cloud.firestore {
                 && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.username == request.resource.data.mentionUsername
               )
               || (
+                request.resource.data.type == 'mention'
+                && !request.resource.data.keys().hasAny(['commentId'])
+                && request.resource.data.relationshipId == request.resource.data.postId + '_' + request.resource.data.recipientUid + '_mention'
+                && notificationId == request.resource.data.relationshipId
+                && !exists(/databases/$(database)/documents/notifications/$(notificationId))
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.ownerUid == request.auth.uid
+                && request.resource.data.mentionUsername is string
+                && request.resource.data.mentionUsername.matches('^[a-z0-9._]{3,30}$')
+                && exists(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid))
+                && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.discoverable == true
+                && get(/databases/$(database)/documents/publicProfiles/$(request.resource.data.recipientUid)).data.username == request.resource.data.mentionUsername
+                && !isBlockedBetween(request.auth.uid, request.resource.data.recipientUid)
+                && get(/databases/$(database)/documents/posts/$(request.resource.data.postId)).data.taggedMemberUids.hasAny([
+                  request.resource.data.recipientUid
+                ])
+              )
+              || (
                 request.resource.data.type == 'comment_like'
                 && request.resource.data.commentId is string
                 && request.resource.data.relationshipId == request.resource.data.commentId + '_' + request.auth.uid + '_comment_like'
@@ -854,12 +962,71 @@ service cloud.firestore {
       }
     }
 
+    // Scheduled text posts are private and published by a trusted Cron Worker.
+    match /scheduledPosts/{scheduledPostId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'caption', 'postType', 'taggedMemberUids', 'scheduleAt', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.authorName is string && request.resource.data.authorName.size() > 0 && request.resource.data.authorName.size() <= 80
+        && request.resource.data.authorUsername is string && request.resource.data.authorUsername.size() <= 30
+        && request.resource.data.authorPhotoURL is string && request.resource.data.authorPhotoURL.size() <= 2048
+        && request.resource.data.caption is string && request.resource.data.caption.size() > 0 && request.resource.data.caption.size() <= 2200
+        && request.resource.data.postType == 'text'
+        && validTaggedUids(request.resource.data)
+        && request.resource.data.scheduleAt is timestamp
+        && request.resource.data.scheduleAt > request.time + duration.value(5, 'm')
+        && request.resource.data.scheduleAt <= request.time + duration.value(90, 'd')
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.createdAt is timestamp && request.resource.data.updatedAt is timestamp;
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == 'scheduled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled' && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+    function validLivePost(data) {
+      return signedIn()
+        && data.ownerUid == request.auth.uid
+        && data.postType == 'live'
+        && data.liveStatus == 'live'
+        && data.liveProvider in ['cloudflare', 'youtube']
+        && data.liveEmbedUrl is string
+        && (
+          (
+            data.liveProvider == 'cloudflare'
+            && data.liveInputUid is string
+            && data.liveInputUid.matches('^[a-f0-9]{32}$')
+            && data.liveEmbedUrl.matches('^https://customer-[a-z0-9]+[.]cloudflarestream[.]com/' + data.liveInputUid + '/iframe$')
+          )
+          || (
+            data.liveProvider == 'youtube'
+            && data.liveVideoId is string
+            && data.liveVideoId.matches('^[A-Za-z0-9_-]{11}$')
+            && data.liveEmbedUrl.matches('^https://www[.]youtube-nocookie[.]com/embed/' + data.liveVideoId + '$')
+          )
+        )
+        && data.caption is string
+        && data.caption.size() > 0
+        && data.caption.size() <= 2200
+        && data.authorName is string
+        && data.authorUsername is string
+        && data.authorPhotoURL is string
+        && data.createdAt is timestamp
+        && validTaggedUids(data)
+        && data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'caption', 'postType', 'liveProvider', 'liveInputUid', 'liveVideoId',
+          'liveEmbedUrl', 'liveStatus', 'createdAt', 'taggedMemberUids'
+        ]);
+    }
     // Published posts are visible to authenticated PULSE members.
     // Only the author can create, update or delete their own post.
     match /posts/{postId} {
       allow read: if signedIn();
 
       allow create: if validPersonalMediaPost(request.resource.data);
+      allow create: if validLivePost(request.resource.data);
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
@@ -886,6 +1053,7 @@ service cloud.firestore {
         && request.resource.data.authorPhotoURL is string
         && request.resource.data.caption is string
         && request.resource.data.caption.size() <= 2200
+        && validTaggedUids(request.resource.data)
         && (!request.resource.data.keys().hasAny(['cardStyle']) || (request.resource.data.postType == 'text' && request.resource.data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']))
         && (!request.resource.data.keys().hasAny(['locationTag']) || (request.resource.data.postType == 'text' && request.resource.data.locationTag is string && request.resource.data.locationTag.size() <= 120))
         && request.resource.data.postType in ['text', 'image', 'video', 'poll', 'event']
@@ -1012,10 +1180,17 @@ service cloud.firestore {
           'pollOptions', 'pollEndsAt', 'eventDate', 'eventLocation', 'quotedPostId',
           'quotedOwnerUid', 'quotedAuthorName', 'quotedAuthorUsername',
           'quotedCaption', 'createdAt', 'expiresAt', 'cardStyle', 'locationTag',
-          'organizationId', 'publisherType', 'publishedByUid'
+          'organizationId', 'publisherType', 'publishedByUid', 'taggedMemberUids'
         ]);
 
-      // Post editing is not implemented yet. Owners may delete their posts.
+      // A creator may only end their own active Live post; other editing remains disabled.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.postType == 'live'
+        && resource.data.liveStatus == 'live'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liveStatus', 'endedAt'])
+        && request.resource.data.liveStatus == 'ended'
+        && request.resource.data.endedAt is timestamp;
       allow update: if false;
       allow delete: if signedIn()
         && (

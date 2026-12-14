@@ -1,0 +1,9 @@
+name = "pulse-scheduled-post-processor"
+main = "index.js"
+compatibility_date = "2026-12-14"
+
+[triggers]
+crons = ["*/1 * * * *"]
+
+[vars]
+PULSE_FIREBASE_PROJECT_ID = "pulse-app-a5cd3"
