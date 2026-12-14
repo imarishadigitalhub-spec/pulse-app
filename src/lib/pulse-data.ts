@@ -1024,13 +1024,12 @@ export type PulseReadReceipt = {
 
 export type PulsePost = {
   id: string;
-  taggedMembers?: PulseTaggedMember[];
   ownerUid: string;
   authorName: string;
   authorUsername: string;
   authorPhotoURL?: string;
   caption: string;
-  postType: 'text' | 'image' | 'video' | 'poll' | 'event';
+  postType: 'text' | 'image' | 'video' | 'poll' | 'event' | 'live';
   pollOptions?: string[];
   pollEndsAt?: unknown;
   eventDate?: unknown;
