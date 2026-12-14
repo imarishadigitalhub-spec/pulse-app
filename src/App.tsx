@@ -767,7 +767,7 @@ function App() {
   const [createTagBusy, setCreateTagBusy] = useState(false);
   const [liveTitle, setLiveTitle] = useState('');
   const [liveYouTubeUrl, setLiveYouTubeUrl] = useState('');
-  const [liveProvider, setLiveProvider] = useState<'youtube' | 'cloudflare'>('youtube');
+  const liveProvider = 'youtube' as const;
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
   const [livePreviewReady, setLivePreviewReady] = useState(false);
