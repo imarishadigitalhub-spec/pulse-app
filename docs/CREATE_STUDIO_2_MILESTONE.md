@@ -32,10 +32,10 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 - [ ] Never rely on a browser tab or client timer to publish scheduled content.
 
 ### 4. Structured tagging
-- [ ] Add structured tagged-member references to posts, with bounded list size and canonical member IDs.
-- [ ] Add member lookup/selection, remove controls, privacy/notification preferences, and consent-aware notifications.
-- [ ] Validate tags server-side/rules-side; prevent forged identities and notification spam.
-- [ ] Add tag rendering, profile navigation, and mention notification tests.
+- [x] Add structured tagged-member references to posts, bounded to 10 canonical public-profile IDs.
+- [x] Add discoverable-member lookup, selection/removal controls, block checks, and notification-preference-aware Activity alerts.
+- [x] Validate each tag against the discoverable public profile in Firestore rules; use stable notification IDs and enforce recipient mention preferences.
+- [x] Render tagged members on posts, route tag clicks through the existing profile lookup, and add rules tests for forged/hidden tags, blocks, notification preferences, and cross-user reads.
 
 ### 5. Real Live streaming
 - [ ] Select and configure a real streaming provider after evaluating latency, cost, moderation, recording, and Kenya availability.
