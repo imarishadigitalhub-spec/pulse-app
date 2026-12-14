@@ -89,6 +89,7 @@ import {
   uploadConversationAttachment,
   publishPost,
   publishImageGallery,
+  findPublicProfileByUsername,
   publishInteractivePost,
   loadCreateDraft,
   saveCreateDraft,
@@ -131,6 +132,7 @@ import {
   type PulseReadReceipt,
   type PulseReaction,
   type PulseNotification,
+  type PulseTaggedMember,
   type PulseOrganization,
   type PulseNote,
 } from './lib/pulse-data';
@@ -756,6 +758,9 @@ function App() {
   const [createTemporary, setCreateTemporary] = useState(false);
   const [createCardStyle, setCreateCardStyle] = useState<'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'>('default');
   const [createLocationTag, setCreateLocationTag] = useState('');
+  const [createTagQuery, setCreateTagQuery] = useState('');
+  const [createTaggedMembers, setCreateTaggedMembers] = useState<PulseTaggedMember[]>([]);
+  const [createTagBusy, setCreateTagBusy] = useState(false);
 
   useEffect(() => {
     if (!createFile) {
@@ -824,6 +829,7 @@ function App() {
           setEventLocation(draft.eventLocation);
           setCreateCardStyle(draft.cardStyle);
           setCreateLocationTag(draft.locationTag);
+          setCreateTaggedMembers(draft.taggedMembers || []);
         }
       } catch (error) {
         if (!cancelled) setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be loaded.');
@@ -847,11 +853,11 @@ function App() {
       void saveCreateDraft(user.uid, {
         caption: createCaption, mode: createMode, temporary: createTemporary,
         pollOptions, pollDurationHours, eventDate, eventLocation,
-        cardStyle: createCardStyle, locationTag: createLocationTag,
+        cardStyle: createCardStyle, locationTag: createLocationTag, taggedMembers: createTaggedMembers,
       }).catch(error => setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be saved.'));
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, pollDurationHours, eventDate, eventLocation, createCardStyle, createLocationTag]);
+  }, [user?.uid, createDraftOwnerUid, createCaption, createMode, createTemporary, pollOptions, pollDurationHours, eventDate, eventLocation, createCardStyle, createLocationTag, createTaggedMembers]);
 
   useEffect(() => {
     if (appearanceOpen) return;
@@ -2733,6 +2739,41 @@ function App() {
     }
   }
 
+  async function addCreateTag() {
+    if (!user || createTagBusy) return;
+    const username = createTagQuery.trim().replace(/^@/, '').toLowerCase();
+    if (!username) return;
+    if (createTaggedMembers.some(member => member.username === username)) {
+      setCreateTagQuery('');
+      return;
+    }
+    if (createTaggedMembers.length >= 10) {
+      setPublishError('You can tag up to 10 PULSE members in one post.');
+      return;
+    }
+    setCreateTagBusy(true);
+    setPublishError('');
+    try {
+      const member = await findPublicProfileByUsername(username);
+      if (!member || member.discoverable !== true) {
+        throw new Error('That username is not available for tagging. The member must have a discoverable PULSE profile.');
+      }
+      if (member.uid === user.uid) throw new Error('You cannot tag your own account.');
+      setCreateTaggedMembers(current => current.some(item => item.uid === member.uid)
+        ? current
+        : current.length >= 10 ? current : [...current, {
+          uid: member.uid,
+          username: member.username,
+          displayName: member.displayName,
+        }]);
+      setCreateTagQuery('');
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : 'This member could not be added.');
+    } finally {
+      setCreateTagBusy(false);
+    }
+  }
+
   async function publishCurrentPost() {
     if (!user || publishing) return;
 
@@ -2749,6 +2790,7 @@ function App() {
       };
 
       if (createScheduleEnabled) {
+        if (createTaggedMembers.length) throw new Error('Remove member tags before scheduling. Tagged scheduled posts will be enabled after the notification processor is extended.');
         if (createMode !== 'post' || createFile || createImageFiles.length > 0 || createTemporary) {
           throw new Error('Scheduling currently supports standard text posts only. Remove media and temporary-post settings to schedule.');
         }
@@ -2793,6 +2835,7 @@ function App() {
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
         } : undefined,
+          createTaggedMembers,
           );
         } else {
           await publishPost(
@@ -2800,13 +2843,14 @@ function App() {
             createMode === 'post' && createImageFiles.length === 1 ? createImageFiles[0] : createFile,
             createMode === 'story' || createTemporary,
             setPublishProgress,
-            { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '' },
+            { cardStyle: createMode === 'post' ? createCardStyle : 'default', locationTag: createMode === 'post' ? createLocationTag.trim() : '', taggedMembers: createTaggedMembers },
             selectedPublisherOrganization ? {
           id: selectedPublisherOrganization.id,
           name: selectedPublisherOrganization.name,
           slug: selectedPublisherOrganization.slug,
           logoURL: selectedPublisherOrganization.logoURL,
         } : undefined,
+            createTaggedMembers,
           );
         }
       }
@@ -2817,6 +2861,8 @@ function App() {
       setCreateTemporary(false);
       setCreateCardStyle('default');
       setCreateLocationTag('');
+      setCreateTaggedMembers([]);
+      setCreateTagQuery('');
       void deleteCreateDraft(user.uid).catch(error => console.warn('[PULSE draft] Published draft cleanup failed.', error));
       setCreateScheduleEnabled(false);
       setCreateScheduleAt('');
@@ -4525,6 +4571,36 @@ function App() {
                   placeholder={createMode === 'poll' ? 'Ask a question…' : createMode === 'event' ? 'Describe your event…' : 'What would you like to share?'}
                   rows={5}
                 />
+                <div className="pulse-create-tagging">
+                  <label htmlFor="pulse-create-tag-query">Tag people <span>Optional · up to 10 members</span></label>
+                  <div className="pulse-create-tag-entry">
+                    <AtSign size={17} aria-hidden="true" />
+                    <input
+                      id="pulse-create-tag-query"
+                      value={createTagQuery}
+                      onChange={event => setCreateTagQuery(event.target.value.replace(/\\s/g, ''))}
+                      onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void addCreateTag(); } }}
+                      maxLength={31}
+                      placeholder="Enter a PULSE username"
+                      autoComplete="off"
+                    />
+                    <button type="button" disabled={!createTagQuery.trim() || createTagBusy || createTaggedMembers.length >= 10} onClick={() => void addCreateTag()}>
+                      {createTagBusy ? 'Checking…' : 'Add'}
+                    </button>
+                  </div>
+                  {createTaggedMembers.length > 0 && (
+                    <div className="pulse-create-tag-list">
+                      {createTaggedMembers.map(member => (
+                        <span className="pulse-create-tag-chip" key={member.uid}>
+                          @{member.username}
+                          <button type="button" aria-label={'Remove ' + member.username} onClick={() => setCreateTaggedMembers(current => current.filter(item => item.uid !== member.uid))}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <small>Only discoverable member profiles can be tagged. Tagged members receive an Activity notification if their mention notifications are enabled.</small>
+                </div>
+
                 {createMode === 'post' && (
                   <div className="pulse-create-text-options">
                     <label>Text post style
