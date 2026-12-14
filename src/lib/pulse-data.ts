@@ -138,6 +138,12 @@ export type FollowRelationship = {
   createdAt?: unknown;
 };
 
+export type PulseTaggedMember = {
+  uid: string;
+  username: string;
+  displayName: string;
+};
+
 export type PulseNotification = {
   id: string;
   recipientUid: string;
@@ -410,6 +416,55 @@ export function watchMyOrganizationInvitations(
     },
     error => onError?.(error),
   );
+}
+
+async function notifyTaggedMembers(
+  actorUid: string,
+  postId: string,
+  taggedMembers: PulseTaggedMember[],
+  caption: string,
+): Promise<void> {
+  if (!taggedMembers.length) return;
+  const previewText = caption.trim().slice(0, 180);
+  await Promise.all(taggedMembers.map(async member => {
+    const notificationId = postId + '_' + member.uid + '_mention';
+    try {
+      await setDoc(doc(database(), 'notifications', notificationId), {
+        recipientUid: member.uid,
+        actorUid,
+        type: 'mention',
+        postId,
+        mentionUsername: member.username,
+        previewText,
+        relationshipId: notificationId,
+        createdAt: serverTimestamp(),
+        readAt: null,
+      });
+    } catch {
+      // Notification preferences, blocks or a temporary Activity write failure
+      // must not roll back a post that has already been published.
+    }
+  }));
+}
+
+function normalizeTaggedMembers(
+  actorUid: string,
+  taggedMembers: PulseTaggedMember[] = [],
+): PulseTaggedMember[] {
+  if (!Array.isArray(taggedMembers) || taggedMembers.length > 10) {
+    throw new Error('Tag up to 10 PULSE members in one post.');
+  }
+  const seen = new Set<string>();
+  return taggedMembers.map(member => {
+    const uid = typeof member?.uid === 'string' ? member.uid.trim() : '';
+    const username = typeof member?.username === 'string' ? member.username.trim().toLowerCase() : '';
+    const displayName = typeof member?.displayName === 'string' ? member.displayName.trim() : '';
+    if (!uid || uid === actorUid || !/^[a-z0-9._]{3,30}$/.test(username) || !displayName || displayName.length > 80 || seen.has(uid)) {
+      throw new Error('One of the selected PULSE member tags is invalid.');
+    }
+    seen.add(uid);
+    return { uid, username, displayName };
+  });
 }
 
 export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
@@ -2187,9 +2242,11 @@ export async function publishImageGallery(
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
+  taggedMembers: PulseTaggedMember[] = [],
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
   if (!files || files.length < 2 || files.length > 10) {
     throw new Error('Choose between 2 and 10 photos for a carousel.');
   }
@@ -2220,6 +2277,7 @@ export async function publishImageGallery(
     } : {}),
     caption: value,
     postType: 'image',
+    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
     mediaItems: uploadedItems,
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2227,7 +2285,8 @@ export async function publishImageGallery(
       : null,
   };
   try {
-    await addDoc(collection(database(), 'posts'), postDocument);
+    const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
+    await notifyTaggedMembers(uid, createdPost.id, taggedMembers, value);
   } catch (error) {
     const firebaseError = error as { code?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
@@ -2259,11 +2318,12 @@ export async function publishPost(
   file: File | null,
   expiresAfter24Hours: boolean,
   onProgress?: (percentage: number) => void,
-  presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string } = {},
+  presentation: { cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow'; locationTag?: string; taggedMembers?: PulseTaggedMember[] } = {},
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const taggedMembers = normalizeTaggedMembers(uid, presentation.taggedMembers || []);
   if (!value && !file) throw new Error('Write something or choose a photo or video.');
   if (value.length > 2200) throw new Error('Captions must be 2,200 characters or fewer.');
 
@@ -2311,6 +2371,7 @@ export async function publishPost(
     } : {}),
     caption: value,
     postType,
+    ...(taggedMembers.length ? { taggedMembers } : {}),
     ...(mediaURL ? { mediaURL, mediaPath, mediaType } : {}),
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2321,7 +2382,8 @@ export async function publishPost(
   };
 
   try {
-    await addDoc(collection(database(), 'posts'), postDocument);
+    const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
   } catch (error) {
     const firebaseError = error as { code?: string; message?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
@@ -2382,9 +2444,11 @@ export async function publishInteractivePost(
   kind: 'poll' | 'event',
   details: { pollOptions?: string[]; pollDurationHours?: number; eventDate?: string; eventLocation?: string },
   organization?: Pick<PulseOrganization, 'id' | 'name' | 'slug' | 'logoURL'>,
+  taggedMembers: PulseTaggedMember[] = [],
 ): Promise<void> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) throw new Error('Your sign-in session is not ready. Sign in again before publishing.');
   const value = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
   if (!value || value.length > 2200) throw new Error('Add a description of up to 2,200 characters.');
   const base = {
     ownerUid: uid,
@@ -2398,6 +2462,7 @@ export async function publishInteractivePost(
     } : {}),
     caption: value,
     postType: kind,
+    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
     createdAt: serverTimestamp(),
     expiresAt: null,
   };
@@ -2412,10 +2477,11 @@ export async function publishInteractivePost(
     }
     const duration = details.pollDurationHours ?? 24;
     if (![1, 24, 72, 168].includes(duration)) throw new Error('Choose a supported poll duration.');
-    await addDoc(collection(database(), 'posts'), {
+    const createdPost = await addDoc(collection(database(), 'posts'), {
       ...base, pollOptions: options,
       pollEndsAt: Timestamp.fromDate(new Date(Date.now() + duration * 60 * 60 * 1000)),
     });
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
     return;
   }
 
@@ -2426,11 +2492,12 @@ export async function publishInteractivePost(
   if (Number.isNaN(eventDate.getTime()) || eventDate.getTime() <= Date.now()) {
     throw new Error('Choose a future event date and time.');
   }
-  await addDoc(collection(database(), 'posts'), {
+  const createdPost = await addDoc(collection(database(), 'posts'), {
     ...base,
     eventDate: Timestamp.fromDate(eventDate),
     eventLocation: details.eventLocation.trim().slice(0, 120),
   });
+  await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
 }
 
 /** Publish a text quote post linked to an existing post. */
