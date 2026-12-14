@@ -20,7 +20,7 @@ export default function LivePostPlayer({ liveProvider = 'cloudflare', liveInputU
     let active = true;
     async function refreshStatus() {
       try {
-        const result = await getLiveInputStatus(inputUid);
+        const result = await getLiveInputStatus(inputUid as string);
         if (active) setStatus(result.live ? 'live' : 'offline');
       } catch {
         if (active) setStatus('offline');
