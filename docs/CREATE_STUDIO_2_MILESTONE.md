@@ -13,7 +13,7 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 ### 1. Create Studio visual foundation
 - [x] Replace the six boxed format tiles with a horizontally scrollable, icon-led, underline-selected format rail.
 - [x] Remove heavy card framing from the editor and preview surfaces; use an open canvas and responsive layout.
-- [x] Keep Live visibly unavailable until a real streaming integration is configured.
+- [x] Make YouTube Live the zero-budget embedded broadcast path; keep paid Cloudflare Stream optional and disabled.
 - [ ] Refactor legacy Create CSS into one canonical section and remove conflicting historical overrides.
 - [ ] Validate light/dark themes, keyboard focus, reduced motion, touch targets, and narrow mobile layouts.
 
@@ -37,12 +37,15 @@ Replace the boxed Create experience with an edge-to-edge, immersive creative stu
 - [x] Validate each tag against the discoverable public profile in Firestore rules; use stable notification IDs and enforce recipient mention preferences.
 - [x] Render tagged members on posts, route tag clicks through the existing profile lookup, and add rules tests for forged/hidden tags, blocks, notification preferences, and cross-user reads.
 
-### 5. Real Live streaming
-- [ ] Select and configure a real streaming provider after evaluating latency, cost, moderation, recording, and Kenya availability.
-- [ ] Keep provider secrets server-side; issue short-lived, user-scoped stream credentials.
-- [ ] Implement preflight camera/microphone permissions, stream creation, viewer playback, lifecycle state, moderation, and cleanup.
-- [ ] Add quotas, abuse controls, reporting, and operational monitoring.
-- [ ] Keep the current Live entry as an honest Coming Soon state until end-to-end provider tests pass.
+### 5. Live broadcasting — zero-budget provider
+- [x] Select YouTube Live as the default hosted broadcast provider; no PULSE streaming API key or Cloudflare Stream subscription is required for embedded playback.
+- [x] Add strict YouTube URL parsing and canonical privacy-enhanced embed URLs; store only the video ID and embed URL.
+- [x] Add Firestore validation for provider, video ID shape, exact embed hostname/path, and creator-owned Live post lifecycle.
+- [x] Render YouTube Live embeds in the shared feed post card.
+- [x] Add Create → Live publishing flow for an existing YouTube Live link and explain that camera broadcasting starts in YouTube.
+- [ ] Test real public and unlisted broadcasts, mobile playback, browser restrictions, ended/offline states, and moderation/reporting.
+- [ ] Decide whether PULSE should support YouTube Live chat integration; default is PULSE-native comments and reactions only.
+- [ ] Keep Cloudflare Stream as a disabled optional provider unless usage costs are explicitly approved.
 
 ### 6. Release certification
 - [ ] Run Firestore and Storage emulator tests for ownership, role access, malformed data, cross-user reads/writes, and abuse cases.
