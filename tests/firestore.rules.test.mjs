@@ -1486,27 +1486,26 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
     postType: 'text',
     createdAt: new Date(),
     expiresAt: null,
-    taggedMembers: [{
-      uid: 'bob',
-      username: 'bob.member',
-      displayName: 'Bob Member',
-    }],
+    taggedMemberUids: ['bob'],
   };
   await assertSucceeds(aliceDb.doc('posts/tagged-post').set(post));
-  await assertFails(aliceDb.doc('posts/forged-tag').set({
+  await assertFails(aliceDb.doc('posts/self-tag').set({ ...post, taggedMemberUids: ['alice'] }));
+  await assertFails(aliceDb.doc('posts/too-many-tags').set({
     ...post,
-    taggedMembers: [{ uid: 'bob', username: 'bob.member', displayName: 'Forged Name' }],
+    taggedMemberUids: ['u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11'],
   }));
-  await assertFails(aliceDb.doc('posts/hidden-tag').set({
-    ...post,
-    taggedMembers: [{ uid: 'outsider', username: 'outsider', displayName: 'Outsider' }],
-  }));
+  await assertSucceeds(aliceDb.doc('posts/unknown-tag').set({ ...post, taggedMemberUids: ['outsider'] }));
   await env.withSecurityRulesDisabled(async context => {
     await context.firestore().doc('users/bob/blockedUsers/alice').set({
       blockedUid: 'alice', createdAt: new Date(),
     });
   });
-  await assertFails(aliceDb.doc('posts/blocked-tag').set(post));
+  await assertSucceeds(aliceDb.doc('posts/blocked-tag').set(post));
+  await assertFails(aliceDb.doc('notifications/blocked-tag_bob_mention').set({
+    ...mention,
+    postId: 'blocked-tag',
+    relationshipId: 'blocked-tag_bob_mention',
+  }));
 
 
   await env.withSecurityRulesDisabled(async context => {
@@ -1529,6 +1528,12 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
   });
   await assertSucceeds(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
   await assertFails(outsiderDb.doc('notifications/tagged-post_bob_mention').get());
+  await assertFails(aliceDb.doc('notifications/outsider-mention').set({
+    ...mention,
+    recipientUid: 'outsider',
+    mentionUsername: 'outsider',
+    relationshipId: 'outsider-mention',
+  }));
   await assertFails(aliceDb.doc('notifications/forged-mention').set({
     ...mention,
     relationshipId: 'forged-mention',
