@@ -2818,7 +2818,7 @@ function App() {
         photoURL: profile?.photoURL || user.photoURL || '',
       };
       const postId = await publishYouTubeLivePost(
-        user.uid, author, createCaption.trim() || liveTitle.trim(),
+        user.uid, author, liveTitle.trim() + (createCaption.trim() ? '\n\n' + createCaption.trim() : ''),
         liveYouTubeUrl, createTaggedMembers,
       );
       setLivePostId(postId);
@@ -4737,7 +4737,7 @@ function App() {
                     <label>Introduction <span>Optional</span>
                       <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
                     </label>
-                    <p className="pulse-live-privacy-note">Start and stop the actual camera broadcast in YouTube Studio or the YouTube app. PULSE embeds the video and manages its own feed post, comments and reactions. Use a public or unlisted stream link. Do not paste private meeting links or share sensitive information.</p>
+                    <p className="pulse-live-privacy-note">Start and stop the actual camera broadcast in YouTube Studio or the YouTube app. PULSE embeds the video and manages its own feed post, comments and reactions. Use a public or unlisted stream link with embedding enabled. Unlisted is not private. Do not paste private meeting links or share sensitive information.</p>
                     {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
                     {liveActive ? (
                       <>
@@ -4751,7 +4751,7 @@ function App() {
                         {liveBusy ? 'Publishing…' : 'Publish YouTube Live to PULSE'}
                       </button>
                     )}
-                    <small>Free video hosting is provided by YouTube. YouTube channel eligibility, streaming limits and platform terms still apply.</small>
+                    <small>YouTube hosting has no PULSE API fee; internet data still costs money. Channel eligibility, embedding settings, streaming limits and YouTube terms apply.</small>
                   </div>
                 </div>
               </section>
