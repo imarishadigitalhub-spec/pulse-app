@@ -94,6 +94,20 @@ export async function onRequestPost({ request, env }) {
   const title = typeof body.title === 'string' ? body.title.trim().slice(0, 100) : '';
   if (!title) return json({ error: 'Add a title before starting your live broadcast.' }, 400);
 
+  const requestOrigin = new URL(request.url).origin;
+  const configuredOrigins = String(env.PULSE_LIVE_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map(value => value.trim())
+    .filter(Boolean);
+  const allowedOrigins = Array.from(new Set([...configuredOrigins, requestOrigin])).filter(value => {
+    try {
+      const origin = new URL(value);
+      return origin.protocol === 'https:' && origin.origin === value;
+    } catch {
+      return false;
+    }
+  });
+
   try {
     const input = await streamRequest(config, '/live_inputs', {
       method: 'POST',
@@ -105,7 +119,7 @@ export async function onRequestPost({ request, env }) {
           mode: 'off',
           requireSignedURLs: false,
           hideLiveViewerCount: false,
-          allowedOrigins: [new URL(request.url).origin],
+          allowedOrigins,
         },
       }),
     });
