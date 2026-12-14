@@ -2925,12 +2925,11 @@ function App() {
       };
 
       if (createScheduleEnabled) {
-        if (createTaggedMembers.length) throw new Error('Remove member tags before scheduling. Tagged scheduled posts will be enabled after the notification processor is extended.');
         if (createMode !== 'post' || createFile || createImageFiles.length > 0 || createTemporary) {
           throw new Error('Scheduling currently supports standard text posts only. Remove media and temporary-post settings to schedule.');
         }
         if (!createScheduleAt) throw new Error('Choose when this post should be published.');
-        await scheduleTextPost(user.uid, author, createCaption, new Date(createScheduleAt));
+        await scheduleTextPost(user.uid, author, createCaption, new Date(createScheduleAt), createTaggedMembers);
         setCreateCaption('');
         setCreateScheduleEnabled(false);
         setCreateScheduleAt('');
