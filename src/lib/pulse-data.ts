@@ -467,6 +467,17 @@ function normalizeTaggedMembers(
   });
 }
 
+export async function fetchPublicProfilesByUid(uids: string[]): Promise<PulseTaggedMember[]> {
+  const uniqueUids = Array.from(new Set((Array.isArray(uids) ? uids : []).filter(uid => typeof uid === 'string' && uid.length > 0))).slice(0, 10);
+  const snapshots = await Promise.all(uniqueUids.map(uid => getDoc(doc(database(), 'publicProfiles', uid))));
+  return snapshots.flatMap(snapshot => {
+    if (!snapshot.exists()) return [];
+    const data = snapshot.data();
+    if (data.discoverable !== true || typeof data.username !== 'string' || typeof data.displayName !== 'string') return [];
+    return [{ uid: snapshot.id, username: data.username, displayName: data.displayName }];
+  });
+}
+
 export async function findPublicProfileByUsername(username: string): Promise<PublicProfile | null> {
   const normalized = username.trim().replace(/^@/, '').toLowerCase();
   if (!normalized) return null;
@@ -1048,7 +1059,7 @@ export type PulsePost = {
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
-  taggedMembers?: PulseTaggedMember[];
+  taggedMemberUids?: string[];
   liveInputUid?: string;
   liveEmbedUrl?: string;
   liveStatus?: 'live' | 'ended';
@@ -2285,7 +2296,7 @@ export async function publishImageGallery(
     } : {}),
     caption: value,
     postType: 'image',
-    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     mediaItems: uploadedItems,
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2379,7 +2390,7 @@ export async function publishPost(
     } : {}),
     caption: value,
     postType,
-    ...(taggedMembers.length ? { taggedMembers } : {}),
+    ...(taggedMembers.length ? { taggedMemberUids: taggedMembers.map(member => member.uid) } : {}),
     ...(mediaURL ? { mediaURL, mediaPath, mediaType } : {}),
     createdAt: serverTimestamp(),
     expiresAt: expiresAfter24Hours
@@ -2470,7 +2481,7 @@ export async function publishInteractivePost(
     } : {}),
     caption: value,
     postType: kind,
-    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     createdAt: serverTimestamp(),
     expiresAt: null,
   };
