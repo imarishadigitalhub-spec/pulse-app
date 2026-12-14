@@ -1501,7 +1501,17 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
     ...post,
     taggedMembers: [{ uid: 'outsider', username: 'outsider', displayName: 'Outsider' }],
   }));
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/blockedUsers/alice').set({
+      blockedUid: 'alice', createdAt: new Date(),
+    });
+  });
+  await assertFails(aliceDb.doc('posts/blocked-tag').set(post));
 
+
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/settings/notifications').set({ mentions: false });
+  });
   const mention = {
     recipientUid: 'bob',
     actorUid: 'alice',
@@ -1513,6 +1523,10 @@ test('tagged posts validate canonical discoverable profiles and authorize mentio
     createdAt: new Date(),
     readAt: null,
   };
+  await assertFails(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('users/bob/settings/notifications').delete();
+  });
   await assertSucceeds(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
   await assertFails(outsiderDb.doc('notifications/tagged-post_bob_mention').get());
   await assertFails(aliceDb.doc('notifications/forged-mention').set({
