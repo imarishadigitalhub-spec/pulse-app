@@ -4755,18 +4755,6 @@ function App() {
                   </div>
                 </div>
               </section>
-
-                      <>
-                        <button type="button" className="pulse-live-start-button" onClick={() => void startLiveBroadcast()} disabled={liveBusy || !liveTitle.trim()}>
-                          {liveBusy ? 'Connecting to Cloudflare Stream…' : 'Start live broadcast'}
-                        </button>
-                        <button type="button" className="pulse-live-cancel-preview" onClick={stopLivePreview} disabled={liveBusy}>Cancel preview</button>
-                      </>
-                    )}
-                    <small>Requires a configured Cloudflare Stream subscription and server-side API token. Stream credentials never enter Firestore or browser storage.</small>
-                  </div>
-                </div>
-              </section>
             ) : (
               <div className="pulse-create-studio-layout">
               <div className="pulse-create-editor-column">
