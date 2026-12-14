@@ -2815,7 +2815,7 @@ export async function publishLivePost(
     liveInputUid,
     liveEmbedUrl: embed.toString(),
     liveStatus: 'live',
-    ...(normalizedTags.length ? { taggedMembers: normalizedTags } : {}),
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     createdAt: serverTimestamp(),
   });
   await notifyTaggedMembers(uid, created.id, normalizedTags, value);
