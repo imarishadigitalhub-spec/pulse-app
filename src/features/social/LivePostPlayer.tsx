@@ -3,14 +3,19 @@ import { Radio } from 'lucide-react';
 import { getLiveInputStatus } from '../../lib/pulse-live';
 
 type LivePostPlayerProps = {
-  liveInputUid: string;
+  liveProvider?: 'cloudflare' | 'youtube';
+  liveInputUid?: string;
   embedUrl: string;
 };
 
-export default function LivePostPlayer({ liveInputUid, embedUrl }: LivePostPlayerProps) {
+export default function LivePostPlayer({ liveProvider = 'cloudflare', liveInputUid, embedUrl }: LivePostPlayerProps) {
   const [status, setStatus] = useState<'checking' | 'live' | 'offline'>('checking');
 
   useEffect(() => {
+    if (liveProvider === 'youtube' || !liveInputUid) {
+      setStatus('live');
+      return;
+    }
     let active = true;
     async function refreshStatus() {
       try {
@@ -26,7 +31,7 @@ export default function LivePostPlayer({ liveInputUid, embedUrl }: LivePostPlaye
       active = false;
       window.clearInterval(interval);
     };
-  }, [liveInputUid]);
+  }, [liveInputUid, liveProvider]);
 
   if (status === 'live') {
     return (
