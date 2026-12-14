@@ -11200,3 +11200,48 @@ body { min-height: 0; }
   font: inherit;
   font-weight: 650;
 }
+
+
+/* PULSE Live Studio — edge-to-edge broadcast controls and feed player. */
+.pulse-live-studio {
+  width: min(100%, 1480px);
+  margin: 8px auto 36px;
+  padding: clamp(18px, 3vw, 38px) 0;
+}
+.pulse-live-studio-copy { max-width: 760px; margin-bottom: 24px; }
+.pulse-live-studio-copy h2 { margin: 8px 0; color: #f2f7ff; font-size: clamp(25px, 3.2vw, 40px); letter-spacing: -.04em; }
+.pulse-live-studio-copy p { max-width: 650px; color: #91a4c0; line-height: 1.65; }
+.pulse-live-studio-layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, .7fr); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.pulse-live-preview {
+  position: relative;
+  overflow: hidden;
+  min-height: 260px;
+  aspect-ratio: 16 / 9;
+  background: #050b17;
+  border-radius: 18px;
+}
+.pulse-live-preview video { display: block; width: 100%; height: 100%; min-height: 260px; object-fit: cover; }
+.pulse-live-preview-placeholder { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; color: #7185a3; font-size: 13px; }
+.pulse-live-on-air { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 5px; background: rgba(220,38,38,.94); color: white; font-size: 10px; font-weight: 850; letter-spacing: .12em; }
+.pulse-live-on-air i { width: 7px; height: 7px; border-radius: 50%; background: white; animation: pulse-live-blink 1.2s ease-in-out infinite; }
+.pulse-live-controls { display: grid; gap: 16px; }
+.pulse-live-controls label { display: grid; gap: 8px; color: #dbe7f7; font-size: 13px; font-weight: 700; }
+.pulse-live-controls label span { color: #8295b2; font-weight: 450; }
+.pulse-live-controls input, .pulse-live-controls textarea { width: 100%; min-width: 0; padding: 11px 0; border: 0; border-bottom: 1px solid rgba(105,154,220,.36); border-radius: 0; background: transparent; color: #eef5ff; outline: 0; resize: vertical; }
+.pulse-live-privacy-note, .pulse-live-controls > small { color: #8498b5; font-size: 11px; line-height: 1.6; }
+.pulse-live-start-button, .pulse-live-end-button { min-height: 48px; padding: 0 18px; border: 0; border-radius: 8px; color: white; font-size: 13px; font-weight: 800; }
+.pulse-live-start-button { background: linear-gradient(100deg, #2563eb, #0891b2); }
+.pulse-live-end-button { background: #a51d32; }
+.pulse-live-start-button:disabled, .pulse-live-end-button:disabled { opacity: .55; cursor: not-allowed; }
+.pulse-live-error { color: #fca5a5; font-size: 12px; line-height: 1.5; }
+.pulse-live-post-player { position: relative; overflow: hidden; width: 100%; aspect-ratio: 16 / 9; margin: 12px 0; border-radius: 12px; background: #050b17; }
+.pulse-live-post-player iframe { display: block; width: 100%; height: 100%; border: 0; }
+.pulse-live-post-ended { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: #8fa1bb; font-size: 12px; }
+@keyframes pulse-live-blink { 50% { opacity: .35; } }
+@media (max-width: 760px) {
+  .pulse-live-studio-layout { grid-template-columns: minmax(0, 1fr); }
+  .pulse-live-preview, .pulse-live-preview video { min-height: 210px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-live-on-air i { animation: none; }
+}
