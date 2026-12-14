@@ -151,7 +151,7 @@ test('owner can end and delete their PULSE live input', async t => {
 });
 
 test('invalid or unauthenticated Live requests are rejected', async t => {
-  t.mock.method(globalThis, 'fetch', async () => Response.json({ error: 'invalid token' }, { status: 400 }));
+  mockFirebaseAndStream(t);
   const unauthenticated = await onRequestPost({
     request: new Request('https://pulse.example/api/live', {
       method: 'POST',
