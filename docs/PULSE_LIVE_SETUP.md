@@ -1,31 +1,36 @@
-# PULSE Live — Cloudflare Stream setup
+# PULSE Live — zero-budget YouTube integration
 
-PULSE Live uses Cloudflare Stream Live WebRTC (WHIP ingest and the Stream Player's WHEP playback). The app-side integration is committed, but Live stays unavailable until the account secrets below are configured and a paid Stream subscription is active.
+## Default provider: YouTube Live
 
-## Required Cloudflare setup
+PULSE uses YouTube as the hosted broadcast provider so the project does not need a paid Cloudflare Stream subscription, streaming API token, media server, or PULSE-owned video delivery bill.
 
-1. Enable a Cloudflare Stream subscription for the account. Cloudflare's browser-based WebRTC Live flow requires Stream to be enabled.
-2. Create an API token scoped to the PULSE Cloudflare account with **Stream Read** and **Stream Write** permissions.
-3. In the Cloudflare Pages project for PULSE, add these server-side variables/secrets for both Production and Preview as appropriate:
-   - `CLOUDFLARE_STREAM_ACCOUNT_ID` — account ID.
-   - `CLOUDFLARE_STREAM_API_TOKEN` — API token (secret; never prefix with `VITE_`).
-   - `PULSE_LIVE_ALLOWED_ORIGINS` — optional comma-separated HTTPS origins for PULSE deployments. The request origin is automatically included.
-4. Ensure the existing Firebase Pages Function variables are present:
-   - `FIREBASE_PROJECT_ID` (or the existing `VITE_FIREBASE_PROJECT_ID` fallback).
-   - `FIREBASE_WEB_API_KEY` (or the existing `VITE_FIREBASE_API_KEY` fallback).
-5. Redeploy the Pages project so the new Function receives its secrets. Test first on a preview deployment with a small private group.
+### Creator workflow
 
-## Security and product behaviour
+1. The creator enables and starts a public or unlisted broadcast in YouTube Studio or the YouTube mobile app.
+2. The creator copies the YouTube Live URL.
+3. In PULSE, open Create → Live, enter a title and introduction, paste the YouTube link, and publish.
+4. PULSE creates an authenticated feed post with a canonical YouTube privacy-enhanced embed URL.
+5. Viewers watch the broadcast in the PULSE feed and use PULSE's existing comments, reactions, shares, and reporting tools.
 
-- Firebase ID tokens are verified before create, status, or end operations.
-- The Cloudflare Stream API token remains server-side.
-- The WHIP publish URL is returned only to the signed-in creator and kept in component memory. It is not written to Firestore or browser storage.
-- Feed posts store only the non-secret input ID and embed URL. Firestore rules validate the provider hostname, input ID shape, and creator-only end transition.
-- The first release disables recording. It does not create replay videos or archive broadcasts.
-- The creator's current HTTPS origin is allowed for playback; configure additional PULSE HTTPS origins in `PULSE_LIVE_ALLOWED_ORIGINS` if production and custom domains differ.
+PULSE accepts YouTube `youtube.com/live/<id>`, `youtube.com/watch?v=<id>`, and `youtu.be/<id>` URLs. The client extracts and validates the 11-character video ID. Firestore rules independently validate the ID and require the exact `https://www.youtube-nocookie.com/embed/<id>` playback URL. No YouTube API key is required for this embed-only flow.
 
-## Cost to approve before activation
+### Honest product limitations
 
-Cloudflare's published Stream pricing currently lists delivery at **US$1 per 1,000 delivered minutes**. WebRTC broadcasts are currently not recorded, so they do not consume Stream recording storage. For example, 100 viewers watching for 30 minutes equals 3,000 delivered minutes, or about US$3 before taxes/other account-specific charges. Ingress and encoding are listed as free. Confirm current billing and limits in the Cloudflare dashboard before enabling Live.
+- Camera capture and broadcast start happen in YouTube, not inside PULSE.
+- The creator must meet YouTube's channel eligibility and live-stream activation requirements.
+- A public stream can be discovered on YouTube; an unlisted stream can be watched by anyone who has its link. Do not treat unlisted as private.
+- PULSE does not ingest, relay, record, archive, or moderate the underlying YouTube video. YouTube controls the stream and its availability.
+- PULSE comments and reactions remain in PULSE; YouTube Live Chat is not mirrored.
+- The PULSE "End Live post" action ends the PULSE feed listing only. The creator must separately stop the actual broadcast in YouTube Studio or the YouTube app.
+- The video may show a waiting/offline player until YouTube starts the broadcast or if the creator ends it.
 
-The Live UI must not be considered production-enabled until the Stream subscription, scoped API token, Pages secrets, preview broadcast, viewer playback, stop flow, and billing controls have all been verified.
+## Security
+
+- PULSE accepts only HTTPS YouTube URL forms and stores only the validated video ID plus a canonical privacy-enhanced embed URL.
+- Firestore rules validate provider, video ID shape, and exact embed hostname/path; clients cannot publish arbitrary iframe URLs.
+- Only the authenticated creator can create the Live post or change its live status to ended.
+- YouTube embeds are third-party content. Viewers should understand that playback is provided by YouTube and subject to YouTube's privacy and terms.
+
+## Deferred optional provider: Cloudflare Stream
+
+The repository retains the earlier Cloudflare Stream WebRTC integration as an optional future provider. It is not required for the zero-budget YouTube flow and must remain disabled unless the project owner explicitly approves its usage-based costs, configures server-side secrets, and completes preview broadcast, playback, stop, abuse-control, and billing tests. Never add Cloudflare Stream secrets to client-side `VITE_*` variables.
