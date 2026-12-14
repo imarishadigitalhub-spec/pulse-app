@@ -2743,7 +2743,12 @@ function App() {
 
     try {
       const author = {
-        displayName: profile?.displayName || user.displayName || 'PULSE member',      if (createScheduleEnabled) {
+        displayName: profile?.displayName || user.displayName || 'PULSE member',
+        username: profile?.username || '',
+        photoURL: profile?.photoURL || user.photoURL || '',
+      };
+
+      if (createScheduleEnabled) {
         if (createMode !== 'post' || createFile || createImageFiles.length > 0 || createTemporary) {
           throw new Error('Scheduling currently supports standard text posts only. Remove media and temporary-post settings to schedule.');
         }
@@ -2757,11 +2762,6 @@ function App() {
         setPublishError('');
         return;
       }
-
-
-        username: profile?.username || '',
-        photoURL: profile?.photoURL || user.photoURL || '',
-      };
 
       if (createMode === 'live') {
         throw new Error('Live streaming is not enabled yet. A streaming provider must be connected before going live.');
