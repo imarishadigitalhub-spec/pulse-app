@@ -1047,6 +1047,7 @@ export type PulsePost = {
   expiresAt?: unknown;
   cardStyle?: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag?: string;
+  taggedMembers?: PulseTaggedMember[];
   organizationId?: string;
   publisherType?: 'organization';
   publishedByUid?: string;
@@ -1152,6 +1153,7 @@ export type PulseCreateDraft = {
   eventLocation: string;
   cardStyle: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
   locationTag: string;
+  taggedMembers: PulseTaggedMember[];
 };
 
 const CREATE_DRAFT_MODES = ['post', 'story', 'video', 'poll', 'event', 'live'] as const;
@@ -1183,6 +1185,7 @@ function normalizeCreateDraft(value: Partial<PulseCreateDraft>): PulseCreateDraf
     eventLocation: typeof value.eventLocation === 'string' ? value.eventLocation.slice(0, 120) : '',
     cardStyle,
     locationTag: typeof value.locationTag === 'string' ? value.locationTag.slice(0, 120) : '',
+    taggedMembers: Array.isArray(value.taggedMembers) ? value.taggedMembers.slice(0, 10).filter(item => item && typeof item.uid === 'string' && typeof item.username === 'string' && typeof item.displayName === 'string').map(item => ({ uid: item.uid.slice(0, 128), username: item.username.slice(0, 30), displayName: item.displayName.slice(0, 80) })) : [],
   };
 }
 
@@ -2286,7 +2289,7 @@ export async function publishImageGallery(
   };
   try {
     const createdPost = await addDoc(collection(database(), 'posts'), postDocument);
-    await notifyTaggedMembers(uid, createdPost.id, taggedMembers, value);
+    await notifyTaggedMembers(uid, createdPost.id, normalizedTags, value);
   } catch (error) {
     const firebaseError = error as { code?: string };
     const code = typeof firebaseError?.code === 'string' ? firebaseError.code : 'unknown';
