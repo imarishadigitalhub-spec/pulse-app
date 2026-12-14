@@ -990,10 +990,22 @@ service cloud.firestore {
         && data.ownerUid == request.auth.uid
         && data.postType == 'live'
         && data.liveStatus == 'live'
-        && data.liveInputUid is string
-        && data.liveInputUid.matches('^[a-f0-9]{32}$')
+        && data.liveProvider in ['cloudflare', 'youtube']
         && data.liveEmbedUrl is string
-        && data.liveEmbedUrl.matches('^https://customer-[a-z0-9]+[.]cloudflarestream[.]com/' + data.liveInputUid + '/iframe$')
+        && (
+          (
+            data.liveProvider == 'cloudflare'
+            && data.liveInputUid is string
+            && data.liveInputUid.matches('^[a-f0-9]{32}$')
+            && data.liveEmbedUrl.matches('^https://customer-[a-z0-9]+[.]cloudflarestream[.]com/' + data.liveInputUid + '/iframe$')
+          )
+          || (
+            data.liveProvider == 'youtube'
+            && data.liveVideoId is string
+            && data.liveVideoId.matches('^[A-Za-z0-9_-]{11}$')
+            && data.liveEmbedUrl.matches('^https://www[.]youtube-nocookie[.]com/embed/' + data.liveVideoId + '$')
+          )
+        )
         && data.caption is string
         && data.caption.size() > 0
         && data.caption.size() <= 2200
@@ -1004,8 +1016,8 @@ service cloud.firestore {
         && validTaggedUids(data)
         && data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
-          'caption', 'postType', 'liveInputUid', 'liveEmbedUrl',
-          'liveStatus', 'createdAt', 'taggedMemberUids'
+          'caption', 'postType', 'liveProvider', 'liveInputUid', 'liveVideoId',
+          'liveEmbedUrl', 'liveStatus', 'createdAt', 'taggedMemberUids'
         ]);
     }
     // Published posts are visible to authenticated PULSE members.
