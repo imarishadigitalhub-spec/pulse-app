@@ -4,6 +4,7 @@ import type { PublicProfile, PulsePost } from '../../lib/pulse-data';
 import PostActions from './PostActions';
 import PostRichText from './PostRichText';
 import LivePostPlayer from './LivePostPlayer';
+import PostTaggedMembers from './PostTaggedMembers';
 import PostMediaGrid from './PostMediaGrid';
 import LinkPreview from './LinkPreview';
 import PostInteractiveContent from './PostInteractiveContent';
@@ -212,15 +213,8 @@ export default function PulsePostCard({
             </p>
           </div>
         )}
-        {post.taggedMembers && post.taggedMembers.length > 0 && (
-          <div className="pulse-post-tagged-members" aria-label="Tagged members">
-            <span>With</span>
-            {post.taggedMembers.map(member => (
-              <button key={member.uid} type="button" onClick={() => onMention(member.username)}>
-                @{member.username}
-              </button>
-            ))}
-          </div>
+        {post.taggedMemberUids && post.taggedMemberUids.length > 0 && (
+          <PostTaggedMembers memberUids={post.taggedMemberUids} onMention={onMention} />
         )}
         {post.postType === 'live' && post.liveStatus === 'live' && post.liveEmbedUrl && post.liveInputUid && (
           <LivePostPlayer liveInputUid={post.liveInputUid} embedUrl={post.liveEmbedUrl} />
