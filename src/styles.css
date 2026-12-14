@@ -11251,3 +11251,21 @@ body { min-height: 0; }
 .pulse-live-player-label { position: absolute; top: 12px; left: 12px; display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 5px; background: rgba(220,38,38,.94); color: white; font-size: 10px; font-weight: 850; letter-spacing: .1em; pointer-events: none; }
 .pulse-live-player-label i { width: 6px; height: 6px; border-radius: 50%; background: white; }
 .pulse-live-post-offline { display: flex; align-items: center; gap: 9px; min-height: 180px; justify-content: center; margin: 12px 0; border-radius: 12px; background: #081426; color: #91a4c0; font-size: 12px; }
+
+
+.pulse-live-preview-button, .pulse-live-cancel-preview {
+  min-height: 44px;
+  border: 1px solid rgba(96,165,250,.42);
+  border-radius: 8px;
+  background: rgba(37,99,235,.12);
+  color: #a8d2ff;
+  font-size: 12px;
+  font-weight: 750;
+}
+.pulse-live-cancel-preview {
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #91a4c0;
+}
+.pulse-live-preview-button:disabled, .pulse-live-cancel-preview:disabled { opacity: .5; }
