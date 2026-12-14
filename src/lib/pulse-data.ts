@@ -999,6 +999,94 @@ export type PulsePost = {
 
 
 
+
+export type PulseScheduledPost = {
+  id: string;
+  ownerUid: string;
+  authorName: string;
+  authorUsername: string;
+  authorPhotoURL: string;
+  caption: string;
+  scheduleAt: Timestamp;
+  status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+  publishedAt?: unknown;
+  postId?: string;
+  failureCode?: string;
+};
+
+export async function scheduleTextPost(
+  uid: string,
+  author: { displayName: string; username: string; photoURL?: string },
+  caption: string,
+  scheduleAt: Date,
+): Promise<string> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before scheduling a post.');
+  }
+  const text = caption.trim();
+  if (!text || text.length > 2200) throw new Error('Scheduled text posts must contain 1–2,200 characters.');
+  if (!(scheduleAt instanceof Date) || !Number.isFinite(scheduleAt.getTime())) {
+    throw new Error('Choose a valid publication date and time.');
+  }
+  const now = Date.now();
+  if (scheduleAt.getTime() < now + 5 * 60 * 1000) {
+    throw new Error('Schedule a post at least five minutes in the future.');
+  }
+  if (scheduleAt.getTime() > now + 90 * 24 * 60 * 60 * 1000) {
+    throw new Error('Posts can be scheduled up to 90 days ahead.');
+  }
+  const created = await addDoc(collection(database(), 'scheduledPosts'), {
+    ownerUid: uid,
+    authorName: (author.displayName || 'PULSE member').slice(0, 80),
+    authorUsername: (author.username || '').slice(0, 30),
+    authorPhotoURL: (author.photoURL || '').slice(0, 2048),
+    caption: text,
+    postType: 'text',
+    scheduleAt: Timestamp.fromDate(scheduleAt),
+    status: 'scheduled',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  return created.id;
+}
+
+export function watchScheduledPosts(
+  uid: string,
+  callback: (items: PulseScheduledPost[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  if (!uid) return () => undefined;
+  const q = query(
+    collection(database(), 'scheduledPosts'),
+    where('ownerUid', '==', uid),
+    where('status', 'in', ['scheduled', 'failed', 'published', 'cancelled']),
+    orderBy('scheduleAt', 'asc'),
+    limit(50),
+  );
+  return onSnapshot(q, snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() }) as PulseScheduledPost[]));
+  }, error => onError?.(error));
+}
+
+export async function cancelScheduledPost(uid: string, scheduledPostId: string): Promise<void> {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before cancelling a scheduled post.');
+  }
+  const reference = doc(database(), 'scheduledPosts', scheduledPostId);
+  await runTransaction(database(), async transaction => {
+    const snapshot = await transaction.get(reference);
+    if (!snapshot.exists() || snapshot.data().ownerUid !== uid) {
+      throw new Error('This scheduled post is not available in your account.');
+    }
+    if (snapshot.data().status !== 'scheduled') {
+      throw new Error('Only posts that are still scheduled can be cancelled.');
+    }
+    transaction.update(reference, { status: 'cancelled', updatedAt: serverTimestamp() });
+  });
+}
+
 export type PulseCreateDraft = {
   caption: string;
   mode: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
