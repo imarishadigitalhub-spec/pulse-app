@@ -892,6 +892,43 @@ service cloud.firestore {
       }
     }
 
+
+    // User-created scheduled text posts. Publication is performed only by the
+    // trusted Cloudflare Cron Worker; clients cannot mark jobs as published.
+    match /scheduledPosts/{scheduledPostId} {
+      allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'caption', 'postType', 'scheduleAt', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.authorName is string
+        && request.resource.data.authorName.size() > 0
+        && request.resource.data.authorName.size() <= 80
+        && request.resource.data.authorUsername is string
+        && request.resource.data.authorUsername.size() <= 30
+        && request.resource.data.authorPhotoURL is string
+        && request.resource.data.authorPhotoURL.size() <= 2048
+        && request.resource.data.caption is string
+        && request.resource.data.caption.size() > 0
+        && request.resource.data.caption.size() <= 2200
+        && request.resource.data.postType == 'text'
+        && request.resource.data.scheduleAt is timestamp
+        && request.resource.data.scheduleAt > request.time + duration.value(5, 'm')
+        && request.resource.data.scheduleAt <= request.time + duration.value(90, 'd')
+        && request.resource.data.status == 'scheduled'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.status == 'scheduled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
     // Published posts are visible to authenticated PULSE members.
     // Only the author can create, update or delete their own post.
     match /posts/{postId} {
