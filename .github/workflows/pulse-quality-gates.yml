@@ -42,5 +42,7 @@ jobs:
         run: node --check workers/scheduler/index.js
       - name: Validate Live Pages Function syntax
         run: node --check functions/api/live.js
+      - name: Live API security tests
+        run: npm run test:live-api
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
