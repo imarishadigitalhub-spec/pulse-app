@@ -4916,7 +4916,8 @@ function App() {
                 </section>
               </aside>
               </div>
-              {scheduledPosts.some(item => item.status === 'scheduled') && (
+            )}
+            {scheduledPosts.some(item => item.status === 'scheduled') && (
                 <section className="pulse-scheduled-posts" aria-label="Scheduled posts">
                   <div className="pulse-create-panel-heading">UPCOMING POSTS</div>
                   {scheduledPosts.filter(item => item.status === 'scheduled').map(item => (
@@ -4933,7 +4934,6 @@ function App() {
                   ))}
                 </section>
               )}
-            )}
           </section>
         )}
 
