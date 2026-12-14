@@ -966,13 +966,14 @@ service cloud.firestore {
     match /scheduledPosts/{scheduledPostId} {
       allow read: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'caption', 'postType', 'scheduleAt', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL', 'caption', 'postType', 'taggedMemberUids', 'scheduleAt', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.authorName is string && request.resource.data.authorName.size() > 0 && request.resource.data.authorName.size() <= 80
         && request.resource.data.authorUsername is string && request.resource.data.authorUsername.size() <= 30
         && request.resource.data.authorPhotoURL is string && request.resource.data.authorPhotoURL.size() <= 2048
         && request.resource.data.caption is string && request.resource.data.caption.size() > 0 && request.resource.data.caption.size() <= 2200
         && request.resource.data.postType == 'text'
+        && validTaggedUids(request.resource.data)
         && request.resource.data.scheduleAt is timestamp
         && request.resource.data.scheduleAt > request.time + duration.value(5, 'm')
         && request.resource.data.scheduleAt <= request.time + duration.value(90, 'd')
