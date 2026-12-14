@@ -166,9 +166,13 @@ async function processDuePosts(env) {
     const jobId = document.name.split('/').pop();
     const ownerUid = readString('ownerUid');
     const caption = readString('caption');
+    const postType = readString('postType') || 'text';
+    const mediaURL = readString('mediaURL');
+    const mediaPath = readString('mediaPath');
+    const mediaType = readString('mediaType');
     const scheduleAt = fields.scheduleAt?.timestampValue;
     const taggedMemberUids = readArrayStrings(fields, 'taggedMemberUids');
-    if (!jobId || !ownerUid || !caption || !scheduleAt || fields.status?.stringValue !== 'scheduled') continue;
+    if (!jobId || !ownerUid || (!caption && !mediaURL) || !scheduleAt || !['text', 'image', 'video'].includes(postType) || fields.status?.stringValue !== 'scheduled') continue;
 
     const postName = base + '/posts/' + encodeURIComponent(jobId);
     const scheduledName = document.name;
@@ -179,7 +183,12 @@ async function processDuePosts(env) {
       authorUsername: stringValue(readString('authorUsername')),
       authorPhotoURL: stringValue(readString('authorPhotoURL')),
       caption: stringValue(caption),
-      postType: stringValue('text'),
+      postType: stringValue(postType),
+      ...(mediaURL && mediaPath && mediaType ? {
+        mediaURL: stringValue(mediaURL),
+        mediaPath: stringValue(mediaPath),
+        mediaType: stringValue(mediaType),
+      } : {}),
       ...(taggedMemberUids.length ? { taggedMemberUids: { arrayValue: { values: taggedMemberUids.map(stringValue) } } } : {}),
       createdAt: timestampValue(publishedAt),
       expiresAt: { nullValue: 'NULL_VALUE' },
