@@ -430,7 +430,7 @@ service cloud.firestore {
           && data.eventLocation is string && data.eventLocation.size() <= 120
           && data.cardStyle in ['default', 'gradient-blue', 'community-alert', 'emerald-glow']
           && data.locationTag is string && data.locationTag.size() <= 120
-          && validTaggedMembers(data)
+          && validDraftTaggedMembers(data)
           && data.updatedAt is timestamp;
         }
         allow read: if isOwner(uid) && draftId == 'current';
@@ -1000,7 +1000,7 @@ service cloud.firestore {
         && data.authorUsername is string
         && data.authorPhotoURL is string
         && data.createdAt is timestamp
-        && validTaggedMembers(data)
+        && validTaggedUids(data)
         && data.keys().hasOnly([
           'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
           'caption', 'postType', 'liveInputUid', 'liveEmbedUrl',
