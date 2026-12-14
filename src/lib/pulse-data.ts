@@ -473,6 +473,7 @@ export async function findPublicProfileByUsername(username: string): Promise<Pub
   const profileQuery = query(
     collection(database(), 'publicProfiles'),
     where('username', '==', normalized),
+    where('discoverable', '==', true),
     limit(1),
   );
   const result = await getDocs(profileQuery);
