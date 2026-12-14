@@ -2859,7 +2859,11 @@ function App() {
       if (input) await endLiveInput(input.liveInputUid).catch(() => undefined);
       liveBroadcastRef.current = null;
       liveInputUidRef.current = null;
-      if (input && livePreviewRef.current) livePreviewRef.current.srcObject = null;
+      if (input) {
+        liveLocalStreamRef.current = null;
+        setLivePreviewReady(false);
+        if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+      }
       setLiveError(error instanceof Error ? error.message : 'PULSE Live could not start.');
     } finally {
       setLiveBusy(false);
