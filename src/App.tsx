@@ -4719,9 +4719,9 @@ function App() {
                       ))}
                     </select>
                   </label>
-                  {myOrganizations.length === 0 && (
+                  {myOrganizations.length === 0 ? (
                     <button type="button" onClick={openOrganizationWorkspace}>Create an organization page</button>
-                  )}
+                  ) : null}
                 </div>
                 <div className="pulse-create-author-row">
                   <Avatar
