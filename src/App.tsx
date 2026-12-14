@@ -788,6 +788,7 @@ function App() {
     let cancelled = false;
     setCreateDraftOwnerUid(null);
     void (async () => {
+      let ready = false;
       try {
         const cloudDraft = await loadCreateDraft(user.uid);
         if (cancelled) return;
@@ -806,6 +807,7 @@ function App() {
           }
         }
         if (cancelled) return;
+        ready = true;
         if (draft) {
           setCreateCaption(draft.caption);
           setCreateMode(draft.mode);
@@ -820,7 +822,7 @@ function App() {
       } catch (error) {
         if (!cancelled) setPublishError(error instanceof Error ? error.message : 'Your cloud draft could not be loaded.');
       } finally {
-        if (!cancelled) setCreateDraftOwnerUid(user.uid);
+        if (!cancelled && ready) setCreateDraftOwnerUid(user.uid);
       }
     })();
     return () => { cancelled = true; };
