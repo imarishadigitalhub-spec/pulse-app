@@ -4899,7 +4899,7 @@ function App() {
                           min={new Date(Date.now() + 5 * 60 * 1000 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}
                           onChange={event => setCreateScheduleAt(event.target.value)}
                         />
-                        <small>Choose a time at least five minutes from now. Scheduling supports text-only posts in this first release.</small>
+                        <small>Choose a time at least five minutes from now. Text posts and member tags are supported; the publisher checks every minute, so delivery may be slightly after the selected time.</small>
                       </label>
                     )}
                   </div>
