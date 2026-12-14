@@ -957,12 +957,36 @@ service cloud.firestore {
         && request.resource.data.status == 'cancelled' && request.resource.data.updatedAt is timestamp;
       allow delete: if false;
     }
+    function validLivePost(data) {
+      return signedIn()
+        && data.ownerUid == request.auth.uid
+        && data.postType == 'live'
+        && data.liveStatus == 'live'
+        && data.liveInputUid is string
+        && data.liveInputUid.matches('^[a-f0-9]{32}$')
+        && data.liveEmbedUrl is string
+        && data.liveEmbedUrl.matches('^https://customer-[a-z0-9]+[.]cloudflarestream[.]com/' + data.liveInputUid + '/iframe$')
+        && data.caption is string
+        && data.caption.size() > 0
+        && data.caption.size() <= 2200
+        && data.authorName is string
+        && data.authorUsername is string
+        && data.authorPhotoURL is string
+        && data.createdAt is timestamp
+        && validTaggedMembers(data)
+        && data.keys().hasOnly([
+          'ownerUid', 'authorName', 'authorUsername', 'authorPhotoURL',
+          'caption', 'postType', 'liveInputUid', 'liveEmbedUrl',
+          'liveStatus', 'createdAt', 'taggedMembers'
+        ]);
+    }
     // Published posts are visible to authenticated PULSE members.
     // Only the author can create, update or delete their own post.
     match /posts/{postId} {
       allow read: if signedIn();
 
       allow create: if validPersonalMediaPost(request.resource.data);
+      allow create: if validLivePost(request.resource.data);
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
@@ -1119,7 +1143,14 @@ service cloud.firestore {
           'organizationId', 'publisherType', 'publishedByUid', 'taggedMembers'
         ]);
 
-      // Post editing is not implemented yet. Owners may delete their posts.
+      // A creator may only end their own active Live post; other editing remains disabled.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && resource.data.postType == 'live'
+        && resource.data.liveStatus == 'live'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['liveStatus', 'endedAt'])
+        && request.resource.data.liveStatus == 'ended'
+        && request.resource.data.endedAt is timestamp;
       allow update: if false;
       allow delete: if signedIn()
         && (
