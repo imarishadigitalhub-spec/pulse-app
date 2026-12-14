@@ -1081,6 +1081,7 @@ export type PulseScheduledPost = {
   caption: string;
   scheduleAt: Timestamp;
   status: 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled';
+  taggedMemberUids?: string[];
   createdAt?: unknown;
   updatedAt?: unknown;
   publishedAt?: unknown;
@@ -1093,11 +1094,13 @@ export async function scheduleTextPost(
   author: { displayName: string; username: string; photoURL?: string },
   caption: string,
   scheduleAt: Date,
+  taggedMembers: PulseTaggedMember[] = [],
 ): Promise<string> {
   if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
     throw new Error('Sign in again before scheduling a post.');
   }
   const text = caption.trim();
+  const normalizedTags = normalizeTaggedMembers(uid, taggedMembers);
   if (!text || text.length > 2200) throw new Error('Scheduled text posts must contain 1–2,200 characters.');
   if (!(scheduleAt instanceof Date) || !Number.isFinite(scheduleAt.getTime())) {
     throw new Error('Choose a valid publication date and time.');
@@ -1116,6 +1119,7 @@ export async function scheduleTextPost(
     authorPhotoURL: (author.photoURL || '').slice(0, 2048),
     caption: text,
     postType: 'text',
+    ...(normalizedTags.length ? { taggedMemberUids: normalizedTags.map(member => member.uid) } : {}),
     scheduleAt: Timestamp.fromDate(scheduleAt),
     status: 'scheduled',
     createdAt: serverTimestamp(),
