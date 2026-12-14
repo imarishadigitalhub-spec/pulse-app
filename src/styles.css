@@ -10825,3 +10825,216 @@ body { min-height: 0; }
 .pulse-create-tips-panel ul { display:grid; gap:7px; margin:10px 0 0; padding-left:17px; color:#8fa1bc; font-size:11px; line-height:1.5; }
 @media(max-width:900px) { .pulse-create-studio-layout { grid-template-columns:minmax(0,1fr); } .pulse-create-preview-column { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); } .pulse-create-preview-panel { grid-column:1/-1; } }
 @media(max-width:560px) { .pulse-create-studio-heading { align-items:flex-start; flex-direction:column; } .pulse-create-studio-badge { display:none; } .pulse-create-preview-column { grid-template-columns:minmax(0,1fr); } .pulse-create-preview-panel { grid-column:auto; } .pulse-create-page .pulse-create-format-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+
+/* PULSE Create Studio 2.0 — edge-to-edge creative canvas baseline.
+   Keep the existing five-tab shell and shared publishing logic unchanged. */
+.pulse-create-page {
+  width: 100%;
+  max-width: none;
+  padding-inline: clamp(16px, 3vw, 40px);
+  color: #e8eef9;
+}
+.pulse-create-page .pulse-create-studio-heading {
+  max-width: 1480px;
+  margin: 0 auto 22px;
+  padding: 4px 0 18px;
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.13);
+  background: transparent;
+  box-shadow: none;
+}
+.pulse-create-page .pulse-create-studio-heading h1 {
+  margin: 6px 0;
+  font-size: clamp(26px, 3.4vw, 42px);
+  line-height: 1.08;
+  letter-spacing: -.045em;
+  font-weight: 850;
+}
+.pulse-create-page .pulse-create-studio-heading .pulse-lead {
+  margin: 8px 0 0;
+  color: #93a4bd;
+}
+.pulse-create-page .pulse-create-format-grid {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(18px, 3vw, 38px);
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto 24px;
+  padding: 0 0 2px;
+  overflow-x: auto;
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.13);
+  border-radius: 0;
+  background: transparent;
+  scrollbar-width: none;
+}
+.pulse-create-page .pulse-create-format-grid::-webkit-scrollbar { display: none; }
+.pulse-create-page .pulse-create-format {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 8px 2px 13px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #93a4bd;
+  box-shadow: none;
+  transform: none;
+  transition: color .18s ease, opacity .18s ease;
+}
+.pulse-create-page .pulse-create-format:hover,
+.pulse-create-page .pulse-create-format.is-active {
+  color: #f4f8ff;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.pulse-create-page .pulse-create-format.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #3984ff, #48d6f4);
+  content: "";
+}
+.pulse-create-page .pulse-create-format strong { font-size: 13px; font-weight: 760; }
+.pulse-create-page .pulse-create-format small { display: none; }
+.pulse-create-page .pulse-create-studio-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: clamp(24px, 4vw, 58px);
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  align-items: start;
+}
+.pulse-create-page .pulse-create-editor-column,
+.pulse-create-page .pulse-create-preview-column {
+  min-width: 0;
+}
+.pulse-create-page .pulse-create-card,
+.pulse-create-page .pulse-create-preview-panel,
+.pulse-create-page .pulse-create-music-panel,
+.pulse-create-page .pulse-create-tips-panel,
+.pulse-create-page .pulse-create-preview-post {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pulse-create-page .pulse-create-card {
+  display: flex;
+  max-width: none;
+  gap: 20px;
+  padding: 0;
+}
+.pulse-create-page .pulse-create-card textarea {
+  min-height: 190px;
+  padding: 18px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.18);
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: #f4f8ff;
+  font-size: clamp(18px, 2vw, 23px);
+  line-height: 1.55;
+  box-shadow: none;
+  resize: vertical;
+}
+.pulse-create-page .pulse-create-card textarea:focus {
+  border-bottom-color: rgba(66,153,255,.8);
+  box-shadow: 0 1px 0 rgba(66,153,255,.45);
+}
+.pulse-create-page .pulse-create-fields input,
+.pulse-create-page .pulse-create-fields textarea,
+.pulse-create-page .pulse-create-text-options input,
+.pulse-create-page .pulse-create-text-options select,
+.pulse-create-page .pulse-create-fields select,
+.pulse-create-page .pulse-create-publisher-select select {
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.22);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
+}
+.pulse-create-page .pulse-create-author-row {
+  margin: 0 0 2px;
+}
+.pulse-create-page .pulse-create-preview-column {
+  position: sticky;
+  top: 20px;
+  display: grid;
+  gap: 24px;
+  padding: 0;
+}
+.pulse-create-page .pulse-create-preview-panel {
+  padding: 0;
+}
+.pulse-create-page .pulse-create-preview-post {
+  padding: 12px 0;
+}
+.pulse-create-page .pulse-create-preview-poll span {
+  border: 0;
+  border-bottom: 1px solid rgba(148,163,184,.18);
+  border-radius: 0;
+  background: transparent;
+}
+.pulse-create-page .pulse-create-preview-note {
+  margin-left: 0;
+}
+.pulse-create-page .pulse-create-music-panel,
+.pulse-create-page .pulse-create-tips-panel {
+  padding: 14px 0 0;
+  border-top: 1px solid rgba(148,163,184,.14);
+}
+.pulse-create-page .pulse-live-unavailable {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 20px 0;
+  border: 0;
+  border-top: 1px solid rgba(148,163,184,.18);
+  border-bottom: 1px solid rgba(148,163,184,.18);
+  border-radius: 0;
+  background: transparent;
+  color: #f4c76b;
+}
+.pulse-create-page .pulse-publish-button {
+  min-height: 52px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #2563eb, #0891b2);
+  box-shadow: 0 10px 28px rgba(37,99,235,.2);
+}
+.pulse-create-page .pulse-create-coming-soon {
+  letter-spacing: .02em;
+}
+@media (max-width: 900px) {
+  .pulse-create-page .pulse-create-studio-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pulse-create-page .pulse-create-preview-column {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 22px;
+    border-top: 1px solid rgba(148,163,184,.14);
+  }
+}
+@media (max-width: 560px) {
+  .pulse-create-page { padding-inline: 16px; }
+  .pulse-create-page .pulse-create-format-grid { gap: 24px; }
+  .pulse-create-page .pulse-create-format { min-height: 50px; }
+  .pulse-create-page .pulse-create-card textarea { min-height: 150px; font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse-create-page .pulse-create-format { transition: none; }
+}
