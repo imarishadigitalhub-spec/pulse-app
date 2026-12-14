@@ -1415,6 +1415,7 @@ test('Create cloud drafts are private, validated, and owned by one member', asyn
     eventLocation: '',
     cardStyle: 'default',
     locationTag: '',
+    taggedMembers: [],
     updatedAt: new Date(),
   };
 
@@ -1462,4 +1463,60 @@ test('scheduled text posts are private, time-bounded, and owner-cancellable only
   }));
   await assertSucceeds(aliceJob.update({ status: 'cancelled', updatedAt: new Date() }));
   await assertFails(aliceJob.update({ status: 'scheduled', updatedAt: new Date() }));
+});
+
+
+test('tagged posts validate canonical discoverable profiles and authorize mention notifications', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    await context.firestore().doc('publicProfiles/bob').set({
+      uid: 'bob',
+      displayName: 'Bob Member',
+      username: 'bob.member',
+      discoverable: true,
+      bio: '',
+    });
+  });
+
+  const post = {
+    ownerUid: 'alice',
+    authorName: 'Alice Member',
+    authorUsername: 'alice.member',
+    authorPhotoURL: '',
+    caption: 'Community update',
+    postType: 'text',
+    createdAt: new Date(),
+    expiresAt: null,
+    taggedMembers: [{
+      uid: 'bob',
+      username: 'bob.member',
+      displayName: 'Bob Member',
+    }],
+  };
+  await assertSucceeds(aliceDb.doc('posts/tagged-post').set(post));
+  await assertFails(aliceDb.doc('posts/forged-tag').set({
+    ...post,
+    taggedMembers: [{ uid: 'bob', username: 'bob.member', displayName: 'Forged Name' }],
+  }));
+  await assertFails(aliceDb.doc('posts/hidden-tag').set({
+    ...post,
+    taggedMembers: [{ uid: 'outsider', username: 'outsider', displayName: 'Outsider' }],
+  }));
+
+  const mention = {
+    recipientUid: 'bob',
+    actorUid: 'alice',
+    type: 'mention',
+    postId: 'tagged-post',
+    mentionUsername: 'bob.member',
+    previewText: 'Community update',
+    relationshipId: 'tagged-post_bob_mention',
+    createdAt: new Date(),
+    readAt: null,
+  };
+  await assertSucceeds(aliceDb.doc('notifications/tagged-post_bob_mention').set(mention));
+  await assertFails(outsiderDb.doc('notifications/tagged-post_bob_mention').get());
+  await assertFails(aliceDb.doc('notifications/forged-mention').set({
+    ...mention,
+    relationshipId: 'forged-mention',
+  }));
 });
