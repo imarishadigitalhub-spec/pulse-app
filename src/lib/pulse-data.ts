@@ -998,6 +998,76 @@ export type PulsePost = {
 };
 
 
+
+export type PulseCreateDraft = {
+  caption: string;
+  mode: 'post' | 'story' | 'video' | 'poll' | 'event' | 'live';
+  temporary: boolean;
+  pollOptions: string[];
+  pollDurationHours: number;
+  eventDate: string;
+  eventLocation: string;
+  cardStyle: 'default' | 'gradient-blue' | 'community-alert' | 'emerald-glow';
+  locationTag: string;
+};
+
+const CREATE_DRAFT_MODES = ['post', 'story', 'video', 'poll', 'event', 'live'] as const;
+const CREATE_DRAFT_CARD_STYLES = ['default', 'gradient-blue', 'community-alert', 'emerald-glow'] as const;
+
+function assertCreateDraftOwner(uid: string): void {
+  if (!uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+    throw new Error('Sign in again before accessing your cloud draft.');
+  }
+}
+
+function normalizeCreateDraft(value: Partial<PulseCreateDraft>): PulseCreateDraft {
+  const caption = typeof value.caption === 'string' ? value.caption.slice(0, 2200) : '';
+  const mode = CREATE_DRAFT_MODES.includes(value.mode as typeof CREATE_DRAFT_MODES[number])
+    ? value.mode as PulseCreateDraft['mode'] : 'post';
+  const pollOptions = Array.isArray(value.pollOptions)
+    ? value.pollOptions.slice(0, 4).map(option => typeof option === 'string' ? option.slice(0, 80) : '')
+    : ['', '', '', ''];
+  const cardStyle = CREATE_DRAFT_CARD_STYLES.includes(value.cardStyle as typeof CREATE_DRAFT_CARD_STYLES[number])
+    ? value.cardStyle as PulseCreateDraft['cardStyle'] : 'default';
+  return {
+    caption,
+    mode,
+    temporary: value.temporary === true,
+    pollOptions,
+    pollDurationHours: [1, 24, 72, 168].includes(Number(value.pollDurationHours))
+      ? Number(value.pollDurationHours) : 24,
+    eventDate: typeof value.eventDate === 'string' ? value.eventDate.slice(0, 32) : '',
+    eventLocation: typeof value.eventLocation === 'string' ? value.eventLocation.slice(0, 120) : '',
+    cardStyle,
+    locationTag: typeof value.locationTag === 'string' ? value.locationTag.slice(0, 120) : '',
+  };
+}
+
+/** Cloud-backed Create metadata. Browser File objects are deliberately never serialized. */
+export async function loadCreateDraft(uid: string): Promise<PulseCreateDraft | null> {
+  assertCreateDraftOwner(uid);
+  const snapshot = await getDoc(doc(database(), 'users', uid, 'createDrafts', 'current'));
+  if (!snapshot.exists()) return null;
+  const data = snapshot.data();
+  if (data.ownerUid !== uid) throw new Error('This draft does not belong to your account.');
+  return normalizeCreateDraft(data as Partial<PulseCreateDraft>);
+}
+
+export async function saveCreateDraft(uid: string, value: Partial<PulseCreateDraft>): Promise<void> {
+  assertCreateDraftOwner(uid);
+  const draft = normalizeCreateDraft(value);
+  await setDoc(doc(database(), 'users', uid, 'createDrafts', 'current'), {
+    ...draft,
+    ownerUid: uid,
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+export async function deleteCreateDraft(uid: string): Promise<void> {
+  assertCreateDraftOwner(uid);
+  await deleteDoc(doc(database(), 'users', uid, 'createDrafts', 'current'));
+}
+
 export type PulseNote = {
   uid: string;
   text: string;
