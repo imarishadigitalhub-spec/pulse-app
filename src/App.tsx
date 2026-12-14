@@ -767,10 +767,12 @@ function App() {
   const [liveTitle, setLiveTitle] = useState('');
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveActive, setLiveActive] = useState(false);
+  const [livePreviewReady, setLivePreviewReady] = useState(false);
   const [liveError, setLiveError] = useState('');
   const [livePostId, setLivePostId] = useState<string | null>(null);
   const livePreviewRef = useRef<HTMLVideoElement | null>(null);
   const liveBroadcastRef = useRef<PulseLiveBroadcast | null>(null);
+  const liveLocalStreamRef = useRef<MediaStream | null>(null);
   const liveInputUidRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -796,6 +798,7 @@ function App() {
   useEffect(() => () => {
     const broadcast = liveBroadcastRef.current;
     if (broadcast) void stopWhipBroadcast(broadcast);
+    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
     const inputUid = liveInputUidRef.current;
     if (inputUid) void endLiveInput(inputUid);
   }, []);
@@ -2792,23 +2795,46 @@ function App() {
     }
   }
 
+  async function prepareLivePreview() {
+    if (liveBusy || liveActive) return;
+    setLiveBusy(true);
+    setLiveError('');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not support secure camera and microphone access.');
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+      });
+      liveLocalStreamRef.current = stream;
+      if (livePreviewRef.current) livePreviewRef.current.srcObject = stream;
+      setLivePreviewReady(true);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : 'Camera and microphone access was not available.');
+    } finally {
+      setLiveBusy(false);
+    }
+  }
+
+  function stopLivePreview() {
+    if (liveActive) return;
+    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
+    liveLocalStreamRef.current = null;
+    if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+    setLivePreviewReady(false);
+  }
+
   async function startLiveBroadcast() {
     if (!user || liveBusy || liveActive) return;
     setLiveBusy(true);
     setLiveError('');
     let input: Awaited<ReturnType<typeof createLiveInput>> | null = null;
-    let localStream: MediaStream | null = null;
     let broadcast: PulseLiveBroadcast | null = null;
+    const localStream = liveLocalStreamRef.current;
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser does not support secure camera and microphone access.');
+      if (!localStream) throw new Error('Preview your camera and microphone before going live.');
       if (!liveTitle.trim()) throw new Error('Add a title for your live broadcast.');
       input = await createLiveInput(liveTitle.trim());
       liveInputUidRef.current = input.liveInputUid;
-      localStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
-      });
-      if (livePreviewRef.current) livePreviewRef.current.srcObject = localStream;
       broadcast = await startWhipBroadcast(input.publishUrl, localStream);
       liveBroadcastRef.current = broadcast;
       const author = {
@@ -2825,11 +2851,15 @@ function App() {
       setPublishError('');
     } catch (error) {
       if (broadcast) await stopWhipBroadcast(broadcast).catch(() => undefined);
-      else localStream?.getTracks().forEach(track => track.stop());
+      else if (input) {
+        localStream?.getTracks().forEach(track => track.stop());
+        liveLocalStreamRef.current = null;
+        setLivePreviewReady(false);
+      }
       if (input) await endLiveInput(input.liveInputUid).catch(() => undefined);
       liveBroadcastRef.current = null;
       liveInputUidRef.current = null;
-      if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+      if (input && livePreviewRef.current) livePreviewRef.current.srcObject = null;
       setLiveError(error instanceof Error ? error.message : 'PULSE Live could not start.');
     } finally {
       setLiveBusy(false);
@@ -2845,7 +2875,7 @@ function App() {
     try {
       if (broadcast) await stopWhipBroadcast(broadcast);
     } catch {
-      // Deleting the Cloudflare input below still terminates a stream if the WHIP session DELETE fails.
+      // Deleting the Cloudflare input below still terminates the stream if WHIP cleanup fails.
     }
     try {
       if (inputUid) await endLiveInput(inputUid);
@@ -2859,7 +2889,10 @@ function App() {
     }
     liveBroadcastRef.current = null;
     liveInputUidRef.current = null;
+    liveLocalStreamRef.current?.getTracks().forEach(track => track.stop());
+    liveLocalStreamRef.current = null;
     if (livePreviewRef.current) livePreviewRef.current.srcObject = null;
+    setLivePreviewReady(false);
     setLiveActive(false);
     setLivePostId(null);
     setLiveBusy(false);
@@ -4636,16 +4669,23 @@ function App() {
                     <label>Introduction <span>Optional</span>
                       <textarea value={createCaption} onChange={event => setCreateCaption(event.target.value)} maxLength={2200} rows={3} placeholder="Tell viewers what this live session is about…" disabled={liveActive || liveBusy} />
                     </label>
-                    <p className="pulse-live-privacy-note">This first release is public to signed-in PULSE members. Live broadcasts are not recorded in this release. Camera and microphone permissions are requested only when you start.</p>
+                    <p className="pulse-live-privacy-note">This first release is a public broadcast and is not recorded. Anyone with access to the player may view it; do not share sensitive information. Camera and microphone permissions are requested when you preview.</p>
                     {liveError && <p className="pulse-live-error" role="alert">{liveError}</p>}
                     {liveActive ? (
                       <button type="button" className="pulse-live-end-button" onClick={() => void stopLiveBroadcast()} disabled={liveBusy}>
                         {liveBusy ? 'Ending broadcast…' : 'End live broadcast'}
                       </button>
-                    ) : (
-                      <button type="button" className="pulse-live-start-button" onClick={() => void startLiveBroadcast()} disabled={liveBusy || !liveTitle.trim()}>
-                        {liveBusy ? 'Connecting camera and stream…' : 'Start live broadcast'}
+                    ) : !livePreviewReady ? (
+                      <button type="button" className="pulse-live-preview-button" onClick={() => void prepareLivePreview()} disabled={liveBusy}>
+                        {liveBusy ? 'Opening camera and microphone…' : 'Preview camera & microphone'}
                       </button>
+                    ) : (
+                      <>
+                        <button type="button" className="pulse-live-start-button" onClick={() => void startLiveBroadcast()} disabled={liveBusy || !liveTitle.trim()}>
+                          {liveBusy ? 'Connecting to Cloudflare Stream…' : 'Start live broadcast'}
+                        </button>
+                        <button type="button" className="pulse-live-cancel-preview" onClick={stopLivePreview} disabled={liveBusy}>Cancel preview</button>
+                      </>
                     )}
                     <small>Requires a configured Cloudflare Stream subscription and server-side API token. Stream credentials never enter Firestore or browser storage.</small>
                   </div>
